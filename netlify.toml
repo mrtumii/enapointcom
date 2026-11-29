@@ -1,6 +1,21 @@
 [build]
   publish = "public"
 
+# Netlify's secret scanner fails the build when an environment variable's value
+# appears anywhere in the repo. These four currently hold short placeholder-style
+# values that also occur as ordinary words in the code (the Acrel integration's
+# names, URLs and its published default AES key), so every production build since
+# the Acrel meter work failed. They are excluded from the scan until real values
+# are set in Netlify (Project configuration > Environment variables):
+#   1. ENA_ADMIN_PASSWORD: set a long random password, then remove it from this list.
+#   2. RESEND_API_KEY: nothing in the site or services/ reads it. Delete the
+#      variable (or set a real re_ key), then remove it from this list.
+#   3. ACREL_PASSWORD / ACREL_LOGIN_NAME: once the real Acrel credentials are set,
+#      remove them too. Removing a key while its short value is still set breaks
+#      the build again.
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "ACREL_LOGIN_NAME,ACREL_PASSWORD,ENA_ADMIN_PASSWORD,RESEND_API_KEY"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
