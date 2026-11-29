@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pagesDir = path.join(root, "site", "pages");
 const out = path.join(root, "public");
-const V = "20261129";
+const V = "20261129b";
 
 const NAV = [
   ["energy", "/products", "Energy"],
@@ -42,34 +42,34 @@ export const FOOTER = `<footer class="site-footer">
     <div class="foot-top">
       <div>
         <a class="brand" href="/" aria-label="ENA Plus home"><img src="/assets/img/brand/ena-mark-sm.webp" alt="" width="26" height="27"><span>ENA <b>Plus</b></span></a>
-        <p>Solar, storage, power conversion and prepaid metering, designed and sold as one system.</p>
+        <p>Solar, storage, conversion and prepaid metering, designed and sold as one system.</p>
       </div>
       <div class="foot-links">
         <div><h4>Energy</h4><ul>
           <li><a href="/products#solar">Solar</a></li><li><a href="/products#storage">Storage</a></li>
           <li><a href="/products#conversion">Inverters</a></li><li><a href="/products#portable">Portable power</a></li>
           <li><a href="/products#ev">EV charging</a></li></ul></div>
-        <div><h4>Metering and stations</h4><ul>
-          <li><a href="/meter#topup">Buy units</a></li><li><a href="/register">Register a meter</a></li>
-          <li><a href="/meter#live">Check a meter</a></li><li><a href="/grid">Stations and mini-grids</a></li>
+        <div><h4>Metering</h4><ul>
+          <li><a href="/meter#topup">Buy units</a></li><li><a href="/meter#live">Check a meter</a></li>
+          <li><a href="/register">Register a meter</a></li><li><a href="/meter#backend">Meter backend</a></li>
           <li><a href="/founding50">Founding 50</a></li></ul></div>
-        <div><h4>Platform and company</h4><ul>
-          <li><a href="/platform">ENA Control</a></li><li><a href="/platform#partners">Partners and API</a></li>
-          <li><a href="/platform/mqtt">MQTT protocol</a></li><li><a href="/about">Company</a></li>
-          <li><a href="/contact">Contact and help</a></li></ul></div>
+        <div><h4>Company</h4><ul>
+          <li><a href="/grid">Stations and mini-grids</a></li><li><a href="/platform">ENA Control and API</a></li>
+          <li><a href="/about">About Ena Plus</a></li><li><a href="/contact">Contact</a></li>
+          <li><a href="/contact#help">Help</a></li></ul></div>
       </div>
     </div>
     <div class="foot-offices">
-      <div><span class="role">Headquarters</span><b>Ena Plus, Quincy</b>
-        <address>1354 Hancock St, Suite 304<br>Quincy, MA 02169, United States<br><a href="tel:+15157239517">+1 515 723 9517</a></address></div>
-      <div><span class="role">Franchise</span><b>Enapoint Nigeria, Abuja</b>
-        <address>No. 641 Samuel Jereton Mariere Rd<br>Apo–Gudu, Eterna Station, Abuja<br><a href="tel:+2348179189600">+234 817 918 9600</a></address></div>
-      <div><span class="role">Franchise</span><b>ENA Plus Doha</b>
-        <address>Doha, Qatar<br>Gulf rooftop solar and storage<br><a href="mailto:info@enapoint.com">info@enapoint.com</a></address></div>
+      <div class="hq"><span class="role">Headquarters · United States</span><b>Ena Plus, Quincy</b>
+        <address>1354 Hancock St, Suite 304, Quincy, MA 02169<br><a href="tel:+15157239517">+1 515 723 9517</a></address></div>
+      <div><span class="role">Franchise · Nigeria</span><b>Enapoint Nigeria, Abuja</b>
+        <address>No. 641 Samuel Jereton Mariere Rd, Apo–Gudu<br><a href="tel:+2348179189600">+234 817 918 9600</a></address></div>
+      <div><span class="role">Franchise · Qatar</span><b>ENA Plus Doha</b>
+        <address>Doha, Qatar<br><a href="mailto:info@enapoint.com">info@enapoint.com</a></address></div>
     </div>
     <div class="foot-base">
-      <span>&copy; 2026 Ena Plus. Headquartered in Quincy, Massachusetts. Nigeria and Doha operate as ENA Plus franchises.</span>
-      <nav aria-label="Legal"><a href="/contact#privacy">Privacy and data</a><a href="/contact#help">Help</a><a href="/dashboard">Staff console</a></nav>
+      <span>&copy; 2026 Ena Plus. A US brand headquartered in Quincy, Massachusetts. Nigeria and Doha operate as franchises.</span>
+      <nav aria-label="Legal"><a href="/contact#privacy">Privacy</a><a href="/partners/reference">API</a><a href="/dashboard">Staff console</a></nav>
     </div>
   </div>
 </footer>`;
@@ -85,6 +85,7 @@ function layout(meta, body) {
 <title>${esc(meta.title)}</title>
 <meta name="description" content="${esc(meta.description)}">
 <meta name="theme-color" content="#16181b">
+<meta property="og:site_name" content="ENA Plus">
 <meta property="og:title" content="${esc(meta.title)}">
 <meta property="og:description" content="${esc(meta.description)}">
 <meta property="og:type" content="website">

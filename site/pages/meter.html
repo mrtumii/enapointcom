@@ -1,6 +1,7 @@
 <!--{"path":"/meter","title":"Prepaid metering | ENA Plus","description":"Buy electricity units for any ENA prepaid meter, check what your meter last reported, and see how ENA meters connect over MQTT and Modbus-TCP.","nav":"meter","scripts":["meter-live"]}-->
 <section class="page-hero">
   <div class="wrap">
+    <p class="kicker">Prepaid metering</p>
     <h1>Prepaid power without the queue</h1>
     <p class="lead">Buy units from anywhere. Credit goes straight to the meter, and a backup token comes with every purchase.</p>
   </div>
@@ -64,23 +65,26 @@
   </div>
 </section>
 
-<section class="section dark">
+<section class="section dark" id="backend">
   <div class="wrap">
-    <div class="row">
-      <div class="row-copy">
-        <h2>Connected over MQTT</h2>
-        <p class="lead">MQTT is the protocol enapoint.com supports for every prepaid meter. Meters on Modbus-TCP connect through the ENA site bridge, and Acrel gateways and the Acrel cloud speak the same messages. Readings, alarms and switch commands use one format, and every command is confirmed by the meter.</p>
-        <div class="actions"><a class="btn light" href="/platform/mqtt">Read the protocol</a><a class="btn ghost" href="/platform#partners">Integrate as a partner</a></div>
-      </div>
-      <div>
-        <div class="spec-row"><span class="k">Protocol</span><span class="v">MQTT 3.1.1 over TLS, QoS 1</span></div>
-        <div class="spec-row"><span class="k">Meter link</span><span class="v">Modbus-TCP, or RS485 via a converter</span></div>
-        <div class="spec-row"><span class="k">Network</span><span class="v">NB-IoT with GPRS fallback</span></div>
-        <div class="spec-row"><span class="k">Phases</span><span class="v">Single and three</span></div>
-        <div class="spec-row"><span class="k">Accuracy</span><span class="v">Class 1</span></div>
-        <div class="spec-row"><span class="k">Offline queue</span><span class="v">14 days</span></div>
-      </div>
+    <div class="head">
+      <p class="kicker">New · ENA Meter backend</p>
+      <h2>Every meter, live</h2>
+      <p>The service behind every ENA prepaid meter. It takes readings and alarms from the Acrel IoT EMS, keeps each balance current, and switches the supply when credit runs out or a top-up lands.</p>
     </div>
+    <div class="cols" style="--n:4">
+      <div><h3>Live readings</h3><p>Balance, load and energy used, forwarded over HTTPS or MQTT and shown the moment they arrive.</p></div>
+      <div><h3>Alarms</h3><p>Tamper, reverse flow and offline meters are logged at the meter with the time they happened.</p></div>
+      <div><h3>Remote control</h3><p>Switch on or off, refresh or apply a top-up from the console. The meter confirms every command.</p></div>
+      <div><h3>History</h3><p>90 days of readings per meter, available to operators and partners through the API.</p></div>
+    </div>
+    <div class="spec-grid">
+      <div class="spec-row"><span class="k">Sources</span><span class="v">Acrel IoT EMS, Acrel gateways, Modbus-TCP via ENA site bridge</span></div>
+      <div class="spec-row"><span class="k">Transport</span><span class="v">MQTT 3.1.1 over TLS, QoS 1, or HTTPS</span></div>
+      <div class="spec-row"><span class="k">Network</span><span class="v">NB-IoT with GPRS fallback</span></div>
+      <div class="spec-row"><span class="k">Accuracy</span><span class="v">Class 1, single and three phase</span></div>
+    </div>
+    <div class="actions"><a class="btn light" href="#live">Check a meter</a><a class="btn glass" href="/platform/mqtt">MQTT protocol</a></div>
   </div>
 </section>
 
@@ -90,11 +94,7 @@
     <div class="cols">
       <div><h3>Tenant sub-accounts</h3><p>Landlords and estates split one supply into tenant accounts, each with its own balance and history.</p></div>
       <div><h3>Auto top-up</h3><p>Set a kWh floor and the wallet tops the meter up before it runs out.</p></div>
-      <div><h3>Tamper reporting</h3><p>Tampering and reverse flow are logged at the meter, not guessed from billing later.</p></div>
-    </div>
-    <div class="band" style="margin-top:56px">
-      <div><h3>Operating a network?</h3><p class="small mb0">Bulk registration from CSV, the vending API and monthly revenue reconciliation live in the operator console.</p></div>
-      <a class="btn" href="/dashboard">Open the console</a>
+      <div><h3>Operator console</h3><p>Bulk registration from CSV, the vending API and monthly revenue reconciliation. <a class="text-link" href="/dashboard">Open the console</a></p></div>
     </div>
   </div>
 </section>
