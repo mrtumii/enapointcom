@@ -1,0 +1,27 @@
+{
+  "name": "ena-meter-backend",
+  "version": "1.0.0",
+  "description": "Enapoint prepaid meter backend: Acrel IoT EMS data forwarding (HTTP + MQTT), platform-side prepaid billing, remote control and the customer API for www.enapoint.com",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "migrate": "node scripts/migrate.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "aedes": "^1.2.0",
+    "dotenv": "16.4.7",
+    "express": "4.21.2",
+    "mqtt": "5.10.3",
+    "pg": "8.13.1"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "devDependencies": {
+    "modbus-serial": "^8.0.25"
+  }
+}

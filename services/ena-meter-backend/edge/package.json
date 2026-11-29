@@ -1,0 +1,15 @@
+{
+  "name": "ena-edge",
+  "version": "1.0.0",
+  "description": "Enapoint site bridge: Modbus-TCP meters to the enapoint.com MQTT broker",
+  "type": "module",
+  "main": "bridge.js",
+  "bin": { "ena-edge": "ena-edge.js" },
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node ena-edge.js config.json" },
+  "dependencies": {
+    "modbus-serial": "8.0.25",
+    "mqtt": "5.10.3"
+  },
+  "private": true
+}

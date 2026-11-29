@@ -1,0 +1,117 @@
+<!--{"path":"/grid","title":"Stations and mini-grids | ENA Plus","description":"ENA designs, builds, meters and operates solar mini-grids and captive power for estates, markets, clinics, campuses and industry. Size a system or register interest in owning a station.","nav":"stations"}-->
+<section class="page-hero">
+  <div class="wrap">
+    <h1>Tell us the load. We'll build the station.</h1>
+    <p class="lead">Mini-grids and captive power for estates, markets, clinics, campuses and industry. ENA designs, builds and meters every connection, and runs the plant if you want it to.</p>
+  </div>
+</section>
+
+<section class="section tight paper">
+  <div class="wrap split" data-grid-estimator>
+    <div>
+      <h2 style="font-size:var(--t-xl)">Size it in a minute</h2>
+      <p class="small" style="margin-top:10px">Move the load and the sizing follows. These are the ratios our design team starts from before a site visit.</p>
+      <div class="card" style="margin-top:24px">
+        <div class="field">
+          <label for="load">Peak load: <span data-load-label>250 kW</span></label>
+          <input id="load" name="peakLoadKw" type="range" min="20" max="2500" step="10" value="250">
+          <div class="between tiny"><span>20 kW</span><span>2.5 MW</span></div>
+        </div>
+        <div class="field" data-chip-group="systemType">
+          <label>System type</label>
+          <div class="flex">
+            <button class="chip" type="button" aria-pressed="true" data-value="mini-grid">Mini-grid</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="microgrid">Microgrid</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="hybrid">Grid-tied hybrid</button>
+          </div>
+        </div>
+        <div class="field" data-chip-group="sector">
+          <label>Sector</label>
+          <div class="flex">
+            <button class="chip" type="button" aria-pressed="true" data-value="estate">Estate</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="market">Market</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="clinic">Clinic</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="campus">Campus</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="industrial">Industrial</button>
+          </div>
+        </div>
+        <div data-estimate style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div>
+      <h2 style="font-size:var(--t-xl)">Request a design</h2>
+      <p class="small" style="margin-top:10px">We reply within two working days.</p>
+      <form class="card raised" style="margin-top:24px" name="project-request" method="POST" action="/grid" data-netlify="true" netlify-honeypot="bot-field" data-api-form="/api/grid-requests">
+        <input type="hidden" name="form-name" value="project-request">
+        <input type="hidden" name="subject" data-remove-prefix value="New mini-grid design request — enapoint.com">
+        <p hidden><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+        <input type="hidden" name="systemType" value="mini-grid">
+        <input type="hidden" name="sector" value="estate">
+        <input type="hidden" name="peakLoadKw" value="250" data-number>
+        <input type="hidden" name="storageKwh" value="800" data-number>
+        <input type="hidden" name="meterCount" value="139" data-number>
+        <input type="hidden" name="buildWindow" value="4–6 months">
+        <div class="field"><label for="g-name">Site contact name</label><input id="g-name" name="contactName" required autocomplete="name"></div>
+        <div class="field"><label for="g-email">Email</label><input id="g-email" name="contactEmail" type="email" required autocomplete="email" inputmode="email"></div>
+        <div class="field"><label for="g-loc">Site location</label><input id="g-loc" name="location" placeholder="Town, state or country"></div>
+        <div class="field"><label for="g-notes">Anything unusual about the load</label><textarea id="g-notes" name="notes" placeholder="Existing generation, outage pattern, expansion plans"></textarea></div>
+        <button class="btn" type="submit" style="width:100%">Send request</button>
+        <div class="msg" data-msg hidden></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="head"><h2>Buy the kit, the system or just the power</h2></div>
+    <div class="cols">
+      <div><h3>Equipment supply</h3><p>Your contractor builds it. ENA supplies modules, storage, conversion, switching and metering as one bill of materials.</p></div>
+      <div><h3>Design and build</h3><p>ENA measures the load, designs, procures and commissions, then hands over a working plant.</p></div>
+      <div><h3>Captive power</h3><p>ENA builds, owns and operates the plant. You pay per kilowatt-hour or for availability, with no upfront capital.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section paper">
+  <div class="wrap">
+    <div class="head"><h2>From load curve to running plant</h2></div>
+    <ol class="steps">
+      <li><h3>Measure</h3><p>A fortnight of metered load, including the peaks nobody mentions.</p></li>
+      <li><h3>Design</h3><p>Solar, storage and, where needed, a gas or diesel set, sized to the measured curve.</p></li>
+      <li><h3>Build and meter</h3><p>Every connection gets a prepaid ENA meter from day one, so collection is never a later problem.</p></li>
+      <li><h3>Operate</h3><p>ENA runs it, or trains your team and hands over. The platform and the API stay the same.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="section dark" id="own">
+  <div class="wrap">
+    <div class="row">
+      <div class="row-copy">
+        <h2>Own a station</h2>
+        <p class="lead">Fund the equipment for a station serving a business or an estate. ENA finds the site, installs and operates it, and sells the power by prepaid meter. Owners see every kilowatt-hour sold on a live dashboard and receive a share of the collected revenue.</p>
+        <div class="actions">
+          <a class="btn light" href="/contact?topic=stations">Register interest</a>
+          <a class="btn ghost" href="/founding50">Founding 50 homes</a>
+        </div>
+      </div>
+      <dl class="figures">
+        <div><dt>You own</dt><dd>The station equipment</dd></div>
+        <div><dt>ENA does</dt><dd>Site, install, operate, collect</dd></div>
+        <div><dt>You receive</dt><dd>Revenue share from metered sales</dd></div>
+        <div><dt>You see</dt><dd>Live sales and payouts</dd></div>
+      </dl>
+    </div>
+    <p class="notice">This page is for information and is not an offer of securities. Returns depend on the energy actually sold and collected, are not guaranteed, and you can lose capital. Station ownership is offered only through formal documents, where the law in your country allows it.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="band">
+      <div><h3>Already running a plant?</h3><p class="small mb0">Bring existing generation onto ENA metering, control and billing without replacing what makes the power.</p></div>
+      <a class="btn" href="/platform#partners">Connect a plant</a>
+    </div>
+  </div>
+</section>
