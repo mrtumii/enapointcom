@@ -234,22 +234,24 @@
     var host = document.querySelector("[data-updates]");
     if (!host) return;
     var slug = host.getAttribute("data-updates");
-    api("/api/updates" + (slug ? "?product=" + encodeURIComponent(slug) : "?limit=8"))
+    var limit = Number(host.getAttribute("data-updates-limit")) || 8;
+    api("/api/updates" + (slug ? "?product=" + encodeURIComponent(slug) : "?limit=" + limit))
       .then(function (data) {
-        if (!data.updates.length) { host.innerHTML = '<p class="small">No product updates yet.</p>'; return; }
+        if (!data.updates.length) { host.innerHTML = '<p class="small">No updates yet.</p>'; return; }
         host.innerHTML = data.updates
-          .map(function (u) {
+          .slice(0, limit)
+          .map(function (u, i) {
             return (
-              '<article class="card"><div class="between"><span class="tag">' + escapeHtml(u.kind) + "</span>" +
-              '<span class="tiny">' + when(u.publishedAt) + "</span></div>" +
-              '<h3 style="margin-top:12px">' + escapeHtml(u.title) + "</h3>" +
-              (u.productName ? '<p class="tiny">' + escapeHtml(u.productName) + "</p>" : "") +
+              '<article class="update' + (i === 0 ? " first" : "") + '">' +
+              '<p class="update-meta"><span class="tag' + (i === 0 ? " hot" : "") + '">' + (i === 0 ? "Latest" : escapeHtml(u.kind)) + "</span>" +
+              "<span>" + when(u.publishedAt) + (u.productName ? " · " + escapeHtml(u.productName) : "") + "</span></p>" +
+              "<h3>" + escapeHtml(u.title) + "</h3>" +
               "<p>" + escapeHtml(u.body) + "</p></article>"
             );
           })
           .join("");
       })
-      .catch(function () { host.innerHTML = '<p class="small">No product updates right now.</p>'; });
+      .catch(function () { host.innerHTML = '<p class="small">Updates are unavailable right now.</p>'; });
   }
 
   /* ------------------------------------------------------------ top-up form */
