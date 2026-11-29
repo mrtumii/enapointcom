@@ -2,7 +2,7 @@ import type { Config } from "@netlify/functions";
 import { guardAdmin } from "../lib/auth.mts";
 import { db, fail, isEmail, json, looksAutomated, readBody, text } from "../lib/http.mts";
 
-const TOPICS = new Set(["sales", "installation", "partnerships", "operators", "api", "support", "lab", "government", "banking", "general"]);
+const TOPICS = new Set(["sales", "stations", "installation", "partnerships", "operators", "api", "support", "lab", "government", "banking", "general"]);
 
 type MessageRow = { created_at: string; topic: string; name: string; company: string; email: string; phone: string; message: string };
 

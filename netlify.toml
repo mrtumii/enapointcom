@@ -121,12 +121,69 @@
 
 [[redirects]]
   from = "/partners"
-  to = "/developers"
+  to = "/platform#partners"
   status = 301
 
 [[redirects]]
   from = "/partners/"
-  to = "/developers"
+  to = "/platform#partners"
+  status = 301
+
+# 2026 redesign: sixteen marketing pages became seven. Old addresses land on the
+# section that replaced them.
+[[redirects]]
+  from = "/panels"
+  to = "/products#solar"
+  status = 301
+
+[[redirects]]
+  from = "/cells"
+  to = "/products#storage"
+  status = 301
+
+[[redirects]]
+  from = "/pops"
+  to = "/products#portable"
+  status = 301
+
+[[redirects]]
+  from = "/ev"
+  to = "/products#ev"
+  status = 301
+
+[[redirects]]
+  from = "/app"
+  to = "/platform"
+  status = 301
+
+[[redirects]]
+  from = "/developers"
+  to = "/platform#partners"
+  status = 301
+
+[[redirects]]
+  from = "/lab"
+  to = "/about#manufacturing"
+  status = 301
+
+[[redirects]]
+  from = "/refi"
+  to = "/about#impact"
+  status = 301
+
+[[redirects]]
+  from = "/support"
+  to = "/contact#help"
+  status = 301
+
+[[redirects]]
+  from = "/mini-grids"
+  to = "/grid"
+  status = 301
+
+[[redirects]]
+  from = "/stations"
+  to = "/grid"
   status = 301
 
 # Partner tooling (Swagger UI, Postman, code generators) fetches the spec cross-origin.

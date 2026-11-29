@@ -1,0 +1,66 @@
+<!--{"path":"/platform","title":"ENA Control and partner API | ENA Plus","description":"ENA Control shows every panel, battery, inverter and meter on an account, live. Banks, fintechs, distribution companies and installers connect through the ENA partner API and MQTT.","nav":"platform"}-->
+<section class="page-hero with-media">
+  <div class="wrap">
+    <div>
+      <h1>Every asset on the account, live</h1>
+      <p class="lead">ENA Control shows what your panels, batteries, inverters and meters are doing right now, and lets you change how they run without a site visit.</p>
+      <div class="actions"><a class="btn" href="/contact?topic=operators">Get access</a><a class="btn ghost" href="#partners">Partner API</a></div>
+    </div>
+    <div class="media contain"><img src="/assets/img/product/lit-li-front.webp" alt="ENA LIT LI battery with its touchscreen readout" width="318" height="374"></div>
+  </div>
+</section>
+
+<section class="section paper">
+  <div class="wrap">
+    <div class="head"><h2>The questions people actually ask</h2></div>
+    <div class="cols">
+      <div><h3>What is happening now?</h3><p>Generation, consumption, battery charge and grid draw as they happen, per site.</p></div>
+      <div><h3>Is the storage healthy?</h3><p>State of charge, cell temperature and cycle count for every pack, and why it is in its current mode.</p></div>
+      <div><h3>What did it save?</h3><p>Use by hour against the tariff in force, generator hours displaced and avoided emissions, exportable for ESG and GSAS reporting.</p></div>
+    </div>
+    <dl class="figures" style="margin-top:56px">
+      <div><dt>Control</dt><dd>Operating mode, charge windows, limits</dd></div>
+      <div><dt>Alerts</dt><dd>Faults, derates, offline assets</dd></div>
+      <div><dt>Buying</dt><dd>Top up any meter, or set auto top-up</dd></div>
+      <div><dt>Access</dt><dd>Web, one login, the same API</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="section" id="partners">
+  <div class="wrap">
+    <div class="head">
+      <h2>Connect your platform to ENA</h2>
+      <p>Banks, fintechs, distribution companies, regulators and installers use the partner API to register meters, sell units and monitor vending. Setup takes about five minutes, and sandbox access follows within two working days.</p>
+    </div>
+    <div class="cols" style="--n:4">
+      <div><h3>Banks and fintechs</h3><p>Sell electricity units in your app, USSD menu or branches. Customers pay you, and ENA delivers the units.</p><p><a class="text-link" href="/partners/setup?org=bank">Set up vending</a></p></div>
+      <div><h3>Distribution companies</h3><p>Add verified customer meters and keep tariff bands and meter status in step with your records.</p><p><a class="text-link" href="/partners/setup?org=disco">Set up metering</a></p></div>
+      <div><h3>Government</h3><p>Read-only oversight of registered meters, vending volumes and platform health.</p><p><a class="text-link" href="/partners/setup?org=government">Set up monitoring</a></p></div>
+      <div><h3>Installers</h3><p>Pull the catalogue and device data into your quoting tools and customer portals.</p><p><a class="text-link" href="/partners/setup?org=installer">Set up data access</a></p></div>
+    </div>
+    <div class="band" style="margin-top:64px">
+      <div><h3>Ready to start?</h3><p class="small mb0">Tell us who you are and what you want to build. Our integrations desk takes it from there.</p></div>
+      <div class="flex"><a class="btn" href="/partners/setup">Start integration setup</a><a class="btn ghost" href="/partners/reference">API reference</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="section dark" id="devices">
+  <div class="wrap">
+    <div class="row">
+      <div class="row-copy">
+        <h2>Devices connect over MQTT</h2>
+        <p class="lead">Gateways, Acrel meters and Modbus-TCP meters behind the ENA site bridge all connect to mqtt.enapoint.com with their own credentials. They send readings and alarms, and receive switch commands that they confirm.</p>
+        <div class="actions"><a class="btn light" href="/platform/mqtt">MQTT protocol</a><a class="btn ghost" href="/openapi.json">OpenAPI spec</a></div>
+      </div>
+      <div>
+        <div class="spec-row"><span class="k">Broker</span><span class="v">mqtt.enapoint.com:8883 (TLS)</span></div>
+        <div class="spec-row"><span class="k">Readings</span><span class="v">ena/v1/&lt;gateway&gt;/telemetry</span></div>
+        <div class="spec-row"><span class="k">Commands</span><span class="v">ena/v1/&lt;gateway&gt;/cmd</span></div>
+        <div class="spec-row"><span class="k">Confirmations</span><span class="v">ena/v1/&lt;gateway&gt;/ack</span></div>
+        <div class="spec-row"><span class="k">Message format</span><span class="v">Acrel IoT EMS compatible</span></div>
+      </div>
+    </div>
+  </div>
+</section>

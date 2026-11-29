@@ -1,0 +1,120 @@
+<!--{"path":"/platform/mqtt","title":"MQTT protocol for prepaid meters | ENA Plus","description":"How gateways, Acrel meters and Modbus-TCP meters connect to enapoint.com over MQTT: connection, topics, messages, commands and confirmations.","nav":"platform"}-->
+<section class="page-hero">
+  <div class="wrap">
+    <h1>MQTT protocol for prepaid meters</h1>
+    <p class="lead">Version 1. Every ENA prepaid meter, gateway and partner platform uses this protocol to talk to enapoint.com. Messages follow the Acrel IoT EMS data forwarding formats.</p>
+  </div>
+</section>
+
+<nav class="subnav" aria-label="Protocol sections">
+  <div class="wrap"><a href="#connect">Connect</a><a href="#topics">Topics</a><a href="#readings">Readings</a><a href="#commands">Commands</a><a href="#errors">Errors</a><a href="#modbus">Modbus-TCP meters</a></div>
+</nav>
+
+<section class="section" id="connect">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">Connect</h2>
+      <p class="lead" style="font-size:var(--t-m);margin-top:14px">Each gateway logs in with its own serial number and a password issued by ENA. Keep the session persistent so commands queued while you are offline are delivered when you reconnect.</p>
+    </div>
+    <div>
+      <div class="spec-row"><span class="k">Host and port</span><span class="v">mqtt.enapoint.com:8883 (TLS)</span></div>
+      <div class="spec-row"><span class="k">Protocol</span><span class="v">MQTT 3.1.1</span></div>
+      <div class="spec-row"><span class="k">Username</span><span class="v">Gateway serial (gatewaySn)</span></div>
+      <div class="spec-row"><span class="k">Password</span><span class="v">Issued by ENA, one per gateway</span></div>
+      <div class="spec-row"><span class="k">Clean session</span><span class="v">false</span></div>
+      <div class="spec-row"><span class="k">Quality of service</span><span class="v">QoS 1 for everything</span></div>
+      <div class="spec-row"><span class="k">Will</span><span class="v">status topic, {"state":"OFFLINE"}, retained</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section paper" id="topics">
+  <div class="wrap">
+    <div class="head"><h2>Topics</h2><p>A gateway may publish only to its own topics and subscribe only to its own command topic.</p></div>
+    <div class="card">
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/telemetry</span><span class="v">Gateway to ENA: list of meter readings</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/events</span><span class="v">Gateway to ENA: alarms</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/status</span><span class="v">Gateway to ENA: ONLINE or OFFLINE, retained</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/ack</span><span class="v">Gateway to ENA: result of each command</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/cmd</span><span class="v">ENA to gateway: commands</span></div>
+    </div>
+    <p class="small" style="margin-top:20px">Acrel IoT EMS cloud forwarding logs in with its own account and publishes the document's payloads unchanged to the agreed realtime and event topics.</p>
+  </div>
+</section>
+
+<section class="section" id="readings">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">Readings</h2>
+      <p class="lead" style="font-size:var(--t-m);margin-top:14px">Send the energy register as it stands, never a difference. ENA bills the rise in <b>EPI</b> between readings. A meter that does not answer is sent as OFFLINE with no measured values. Repeated readings are ignored.</p>
+      <div class="spec-row"><span class="k">EPI</span><span class="v">Positive total active energy, kWh (required)</span></div>
+      <div class="spec-row"><span class="k">SwitchSta</span><span class="v">Relay: 0 on, 1 off</span></div>
+      <div class="spec-row"><span class="k">createTime</span><span class="v">ISO 8601 with time zone</span></div>
+      <div class="spec-row"><span class="k">Other fields</span><span class="v">Any Acrel Appendix 1 name, stored as sent</span></div>
+    </div>
+    <pre class="card" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>[
+  {
+    "gatewaySn": "ENA-GW-APO-001",
+    "meterSn": "1",
+    "meterNo": "ENA-GW-APO-001_1",
+    "state": "ONLINE",
+    "source": "REALTIME",
+    "createTime": "2027-01-15T09:30:00Z",
+    "EPI": 1520.37,
+    "Ua": 230.1, "Ia": 4.12, "P": 0.94,
+    "SwitchSta": 0
+  }
+]</code></pre>
+  </div>
+</section>
+
+<section class="section paper" id="commands">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">Commands and confirmations</h2>
+      <p class="lead" style="font-size:var(--t-m);margin-top:14px">At zero credit ENA sends a switch-off, and after a top-up a switch-on. Carry out the command, publish exactly one confirmation with the same id, then send fresh readings. Unconfirmed commands are recorded as sent after 20 seconds.</p>
+      <div class="spec-row"><span class="k">FORCESWITCH</span><span class="v">{"ForceSwitch":1} on, {"ForceSwitch":0} off</span></div>
+      <div class="spec-row"><span class="k">SWITCH</span><span class="v">{"Switch":"1"} on, {"Switch":"0"} off</span></div>
+      <div class="spec-row"><span class="k">REFRESH</span><span class="v">Read the meter now</span></div>
+    </div>
+    <pre class="card" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>// ENA to gateway, on ena/v1/ENA-GW-APO-001/cmd
+{ "id": "1842", "gatewaySn": "ENA-GW-APO-001",
+  "meterSn": "1", "method": "FORCESWITCH",
+  "value": { "ForceSwitch": 0 } }
+
+// Gateway to ENA, on ena/v1/ENA-GW-APO-001/ack
+{ "id": "1842", "success": "1", "errorCode": "",
+  "errorMsg": "", "data": { "meterSn": "1", "relay": "off" } }</code></pre>
+  </div>
+</section>
+
+<section class="section" id="errors">
+  <div class="wrap">
+    <div class="head"><h2>Error codes</h2><p>Use the Acrel error codes where one fits.</p></div>
+    <div class="card">
+      <div class="spec-row"><span class="k">36006</span><span class="v">Device does not exist on this gateway</span></div>
+      <div class="spec-row"><span class="k">4903</span><span class="v">Gateway does not exist</span></div>
+      <div class="spec-row"><span class="k">4904</span><span class="v">Meter or gateway offline</span></div>
+      <div class="spec-row"><span class="k">4706</span><span class="v">The device execution result is failure</span></div>
+      <div class="spec-row"><span class="k">10015</span><span class="v">Unknown method</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section dark" id="modbus">
+  <div class="wrap">
+    <div class="row">
+      <div class="row-copy">
+        <h2>Modbus-TCP meters</h2>
+        <p class="lead">The ENA site bridge reads Modbus-TCP meters, and RS485 meters behind a converter, on a schedule. It publishes their readings in this format and writes the relay register when a command arrives. Each meter model needs its register map from the manufacturer's Modbus manual.</p>
+        <div class="actions"><a class="btn light" href="/contact?topic=api">Request gateway credentials</a></div>
+      </div>
+      <div>
+        <div class="spec-row"><span class="k">Polling</span><span class="v">Every 60 seconds by default</span></div>
+        <div class="spec-row"><span class="k">Connections</span><span class="v">One per converter, requests in turn</span></div>
+        <div class="spec-row"><span class="k">Commands</span><span class="v">FORCESWITCH, SWITCH, REFRESH</span></div>
+        <div class="spec-row"><span class="k">Runs on</span><span class="v">Any small Linux computer with Node 20</span></div>
+      </div>
+    </div>
+  </div>
+</section>

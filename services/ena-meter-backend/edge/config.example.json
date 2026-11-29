@@ -1,0 +1,17 @@
+{
+  "gatewaySn": "ENA-GW-APO-001",
+  "mqtt": {
+    "url": "mqtts://mqtt.enapoint.com:8883",
+    "password": "paste the mqtt_password returned by POST /api/admin/gateways",
+    "caFile": null
+  },
+  "pollSeconds": 60,
+  "modbusTimeoutMs": 3000,
+  "models": {
+    "ACREL-MODEL": "./register-maps/acrel-meter.template.json"
+  },
+  "meters": [
+    { "meterSn": "1", "model": "ACREL-MODEL", "host": "192.168.1.50", "port": 502, "unitId": 1 },
+    { "meterSn": "2", "model": "ACREL-MODEL", "host": "192.168.1.50", "port": 502, "unitId": 2 }
+  ]
+}

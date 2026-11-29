@@ -1,0 +1,14 @@
+[Unit]
+Description=Enapoint ena-edge Modbus-TCP to MQTT bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ena
+WorkingDirectory=/opt/ena-edge
+ExecStart=/usr/bin/node /opt/ena-edge/ena-edge.js /etc/ena-edge/config.json
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

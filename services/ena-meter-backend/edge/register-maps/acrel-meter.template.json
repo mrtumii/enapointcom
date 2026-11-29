@@ -1,0 +1,26 @@
+{
+  "model": "ACREL-MODEL",
+  "note": "Template. Copy it per meter model and fill every null address from that model's Acrel Modbus communication manual (register table). Addresses are 0-based Modbus register offsets; if the manual lists 40001-style numbers, subtract 40001. Fields left null are skipped, except EPI, which billing needs.",
+  "wordOrder": "BE",
+  "fields": [
+    { "name": "Ua",  "address": null, "type": "uint16", "scale": 0.1,  "function": "holding", "unit": "V" },
+    { "name": "Ub",  "address": null, "type": "uint16", "scale": 0.1,  "function": "holding", "unit": "V" },
+    { "name": "Uc",  "address": null, "type": "uint16", "scale": 0.1,  "function": "holding", "unit": "V" },
+    { "name": "Ia",  "address": null, "type": "uint16", "scale": 0.01, "function": "holding", "unit": "A" },
+    { "name": "Ib",  "address": null, "type": "uint16", "scale": 0.01, "function": "holding", "unit": "A" },
+    { "name": "Ic",  "address": null, "type": "uint16", "scale": 0.01, "function": "holding", "unit": "A" },
+    { "name": "P",   "address": null, "type": "int32",  "scale": 0.001, "function": "holding", "unit": "kW" },
+    { "name": "PF",  "address": null, "type": "int16",  "scale": 0.001, "function": "holding" },
+    { "name": "Fr",  "address": null, "type": "uint16", "scale": 0.01, "function": "holding", "unit": "Hz" },
+    { "name": "EPI", "address": null, "type": "uint32", "scale": 0.01, "function": "holding", "unit": "kWh" },
+    { "name": "EPE", "address": null, "type": "uint32", "scale": 0.01, "function": "holding", "unit": "kWh" },
+    { "name": "SwitchSta", "address": null, "type": "uint16", "scale": 1, "function": "holding", "note": "relay status, 0 on 1 off (same meaning as the Acrel EMS field)" }
+  ],
+  "relay": {
+    "function": "register",
+    "address": null,
+    "on": null,
+    "off": null,
+    "note": "Register (or coil, with \"function\": \"coil\") and the values that close (on) and open (off) the relay. Some models need a password or unlock write first: confirm with Acrel."
+  }
+}

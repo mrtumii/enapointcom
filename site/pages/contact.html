@@ -1,0 +1,98 @@
+<!--{"path":"/contact","title":"Contact and help | ENA Plus","description":"Contact Ena Plus in Quincy, Massachusetts, or the ENA franchises in Abuja and Doha. Get a quote, find help with a meter or payment, and check system status.","nav":""}-->
+<section class="page-hero">
+  <div class="wrap">
+    <h1>Talk to ENA</h1>
+    <p class="lead">Quotes, site surveys, partnerships or help with a meter. We reply within one working day.</p>
+  </div>
+</section>
+
+<section class="section tight paper">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">Send a message</h2>
+      <form class="card raised" name="enquiry" method="POST" action="/contact" data-netlify="true" netlify-honeypot="bot-field" data-api-form="/api/contact" style="margin-top:24px">
+        <input type="hidden" name="form-name" value="enquiry">
+        <input type="hidden" name="subject" data-remove-prefix value="New website enquiry — enapoint.com">
+        <p hidden><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+        <div class="field">
+          <label for="c-topic">I'm here about</label>
+          <select id="c-topic" name="topic">
+            <option value="sales">Buying hardware</option>
+            <option value="stations">Owning or hosting a station</option>
+            <option value="installation">Installation or a site survey</option>
+            <option value="partnerships">Partnerships, hosting and distribution</option>
+            <option value="operators">ENA Control or the operator console</option>
+            <option value="api">API or MQTT access</option>
+            <option value="support">Help with an existing account</option>
+            <option value="lab">Manufacturing programme</option>
+            <option value="government">Government, regulator or parastatal</option>
+            <option value="banking">Banking and payments partnership</option>
+            <option value="general">Something else</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="c-name">Full name</label><input id="c-name" name="name" required autocomplete="name" maxlength="120"></div>
+          <div class="field"><label for="c-company">Organisation (optional)</label><input id="c-company" name="company" autocomplete="organization" maxlength="160"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="c-email">Email</label><input id="c-email" name="email" type="email" required autocomplete="email" inputmode="email"></div>
+          <div class="field"><label for="c-phone">Phone (optional)</label><input id="c-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel"></div>
+        </div>
+        <div class="field"><label for="c-msg">How can we help?</label><textarea id="c-msg" name="message" required maxlength="5000"></textarea></div>
+        <button class="btn" type="submit" style="width:100%">Send message</button>
+        <div class="msg" data-msg hidden></div>
+      </form>
+    </div>
+    <div>
+      <h2 style="font-size:var(--t-xl)">Reach us directly</h2>
+      <div class="card" style="margin-top:24px">
+        <div class="spec-row"><span class="k">General</span><span class="v"><a href="mailto:info@enapoint.com">info@enapoint.com</a></span></div>
+        <div class="spec-row"><span class="k">Sales</span><span class="v"><a href="mailto:sales@enapoint.com">sales@enapoint.com</a></span></div>
+        <div class="spec-row"><span class="k">Meter registration</span><span class="v"><a href="mailto:signup@enapoint.com">signup@enapoint.com</a></span></div>
+        <div class="spec-row"><span class="k">United States</span><span class="v"><a href="tel:+15157239517">+1 515 723 9517</a></span></div>
+        <div class="spec-row"><span class="k">Nigeria</span><span class="v"><a href="tel:+2348179189600">+234 817 918 9600</a></span></div>
+      </div>
+      <div class="card" style="margin-top:20px" data-status-panel>
+        <p class="tiny mb0">System status</p>
+        <h3 class="mb0" data-status-headline>Checking…</h3>
+        <div style="margin-top:14px" data-status-list><p class="small">Loading…</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="offices">
+      <div class="office hq">
+        <span class="role">Headquarters</span>
+        <h3>Ena Plus, Quincy</h3>
+        <address>1354 Hancock St, Suite 304<br>Quincy, MA 02169, United States<br><a href="tel:+15157239517">+1 515 723 9517</a></address>
+      </div>
+      <div class="office">
+        <span class="role">Franchise</span>
+        <h3>Enapoint Nigeria, Abuja</h3>
+        <address>No. 641 Samuel Jereton Mariere Rd<br>Apo–Gudu, Eterna Station, Abuja<br><a href="tel:+2348179189600">+234 817 918 9600</a></address>
+      </div>
+      <div class="office">
+        <span class="role">Franchise</span>
+        <h3>ENA Plus Doha</h3>
+        <address>Doha, Qatar<br><a href="mailto:info@enapoint.com">info@enapoint.com</a></address>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section paper" id="help">
+  <div class="wrap">
+    <div class="head"><h2>Common questions</h2></div>
+    <div class="faq">
+      <details><summary>I paid but the units have not arrived</summary><div>The meter is almost certainly offline. The purchase is queued and lands automatically when the meter reconnects, for up to 14 days. Your backup token was issued at the time of purchase and can be entered by hand in the meantime.</div></details>
+      <details><summary>Where do I find my backup token?</summary><div>On the receipt page for the payment and in your receipt email. Every purchase gets one, whether or not the meter was online.</div></details>
+      <details><summary>How large a system do I need?</summary><div>It depends on the measured load, not the appliance list. Use the <a href="/grid">sizing tool on the Stations page</a> for an indication, then send the request and we will size it properly.</div></details>
+      <details><summary>Can I add storage later?</summary><div>Yes. ENA Powerwall stacks, so you can add capacity without replacing the inverter, provided the inverter was sized with that in mind.</div></details>
+      <details><summary>Which markets do you supply?</summary><div>North America from our headquarters in Quincy, Massachusetts. Nigeria and the wider ECOWAS region through the Enapoint franchise in Abuja. The Gulf through the ENA Plus franchise in Doha.</div></details>
+      <details id="privacy"><summary>How is my data handled?</summary><div>Meter and payment data is used to register, bill and service your meter. In Nigeria it is processed in line with the NDPR. To see or remove what we hold about you, email <a href="mailto:info@enapoint.com">info@enapoint.com</a>.</div></details>
+    </div>
+  </div>
+</section>
