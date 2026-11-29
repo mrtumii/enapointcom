@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>بروتوكول MQTT للعدادات مسبقة الدفع | ENA Plus</title>
+<meta name="description" content="كيف تتصل البوابات وعدادات Acrel وعدادات Modbus-TCP بـ enapoint.com عبر MQTT: الاتصال، والمواضيع، والرسائل، والأوامر، والتأكيدات.">
+<meta name="theme-color" content="#16181b">
+<meta property="og:site_name" content="ENA Plus">
+<meta property="og:title" content="بروتوكول MQTT للعدادات مسبقة الدفع | ENA Plus">
+<meta property="og:description" content="كيف تتصل البوابات وعدادات Acrel وعدادات Modbus-TCP بـ enapoint.com عبر MQTT: الاتصال، والمواضيع، والرسائل، والأوامر، والتأكيدات.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_AR">
+<meta property="og:url" content="https://www.enapoint.com/ar/platform/mqtt">
+<meta property="og:image" content="https://www.enapoint.com/assets/img/product/portable-hero.webp">
+<link rel="canonical" href="https://www.enapoint.com/ar/platform/mqtt">
+<link rel="alternate" hreflang="en" href="https://www.enapoint.com/platform/mqtt">
+<link rel="alternate" hreflang="fr" href="https://www.enapoint.com/fr/platform/mqtt">
+<link rel="alternate" hreflang="ar" href="https://www.enapoint.com/ar/platform/mqtt">
+<link rel="alternate" hreflang="x-default" href="https://www.enapoint.com/platform/mqtt">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/icon-512.png" sizes="512x512" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/site.css?v=20261129c">
+</head>
+<body>
+<a class="skip" href="#main">انتقل إلى المحتوى</a>
+<header class="site-header">
+  <div class="wrap bar-in">
+    <a class="brand" href="/ar/" aria-label="الصفحة الرئيسية لـ ENA Plus"><img src="/assets/img/brand/ena-mark-sm.webp" alt="" width="26" height="27"><span>ENA <b>Plus</b></span></a>
+    <nav class="site-nav" id="site-nav" aria-label="الرئيسية"><a href="/ar/products">الطاقة</a><a href="/ar/meter">العدادات</a><a href="/ar/grid">المحطات</a><a href="/ar/platform" aria-current="page">المنصة</a><a href="/ar/about">الشركة</a></nav>
+    <div class="header-actions">
+      <details class="lang-switch" data-lang-switch>
+        <summary aria-label="اللغة"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg><span>عربي</span></summary>
+        <div class="lang-menu"><a href="/platform/mqtt" hreflang="en" lang="en" data-set-lang="en">English</a><a href="/fr/platform/mqtt" hreflang="fr" lang="fr" data-set-lang="fr">Français</a><a href="/ar/platform/mqtt" hreflang="ar" lang="ar" data-set-lang="ar" aria-current="true">العربية</a></div>
+      </details>
+      <a class="link" href="/ar/meter#topup">شراء وحدات</a>
+      <a class="btn" href="/ar/contact?topic=sales">اطلب عرض سعر</a>
+      <button class="nav-toggle" data-nav-toggle type="button" aria-expanded="false" aria-controls="site-nav" aria-label="فتح القائمة"><span aria-hidden="true"></span></button>
+    </div>
+  </div>
+</header>
+<main id="main">
+<section class="page-hero">
+  <div class="wrap">
+    <h1>بروتوكول MQTT للعدادات مسبقة الدفع</h1>
+    <p class="lead">الإصدار 1. تستخدم جميع عدادات ENA مسبقة الدفع وبواباتها ومنصات الشركاء هذا البروتوكول للتواصل مع enapoint.com. وتتبع الرسائل صيغ إعادة توجيه البيانات في Acrel IoT EMS.</p>
+  </div>
+</section>
+
+<nav class="subnav" aria-label="أقسام البروتوكول">
+  <div class="wrap"><a href="#connect">الاتصال</a><a href="#topics">المواضيع</a><a href="#readings">القراءات</a><a href="#commands">الأوامر</a><a href="#errors">الأخطاء</a><a href="#modbus">عدادات Modbus-TCP</a></div>
+</nav>
+
+<section class="section" id="connect">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">الاتصال</h2>
+      <p class="lead" style="font-size:var(--t-m);margin-top:14px">تسجّل كل بوابة الدخول برقمها التسلسلي الخاص وكلمة مرور تصدرها ENA. أبقِ الجلسة دائمة حتى تُسلَّم الأوامر التي وُضعت في قائمة الانتظار أثناء انقطاع اتصالك عند إعادة الاتصال.</p>
+    </div>
+    <div>
+      <div class="spec-row"><span class="k">المضيف والمنفذ</span><span class="v">mqtt.enapoint.com:8883 (TLS)</span></div>
+      <div class="spec-row"><span class="k">البروتوكول</span><span class="v">MQTT 3.1.1</span></div>
+      <div class="spec-row"><span class="k">اسم المستخدم</span><span class="v">الرقم التسلسلي للبوابة (gatewaySn)</span></div>
+      <div class="spec-row"><span class="k">كلمة المرور</span><span class="v">تصدرها ENA، واحدة لكل بوابة</span></div>
+      <div class="spec-row"><span class="k">الجلسة النظيفة (Clean session)</span><span class="v">false</span></div>
+      <div class="spec-row"><span class="k">جودة الخدمة</span><span class="v">QoS 1 لكل الرسائل</span></div>
+      <div class="spec-row"><span class="k">رسالة الوصية (Will)</span><span class="v">موضوع status، {"state":"OFFLINE"}، محفوظة (retained)</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section paper" id="topics">
+  <div class="wrap">
+    <div class="head"><h2>المواضيع</h2><p>لا يجوز للبوابة النشر إلا على مواضيعها الخاصة، ولا الاشتراك إلا في موضوع الأوامر الخاص بها.</p></div>
+    <div class="card">
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/telemetry</span><span class="v">من البوابة إلى ENA: قائمة قراءات العدادات</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/events</span><span class="v">من البوابة إلى ENA: الإنذارات</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/status</span><span class="v">من البوابة إلى ENA: ONLINE أو OFFLINE، محفوظة (retained)</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/ack</span><span class="v">من البوابة إلى ENA: نتيجة كل أمر</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/cmd</span><span class="v">من ENA إلى البوابة: الأوامر</span></div>
+    </div>
+    <p class="small" style="margin-top:20px">تسجّل خدمة إعادة التوجيه السحابية في Acrel IoT EMS الدخول بحسابها الخاص، وتنشر حمولات الرسائل الواردة في المستند دون تعديل على مواضيع البيانات الآنية والأحداث المتفق عليها.</p>
+  </div>
+</section>
+
+<section class="section" id="readings">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">القراءات</h2>
+      <p class="lead" style="font-size:var(--t-m);margin-top:14px">أرسل قيمة سجل الطاقة كما هي، ولا ترسل الفرق أبدًا. تحتسب ENA الفاتورة على أساس الزيادة في <b>EPI</b> بين القراءات. يُرسَل العداد الذي لا يستجيب بحالة OFFLINE دون أي قيم مقاسة. وتُتجاهل القراءات المكررة.</p>
+      <div class="spec-row"><span class="k">EPI</span><span class="v">إجمالي الطاقة الفعّالة الموجبة، kWh (إلزامي)</span></div>
+      <div class="spec-row"><span class="k">SwitchSta</span><span class="v">المرحّل: 0 موصول، 1 مفصول</span></div>
+      <div class="spec-row"><span class="k">createTime</span><span class="v">ISO 8601 مع المنطقة الزمنية</span></div>
+      <div class="spec-row"><span class="k">الحقول الأخرى</span><span class="v">أي اسم من الملحق 1 لدى Acrel، ويُخزَّن كما أُرسل</span></div>
+    </div>
+    <pre class="card" dir="ltr" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>[
+  {
+    "gatewaySn": "ENA-GW-APO-001",
+    "meterSn": "1",
+    "meterNo": "ENA-GW-APO-001_1",
+    "state": "ONLINE",
+    "source": "REALTIME",
+    "createTime": "2027-01-15T09:30:00Z",
+    "EPI": 1520.37,
+    "Ua": 230.1, "Ia": 4.12, "P": 0.94,
+    "SwitchSta": 0
+  }
+]</code></pre>
+  </div>
+</section>
+
+<section class="section paper" id="commands">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">الأوامر والتأكيدات</h2>
+      <p class="lead" style="font-size:var(--t-m);margin-top:14px">عند نفاد الرصيد ترسل ENA أمر فصل، وبعد إعادة الشحن ترسل أمر وصل. نفّذ الأمر، وانشر تأكيدًا واحدًا فقط بالمعرّف نفسه (id)، ثم أرسل قراءات جديدة. تُسجَّل الأوامر غير المؤكدة على أنها مُرسلة بعد 20 ثانية.</p>
+      <div class="spec-row"><span class="k">FORCESWITCH</span><span class="v">{"ForceSwitch":1} وصل، {"ForceSwitch":0} فصل</span></div>
+      <div class="spec-row"><span class="k">SWITCH</span><span class="v">{"Switch":"1"} وصل، {"Switch":"0"} فصل</span></div>
+      <div class="spec-row"><span class="k">REFRESH</span><span class="v">قراءة العداد فورًا</span></div>
+    </div>
+    <pre class="card" dir="ltr" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>// ENA to gateway, on ena/v1/ENA-GW-APO-001/cmd
+{ "id": "1842", "gatewaySn": "ENA-GW-APO-001",
+  "meterSn": "1", "method": "FORCESWITCH",
+  "value": { "ForceSwitch": 0 } }
+
+// Gateway to ENA, on ena/v1/ENA-GW-APO-001/ack
+{ "id": "1842", "success": "1", "errorCode": "",
+  "errorMsg": "", "data": { "meterSn": "1", "relay": "off" } }</code></pre>
+  </div>
+</section>
+
+<section class="section" id="errors">
+  <div class="wrap">
+    <div class="head"><h2>رموز الأخطاء</h2><p>استخدم رموز أخطاء Acrel متى انطبق أحدها.</p></div>
+    <div class="card">
+      <div class="spec-row"><span class="k">36006</span><span class="v">الجهاز غير موجود على هذه البوابة</span></div>
+      <div class="spec-row"><span class="k">4903</span><span class="v">البوابة غير موجودة</span></div>
+      <div class="spec-row"><span class="k">4904</span><span class="v">العداد أو البوابة غير متصل</span></div>
+      <div class="spec-row"><span class="k">4706</span><span class="v">فشل تنفيذ الأمر على الجهاز</span></div>
+      <div class="spec-row"><span class="k">10015</span><span class="v">طريقة غير معروفة</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section dark" id="modbus">
+  <div class="wrap">
+    <div class="row">
+      <div class="row-copy">
+        <h2>عدادات Modbus-TCP</h2>
+        <p class="lead">يقرأ جسر الموقع من ENA عدادات Modbus-TCP، وعدادات RS485 الموصولة عبر محوّل، وفق جدول زمني. وينشر قراءاتها بهذه الصيغة، ويكتب سجل المرحّل عند وصول أمر. يحتاج كل طراز عداد إلى خريطة السجلات الخاصة به من دليل Modbus الصادر عن الشركة المصنّعة.</p>
+        <div class="actions"><a class="btn light" href="/ar/contact?topic=api">اطلب بيانات اعتماد البوابة</a></div>
+      </div>
+      <div>
+        <div class="spec-row"><span class="k">الاستطلاع</span><span class="v">كل 60 ثانية افتراضيًا</span></div>
+        <div class="spec-row"><span class="k">الاتصالات</span><span class="v">اتصال واحد لكل محوّل، والطلبات بالتتابع</span></div>
+        <div class="spec-row"><span class="k">الأوامر</span><span class="v">FORCESWITCH, SWITCH, REFRESH</span></div>
+        <div class="spec-row"><span class="k">يعمل على</span><span class="v">أي حاسوب Linux صغير مزوّد بـ Node 20</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="foot-top">
+      <div>
+        <a class="brand" href="/ar/" aria-label="الصفحة الرئيسية لـ ENA Plus"><img src="/assets/img/brand/ena-mark-sm.webp" alt="" width="26" height="27"><span>ENA <b>Plus</b></span></a>
+        <p>الطاقة الشمسية والتخزين والتحويل والعدادات مسبقة الدفع، مصممة ومباعة كنظام واحد.</p>
+      </div>
+      <div class="foot-links">
+        <div><h4>الطاقة</h4><ul>
+          <li><a href="/ar/products#solar">الطاقة الشمسية</a></li><li><a href="/ar/products#storage">التخزين</a></li>
+          <li><a href="/ar/products#conversion">العاكسات</a></li><li><a href="/ar/products#portable">الطاقة المحمولة</a></li>
+          <li><a href="/ar/products#ev">شحن السيارات الكهربائية</a></li></ul></div>
+        <div><h4>العدادات</h4><ul>
+          <li><a href="/ar/meter#topup">شراء وحدات</a></li><li><a href="/ar/meter#live">الاستعلام عن عداد</a></li>
+          <li><a href="/ar/register">تسجيل عداد</a></li><li><a href="/ar/meter#backend">منصة العدادات</a></li>
+          <li><a href="/founding50">Founding 50</a></li></ul></div>
+        <div><h4>الشركة</h4><ul>
+          <li><a href="/ar/grid">المحطات والشبكات المصغّرة</a></li><li><a href="/ar/platform">ENA Control والواجهة البرمجية</a></li>
+          <li><a href="/ar/about">عن Ena Plus</a></li><li><a href="/ar/contact">اتصل بنا</a></li>
+          <li><a href="/ar/contact#help">المساعدة</a></li></ul></div>
+      </div>
+    </div>
+    <div class="foot-offices">
+      <div class="hq"><span class="role">المقر الرئيسي · الولايات المتحدة</span><b>Ena Plus, Quincy</b>
+        <address>1354 Hancock St, Suite 304, Quincy, MA 02169<br><a href="tel:+15157239517">+1 515 723 9517</a></address></div>
+      <div><span class="role">امتياز · نيجيريا</span><b>Enapoint Nigeria, Abuja</b>
+        <address>No. 641 Samuel Jereton Mariere Rd, Apo–Gudu<br><a href="tel:+2348179189600">+234 817 918 9600</a></address></div>
+      <div><span class="role">امتياز · قطر</span><b>ENA Plus Doha</b>
+        <address>الدوحة، قطر<br><a href="mailto:info@enapoint.com">info@enapoint.com</a></address></div>
+    </div>
+    <div class="foot-base">
+      <span>&copy; 2026 Ena Plus. علامة أمريكية مقرها كوينسي، ماساتشوستس. تعمل نيجيريا والدوحة بنظام الامتياز.</span>
+      <nav class="foot-langs" aria-label="اللغة"><a href="/platform/mqtt" hreflang="en" lang="en" data-set-lang="en">English</a><a href="/fr/platform/mqtt" hreflang="fr" lang="fr" data-set-lang="fr">Français</a><a href="/ar/platform/mqtt" hreflang="ar" lang="ar" data-set-lang="ar">العربية</a></nav>
+      <nav aria-label="قانوني"><a href="/ar/contact#privacy">الخصوصية</a><a href="/partners/reference">API</a><a href="/dashboard">لوحة الموظفين</a></nav>
+    </div>
+  </div>
+</footer>
+<script src="/assets/js/i18n.js?v=20261129c"></script>
+<script src="/assets/js/ena.js?v=20261129c"></script>
+<script src="/assets/js/site.js?v=20261129c"></script>
+</body>
+</html>

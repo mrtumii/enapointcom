@@ -1,0 +1,118 @@
+<!--{"path":"/grid","title":"Stations et mini-réseaux | ENA Plus","description":"ENA conçoit, construit, équipe en compteurs et exploite des mini-réseaux solaires et des centrales dédiées pour les résidences, marchés, centres de santé, campus et sites industriels. Dimensionnez un système ou manifestez votre intérêt pour la propriété d'une station.","nav":"stations"}-->
+<section class="page-hero">
+  <div class="wrap">
+    <p class="kicker">Stations et mini-réseaux</p>
+    <h1>Indiquez-nous la charge. Nous construisons la station.</h1>
+    <p class="lead">Mini-réseaux et centrales dédiées pour les résidences, marchés, centres de santé, campus et sites industriels. ENA conçoit, construit et équipe chaque raccordement d'un compteur, et exploite la centrale si vous le souhaitez.</p>
+  </div>
+</section>
+
+<section class="section tight paper">
+  <div class="wrap split" data-grid-estimator>
+    <div>
+      <h2 style="font-size:var(--t-xl)">Dimensionnez en une minute</h2>
+      <p class="small" style="margin-top:10px">Ajustez la charge et le dimensionnement suit. Ce sont les ratios dont part notre équipe de conception avant une visite de site.</p>
+      <div class="card" style="margin-top:24px">
+        <div class="field">
+          <label for="load">Charge de pointe : <span data-load-label>250 kW</span></label>
+          <input id="load" name="peakLoadKw" type="range" min="20" max="2500" step="10" value="250">
+          <div class="between tiny"><span>20 kW</span><span>2.5 MW</span></div>
+        </div>
+        <div class="field" data-chip-group="systemType">
+          <label>Type de système</label>
+          <div class="flex">
+            <button class="chip" type="button" aria-pressed="true" data-value="mini-grid">Mini-réseau</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="microgrid">Micro-réseau</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="hybrid">Hybride raccordé au réseau</button>
+          </div>
+        </div>
+        <div class="field" data-chip-group="sector">
+          <label>Secteur</label>
+          <div class="flex">
+            <button class="chip" type="button" aria-pressed="true" data-value="estate">Résidence</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="market">Marché</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="clinic">Centre de santé</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="campus">Campus</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="industrial">Industrie</button>
+          </div>
+        </div>
+        <div data-estimate style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div>
+      <h2 style="font-size:var(--t-xl)">Demander une étude</h2>
+      <p class="small" style="margin-top:10px">Nous répondons sous deux jours ouvrés.</p>
+      <form class="card raised" style="margin-top:24px" name="project-request" method="POST" action="/grid" data-netlify="true" netlify-honeypot="bot-field" data-api-form="/api/grid-requests">
+        <input type="hidden" name="form-name" value="project-request">
+        <input type="hidden" name="subject" data-remove-prefix value="New mini-grid design request — enapoint.com">
+        <p hidden><label>Laissez ce champ vide <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+        <input type="hidden" name="systemType" value="mini-grid">
+        <input type="hidden" name="sector" value="estate">
+        <input type="hidden" name="peakLoadKw" value="250" data-number>
+        <input type="hidden" name="storageKwh" value="800" data-number>
+        <input type="hidden" name="meterCount" value="139" data-number>
+        <input type="hidden" name="buildWindow" value="4–6 months">
+        <div class="field"><label for="g-name">Nom du contact sur site</label><input id="g-name" name="contactName" required autocomplete="name"></div>
+        <div class="field"><label for="g-email">E-mail</label><input id="g-email" name="contactEmail" type="email" required autocomplete="email" inputmode="email"></div>
+        <div class="field"><label for="g-loc">Emplacement du site</label><input id="g-loc" name="location" placeholder="Ville, région ou pays"></div>
+        <div class="field"><label for="g-notes">Particularités de la charge</label><textarea id="g-notes" name="notes" placeholder="Production existante, fréquence des coupures, projets d'extension"></textarea></div>
+        <button class="btn" type="submit" style="width:100%">Envoyer la demande</button>
+        <div class="msg" data-msg hidden></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="head"><h2>Achetez le matériel, le système ou simplement l'énergie</h2></div>
+    <div class="cols">
+      <div><h3>Fourniture d'équipements</h3><p>Votre installateur construit. ENA fournit modules, stockage, conversion, appareillage et comptage dans une seule nomenclature.</p></div>
+      <div><h3>Conception et construction</h3><p>ENA mesure la charge, conçoit, achète et met en service, puis vous remet une centrale opérationnelle.</p></div>
+      <div><h3>Centrale dédiée</h3><p>ENA construit, possède et exploite la centrale. Vous payez au kilowattheure ou à la disponibilité, sans investissement initial.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section paper">
+  <div class="wrap">
+    <div class="head"><h2>De la courbe de charge à la centrale en service</h2></div>
+    <ol class="steps">
+      <li><h3>Mesurer</h3><p>Deux semaines de charge mesurée, y compris les pointes dont personne ne parle.</p></li>
+      <li><h3>Concevoir</h3><p>Solaire, stockage et, si nécessaire, un groupe gaz ou diesel, dimensionnés sur la courbe mesurée.</p></li>
+      <li><h3>Construire et équiper</h3><p>Chaque raccordement reçoit un compteur prépayé ENA dès le premier jour : le recouvrement ne devient jamais un problème.</p></li>
+      <li><h3>Exploiter</h3><p>ENA exploite la centrale, ou forme votre équipe et lui en confie la gestion. La plateforme et l'API restent les mêmes.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="section dark" id="own">
+  <div class="wrap">
+    <div class="row">
+      <div class="row-copy">
+        <h2>Devenez propriétaire d'une station</h2>
+        <p class="lead">Financez les équipements d'une station desservant une entreprise ou une résidence. ENA trouve le site, installe et exploite la station, et vend l'énergie par compteur prépayé. Les propriétaires suivent chaque kilowattheure vendu sur un tableau de bord en temps réel et perçoivent une part des recettes encaissées.</p>
+        <div class="actions">
+          <a class="btn light" href="/contact?topic=stations">Manifester mon intérêt</a>
+          <a class="btn ghost" href="/founding50">Founding 50 : logements</a>
+        </div>
+      </div>
+      <dl class="figures">
+        <div><dt>Vous possédez</dt><dd>Les équipements de la station</dd></div>
+        <div><dt>ENA s'occupe</dt><dd>Du site, de l'installation, de l'exploitation et du recouvrement</dd></div>
+        <div><dt>Vous percevez</dt><dd>Une part des recettes des ventes mesurées</dd></div>
+        <div><dt>Vous suivez</dt><dd>Les ventes et les versements en temps réel</dd></div>
+      </dl>
+    </div>
+    <p class="notice">Cette page est fournie à titre d'information et ne constitue pas une offre de titres financiers. Les rendements dépendent de l'énergie effectivement vendue et encaissée, ne sont pas garantis, et vous pouvez perdre votre capital. La propriété de stations n'est proposée que par le biais de documents officiels, lorsque la législation de votre pays le permet.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="band">
+      <div><h3>Vous exploitez déjà une centrale ?</h3><p class="small mb0">Raccordez votre production existante au comptage, au pilotage et à la facturation ENA sans remplacer ce qui produit l'énergie.</p></div>
+      <a class="btn" href="/platform#partners">Connecter une centrale</a>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ENA Control وواجهة API للشركاء | ENA Plus</title>
+<meta name="description" content="يعرض ENA Control كل لوح وبطارية وعاكس وعداد في الحساب بشكل مباشر. وتتصل المصارف وشركات التقنية المالية وشركات التوزيع والمركّبون عبر واجهة API للشركاء من ENA وبروتوكول MQTT.">
+<meta name="theme-color" content="#16181b">
+<meta property="og:site_name" content="ENA Plus">
+<meta property="og:title" content="ENA Control وواجهة API للشركاء | ENA Plus">
+<meta property="og:description" content="يعرض ENA Control كل لوح وبطارية وعاكس وعداد في الحساب بشكل مباشر. وتتصل المصارف وشركات التقنية المالية وشركات التوزيع والمركّبون عبر واجهة API للشركاء من ENA وبروتوكول MQTT.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_AR">
+<meta property="og:url" content="https://www.enapoint.com/ar/platform">
+<meta property="og:image" content="https://www.enapoint.com/assets/img/product/portable-hero.webp">
+<link rel="canonical" href="https://www.enapoint.com/ar/platform">
+<link rel="alternate" hreflang="en" href="https://www.enapoint.com/platform">
+<link rel="alternate" hreflang="fr" href="https://www.enapoint.com/fr/platform">
+<link rel="alternate" hreflang="ar" href="https://www.enapoint.com/ar/platform">
+<link rel="alternate" hreflang="x-default" href="https://www.enapoint.com/platform">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/icon-512.png" sizes="512x512" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/site.css?v=20261129c">
+</head>
+<body>
+<a class="skip" href="#main">انتقل إلى المحتوى</a>
+<header class="site-header">
+  <div class="wrap bar-in">
+    <a class="brand" href="/ar/" aria-label="الصفحة الرئيسية لـ ENA Plus"><img src="/assets/img/brand/ena-mark-sm.webp" alt="" width="26" height="27"><span>ENA <b>Plus</b></span></a>
+    <nav class="site-nav" id="site-nav" aria-label="الرئيسية"><a href="/ar/products">الطاقة</a><a href="/ar/meter">العدادات</a><a href="/ar/grid">المحطات</a><a href="/ar/platform" aria-current="page">المنصة</a><a href="/ar/about">الشركة</a></nav>
+    <div class="header-actions">
+      <details class="lang-switch" data-lang-switch>
+        <summary aria-label="اللغة"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg><span>عربي</span></summary>
+        <div class="lang-menu"><a href="/platform" hreflang="en" lang="en" data-set-lang="en">English</a><a href="/fr/platform" hreflang="fr" lang="fr" data-set-lang="fr">Français</a><a href="/ar/platform" hreflang="ar" lang="ar" data-set-lang="ar" aria-current="true">العربية</a></div>
+      </details>
+      <a class="link" href="/ar/meter#topup">شراء وحدات</a>
+      <a class="btn" href="/ar/contact?topic=sales">اطلب عرض سعر</a>
+      <button class="nav-toggle" data-nav-toggle type="button" aria-expanded="false" aria-controls="site-nav" aria-label="فتح القائمة"><span aria-hidden="true"></span></button>
+    </div>
+  </div>
+</header>
+<main id="main">
+<section class="page-hero with-media">
+  <div class="wrap">
+    <div>
+      <p class="kicker">ENA Control</p>
+      <h1>كل أصول الحساب، مباشرةً</h1>
+      <p class="lead">يعرض ENA Control ما تقوم به ألواحك وبطارياتك وعواكسك وعداداتك في هذه اللحظة، ويتيح لك تغيير طريقة تشغيلها دون زيارة الموقع.</p>
+      <div class="actions"><a class="btn" href="/ar/contact?topic=operators">احصل على الوصول</a><a class="btn ghost" href="#partners">واجهة API للشركاء</a></div>
+    </div>
+    <div class="media contain"><img src="/assets/img/product/lit-li-front.webp" alt="بطارية ENA LIT LI مع شاشة العرض اللمسية" width="318" height="374"></div>
+  </div>
+</section>
+
+<section class="section paper">
+  <div class="wrap">
+    <div class="head"><h2>الأسئلة التي يطرحها الناس فعلًا</h2></div>
+    <div class="cols">
+      <div><h3>ما الذي يحدث الآن؟</h3><p>التوليد والاستهلاك وشحن البطارية والسحب من الشبكة لحظة بلحظة، لكل موقع.</p></div>
+      <div><h3>هل التخزين بحالة جيدة؟</h3><p>حالة الشحن ودرجة حرارة الخلايا وعدد الدورات لكل حزمة بطاريات، وسبب وجودها في وضعها الحالي.</p></div>
+      <div><h3>كم وفّر النظام؟</h3><p>الاستهلاك بالساعة مقارنةً بالتعرفة السارية، وساعات المولدات الموفَّرة، والانبعاثات المتجنَّبة، مع إمكانية التصدير لتقارير ESG وGSAS.</p></div>
+    </div>
+    <dl class="figures" style="margin-top:56px">
+      <div><dt>التحكم</dt><dd>وضع التشغيل ونوافذ الشحن والحدود</dd></div>
+      <div><dt>التنبيهات</dt><dd>الأعطال وخفض القدرة والأصول غير المتصلة</dd></div>
+      <div><dt>الشراء</dt><dd>اشحن أي عداد، أو فعّل الشحن التلقائي</dd></div>
+      <div><dt>الوصول</dt><dd>عبر الويب، بتسجيل دخول واحد، وبالـ API نفسه</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="section" id="partners">
+  <div class="wrap">
+    <div class="head">
+      <h2>اربط منصتك بـ ENA</h2>
+      <p>تستخدم المصارف وشركات التقنية المالية وشركات التوزيع والجهات التنظيمية والمركّبون واجهة API للشركاء لتسجيل العدادات وبيع الوحدات ومراقبة عمليات البيع. يستغرق الإعداد نحو خمس دقائق، ويُتاح الوصول إلى بيئة الاختبار خلال يومَي عمل.</p>
+    </div>
+    <div class="cols" style="--n:4">
+      <div><h3>المصارف وشركات التقنية المالية</h3><p>بِع وحدات الكهرباء عبر تطبيقك أو قائمة USSD أو فروعك. يدفع العملاء لك، وتتولى ENA تسليم الوحدات.</p><p><a class="text-link" href="/partners/setup?org=bank">إعداد البيع</a></p></div>
+      <div><h3>شركات التوزيع</h3><p>أضف عدادات العملاء المُتحقق منها، وأبقِ شرائح التعرفة وحالة العدادات متطابقة مع سجلاتك.</p><p><a class="text-link" href="/partners/setup?org=disco">إعداد العدادات</a></p></div>
+      <div><h3>الجهات الحكومية</h3><p>إشراف بصلاحية القراءة فقط على العدادات المسجلة وأحجام المبيعات وسلامة المنصة.</p><p><a class="text-link" href="/partners/setup?org=government">إعداد المراقبة</a></p></div>
+      <div><h3>المركّبون</h3><p>اسحب الكتالوج وبيانات الأجهزة إلى أدوات التسعير وبوابات العملاء لديك.</p><p><a class="text-link" href="/partners/setup?org=installer">إعداد الوصول إلى البيانات</a></p></div>
+    </div>
+    <div class="band" style="margin-top:64px">
+      <div><h3>هل أنت مستعد للبدء؟</h3><p class="small mb0">أخبرنا من أنت وما الذي تريد بناءه، وسيتولى فريق التكامل لدينا الباقي.</p></div>
+      <div class="flex"><a class="btn" href="/partners/setup">ابدأ إعداد التكامل</a><a class="btn ghost" href="/partners/reference">مرجع الـ API</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="section dark" id="devices">
+  <div class="wrap">
+    <div class="row">
+      <div class="row-copy">
+        <h2>تتصل الأجهزة عبر MQTT</h2>
+        <p class="lead">تتصل البوابات وعدادات Acrel وعدادات Modbus-TCP الموجودة خلف جسر الموقع من ENA جميعها بـ mqtt.enapoint.com ببيانات اعتماد خاصة بكل منها. ترسل القراءات والإنذارات، وتستقبل أوامر الفصل والوصل وتؤكّد تنفيذها.</p>
+        <div class="actions"><a class="btn light" href="/ar/platform/mqtt">بروتوكول MQTT</a><a class="btn glass" href="/ar/meter#backend">الخادم الخلفي لـ ENA Meter</a></div>
+      </div>
+      <div>
+        <div class="spec-row"><span class="k">الوسيط (Broker)</span><span class="v">mqtt.enapoint.com:8883 (TLS)</span></div>
+        <div class="spec-row"><span class="k">القراءات</span><span class="v">ena/v1/&lt;gateway&gt;/telemetry</span></div>
+        <div class="spec-row"><span class="k">الأوامر</span><span class="v">ena/v1/&lt;gateway&gt;/cmd</span></div>
+        <div class="spec-row"><span class="k">التأكيدات</span><span class="v">ena/v1/&lt;gateway&gt;/ack</span></div>
+        <div class="spec-row"><span class="k">صيغة الرسائل</span><span class="v">متوافقة مع Acrel IoT EMS</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="foot-top">
+      <div>
+        <a class="brand" href="/ar/" aria-label="الصفحة الرئيسية لـ ENA Plus"><img src="/assets/img/brand/ena-mark-sm.webp" alt="" width="26" height="27"><span>ENA <b>Plus</b></span></a>
+        <p>الطاقة الشمسية والتخزين والتحويل والعدادات مسبقة الدفع، مصممة ومباعة كنظام واحد.</p>
+      </div>
+      <div class="foot-links">
+        <div><h4>الطاقة</h4><ul>
+          <li><a href="/ar/products#solar">الطاقة الشمسية</a></li><li><a href="/ar/products#storage">التخزين</a></li>
+          <li><a href="/ar/products#conversion">العاكسات</a></li><li><a href="/ar/products#portable">الطاقة المحمولة</a></li>
+          <li><a href="/ar/products#ev">شحن السيارات الكهربائية</a></li></ul></div>
+        <div><h4>العدادات</h4><ul>
+          <li><a href="/ar/meter#topup">شراء وحدات</a></li><li><a href="/ar/meter#live">الاستعلام عن عداد</a></li>
+          <li><a href="/ar/register">تسجيل عداد</a></li><li><a href="/ar/meter#backend">منصة العدادات</a></li>
+          <li><a href="/founding50">Founding 50</a></li></ul></div>
+        <div><h4>الشركة</h4><ul>
+          <li><a href="/ar/grid">المحطات والشبكات المصغّرة</a></li><li><a href="/ar/platform">ENA Control والواجهة البرمجية</a></li>
+          <li><a href="/ar/about">عن Ena Plus</a></li><li><a href="/ar/contact">اتصل بنا</a></li>
+          <li><a href="/ar/contact#help">المساعدة</a></li></ul></div>
+      </div>
+    </div>
+    <div class="foot-offices">
+      <div class="hq"><span class="role">المقر الرئيسي · الولايات المتحدة</span><b>Ena Plus, Quincy</b>
+        <address>1354 Hancock St, Suite 304, Quincy, MA 02169<br><a href="tel:+15157239517">+1 515 723 9517</a></address></div>
+      <div><span class="role">امتياز · نيجيريا</span><b>Enapoint Nigeria, Abuja</b>
+        <address>No. 641 Samuel Jereton Mariere Rd, Apo–Gudu<br><a href="tel:+2348179189600">+234 817 918 9600</a></address></div>
+      <div><span class="role">امتياز · قطر</span><b>ENA Plus Doha</b>
+        <address>الدوحة، قطر<br><a href="mailto:info@enapoint.com">info@enapoint.com</a></address></div>
+    </div>
+    <div class="foot-base">
+      <span>&copy; 2026 Ena Plus. علامة أمريكية مقرها كوينسي، ماساتشوستس. تعمل نيجيريا والدوحة بنظام الامتياز.</span>
+      <nav class="foot-langs" aria-label="اللغة"><a href="/platform" hreflang="en" lang="en" data-set-lang="en">English</a><a href="/fr/platform" hreflang="fr" lang="fr" data-set-lang="fr">Français</a><a href="/ar/platform" hreflang="ar" lang="ar" data-set-lang="ar">العربية</a></nav>
+      <nav aria-label="قانوني"><a href="/ar/contact#privacy">الخصوصية</a><a href="/partners/reference">API</a><a href="/dashboard">لوحة الموظفين</a></nav>
+    </div>
+  </div>
+</footer>
+<script src="/assets/js/i18n.js?v=20261129c"></script>
+<script src="/assets/js/ena.js?v=20261129c"></script>
+<script src="/assets/js/site.js?v=20261129c"></script>
+</body>
+</html>

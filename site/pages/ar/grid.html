@@ -1,0 +1,118 @@
+<!--{"path":"/grid","title":"المحطات والشبكات المصغّرة | ENA Plus","description":"تصمّم ENA الشبكات الشمسية المصغّرة وأنظمة الطاقة المخصّصة وتبنيها وتركّب عداداتها وتشغّلها، للمجمعات السكنية والأسواق والعيادات والحرم الجامعية والقطاع الصناعي. حدّد حجم نظامك أو سجّل اهتمامك بامتلاك محطة.","nav":"stations"}-->
+<section class="page-hero">
+  <div class="wrap">
+    <p class="kicker">المحطات والشبكات المصغّرة</p>
+    <h1>أخبرنا بالحمل، ونحن نبني المحطة.</h1>
+    <p class="lead">شبكات مصغّرة وأنظمة طاقة مخصّصة للمجمعات السكنية والأسواق والعيادات والحرم الجامعية والقطاع الصناعي. تتولى ENA تصميم كل توصيلة وبناءها وتركيب عدادها، وتشغّل المحطة إن رغبت في ذلك.</p>
+  </div>
+</section>
+
+<section class="section tight paper">
+  <div class="wrap split" data-grid-estimator>
+    <div>
+      <h2 style="font-size:var(--t-xl)">حدّد الحجم في دقيقة</h2>
+      <p class="small" style="margin-top:10px">حرّك مؤشر الحمل ويتغير التحجيم تلقائيًا. هذه هي النسب التي ينطلق منها فريق التصميم لدينا قبل الزيارة الميدانية.</p>
+      <div class="card" style="margin-top:24px">
+        <div class="field">
+          <label for="load">ذروة الحمل: <span data-load-label>250 kW</span></label>
+          <input id="load" name="peakLoadKw" type="range" min="20" max="2500" step="10" value="250">
+          <div class="between tiny"><span>20 kW</span><span>2.5 MW</span></div>
+        </div>
+        <div class="field" data-chip-group="systemType">
+          <label>نوع النظام</label>
+          <div class="flex">
+            <button class="chip" type="button" aria-pressed="true" data-value="mini-grid">شبكة مصغّرة</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="microgrid">شبكة دقيقة</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="hybrid">هجين متصل بالشبكة</button>
+          </div>
+        </div>
+        <div class="field" data-chip-group="sector">
+          <label>القطاع</label>
+          <div class="flex">
+            <button class="chip" type="button" aria-pressed="true" data-value="estate">مجمع سكني</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="market">سوق</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="clinic">عيادة</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="campus">حرم جامعي</button>
+            <button class="chip" type="button" aria-pressed="false" data-value="industrial">صناعي</button>
+          </div>
+        </div>
+        <div data-estimate style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div>
+      <h2 style="font-size:var(--t-xl)">اطلب تصميمًا</h2>
+      <p class="small" style="margin-top:10px">نرد خلال يومَي عمل.</p>
+      <form class="card raised" style="margin-top:24px" name="project-request" method="POST" action="/grid" data-netlify="true" netlify-honeypot="bot-field" data-api-form="/api/grid-requests">
+        <input type="hidden" name="form-name" value="project-request">
+        <input type="hidden" name="subject" data-remove-prefix value="New mini-grid design request — enapoint.com">
+        <p hidden><label>اترك هذا الحقل فارغًا <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+        <input type="hidden" name="systemType" value="mini-grid">
+        <input type="hidden" name="sector" value="estate">
+        <input type="hidden" name="peakLoadKw" value="250" data-number>
+        <input type="hidden" name="storageKwh" value="800" data-number>
+        <input type="hidden" name="meterCount" value="139" data-number>
+        <input type="hidden" name="buildWindow" value="4–6 months">
+        <div class="field"><label for="g-name">اسم مسؤول التواصل في الموقع</label><input id="g-name" name="contactName" required autocomplete="name"></div>
+        <div class="field"><label for="g-email">البريد الإلكتروني</label><input id="g-email" name="contactEmail" type="email" required autocomplete="email" inputmode="email"></div>
+        <div class="field"><label for="g-loc">موقع المشروع</label><input id="g-loc" name="location" placeholder="المدينة أو الولاية أو الدولة"></div>
+        <div class="field"><label for="g-notes">أي خصائص غير معتادة في الحمل</label><textarea id="g-notes" name="notes" placeholder="مصادر التوليد الحالية، ونمط الانقطاعات، وخطط التوسع"></textarea></div>
+        <button class="btn" type="submit" style="width:100%">إرسال الطلب</button>
+        <div class="msg" data-msg hidden></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="head"><h2>اشترِ المعدات، أو النظام، أو الطاقة وحدها</h2></div>
+    <div class="cols">
+      <div><h3>توريد المعدات</h3><p>يتولى مقاولك البناء، وتورّد ENA الألواح والتخزين والتحويل ومعدات الفصل والوصل والعدادات ضمن قائمة مواد واحدة.</p></div>
+      <div><h3>التصميم والتنفيذ</h3><p>تقيس ENA الحمل، وتصمّم وتشتري وتُشغّل تجريبيًا، ثم تسلّمك محطة جاهزة للعمل.</p></div>
+      <div><h3>الطاقة المخصّصة</h3><p>تبني ENA المحطة وتمتلكها وتشغّلها، وتدفع أنت مقابل كل كيلوواط ساعة أو مقابل الإتاحة، دون أي رأس مال مقدّم.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section paper">
+  <div class="wrap">
+    <div class="head"><h2>من منحنى الحمل إلى محطة عاملة</h2></div>
+    <ol class="steps">
+      <li><h3>القياس</h3><p>أسبوعان من قياس الحمل بالعدادات، بما في ذلك الذروات التي لا يذكرها أحد.</p></li>
+      <li><h3>التصميم</h3><p>طاقة شمسية وتخزين، ومولد غاز أو ديزل عند الحاجة، بأحجام مطابقة للمنحنى المُقاس.</p></li>
+      <li><h3>التنفيذ وتركيب العدادات</h3><p>تحصل كل توصيلة على عداد ENA مسبق الدفع منذ اليوم الأول، فلا يصبح التحصيل مشكلة لاحقًا أبدًا.</p></li>
+      <li><h3>التشغيل</h3><p>تشغّلها ENA، أو تدرّب فريقك وتسلّمه المهمة. وتبقى المنصة والـ API كما هي.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="section dark" id="own">
+  <div class="wrap">
+    <div class="row">
+      <div class="row-copy">
+        <h2>امتلك محطة</h2>
+        <p class="lead">موّل معدات محطة تخدم منشأة تجارية أو مجمعًا سكنيًا. تتولى ENA اختيار الموقع وتركيب المحطة وتشغيلها، وتبيع الطاقة عبر العدادات مسبقة الدفع. يتابع الملّاك كل كيلوواط ساعة مُباع عبر لوحة معلومات مباشرة، ويحصلون على حصة من الإيرادات المحصّلة.</p>
+        <div class="actions">
+          <a class="btn light" href="/contact?topic=stations">سجّل اهتمامك</a>
+          <a class="btn ghost" href="/founding50">منازل Founding 50</a>
+        </div>
+      </div>
+      <dl class="figures">
+        <div><dt>أنت تمتلك</dt><dd>معدات المحطة</dd></div>
+        <div><dt>ENA تتولى</dt><dd>الموقع والتركيب والتشغيل والتحصيل</dd></div>
+        <div><dt>أنت تحصل على</dt><dd>حصة من إيرادات المبيعات المقاسة بالعدادات</dd></div>
+        <div><dt>أنت تتابع</dt><dd>المبيعات والمدفوعات مباشرةً</dd></div>
+      </dl>
+    </div>
+    <p class="notice">هذه الصفحة لأغراض إعلامية فقط ولا تمثّل عرضًا لأوراق مالية. تعتمد العوائد على الطاقة المُباعة والمحصّلة فعليًا، وهي غير مضمونة، وقد تخسر رأس مالك. لا يُتاح تملّك المحطات إلا عبر مستندات رسمية، وحيثما تسمح بذلك القوانين في بلدك.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="band">
+      <div><h3>هل تشغّل محطة بالفعل؟</h3><p class="small mb0">اربط مصادر التوليد الحالية بنظام ENA للعدادات والتحكم والفوترة، دون استبدال ما ينتج الطاقة.</p></div>
+      <a class="btn" href="/platform#partners">اربط محطتك</a>
+    </div>
+  </div>
+</section>

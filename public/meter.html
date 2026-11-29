@@ -10,16 +10,21 @@
 <meta property="og:title" content="Prepaid metering | ENA Plus">
 <meta property="og:description" content="Buy electricity units for any ENA prepaid meter, check what your meter last reported, and see how ENA meters connect over MQTT and Modbus-TCP.">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
 <meta property="og:url" content="https://www.enapoint.com/meter">
 <meta property="og:image" content="https://www.enapoint.com/assets/img/product/portable-hero.webp">
 <link rel="canonical" href="https://www.enapoint.com/meter">
+<link rel="alternate" hreflang="en" href="https://www.enapoint.com/meter">
+<link rel="alternate" hreflang="fr" href="https://www.enapoint.com/fr/meter">
+<link rel="alternate" hreflang="ar" href="https://www.enapoint.com/ar/meter">
+<link rel="alternate" hreflang="x-default" href="https://www.enapoint.com/meter">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icon-512.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/site.css?v=20261129b">
+<link rel="stylesheet" href="/assets/css/site.css?v=20261129c">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -28,6 +33,10 @@
     <a class="brand" href="/" aria-label="ENA Plus home"><img src="/assets/img/brand/ena-mark-sm.webp" alt="" width="26" height="27"><span>ENA <b>Plus</b></span></a>
     <nav class="site-nav" id="site-nav" aria-label="Main"><a href="/products">Energy</a><a href="/meter" aria-current="page">Metering</a><a href="/grid">Stations</a><a href="/platform">Platform</a><a href="/about">Company</a></nav>
     <div class="header-actions">
+      <details class="lang-switch" data-lang-switch>
+        <summary aria-label="Language"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg><span>EN</span></summary>
+        <div class="lang-menu"><a href="/meter" hreflang="en" lang="en" data-set-lang="en" aria-current="true">English</a><a href="/fr/meter" hreflang="fr" lang="fr" data-set-lang="fr">Français</a><a href="/ar/meter" hreflang="ar" lang="ar" data-set-lang="ar">العربية</a></div>
+      </details>
       <a class="link" href="/meter#topup">Buy units</a>
       <a class="btn" href="/contact?topic=sales">Get a quote</a>
       <button class="nav-toggle" data-nav-toggle type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><span aria-hidden="true"></span></button>
@@ -167,12 +176,14 @@
     </div>
     <div class="foot-base">
       <span>&copy; 2026 Ena Plus. A US brand headquartered in Quincy, Massachusetts. Nigeria and Doha operate as franchises.</span>
+      <nav class="foot-langs" aria-label="Language"><a href="/meter" hreflang="en" lang="en" data-set-lang="en">English</a><a href="/fr/meter" hreflang="fr" lang="fr" data-set-lang="fr">Français</a><a href="/ar/meter" hreflang="ar" lang="ar" data-set-lang="ar">العربية</a></nav>
       <nav aria-label="Legal"><a href="/contact#privacy">Privacy</a><a href="/partners/reference">API</a><a href="/dashboard">Staff console</a></nav>
     </div>
   </div>
 </footer>
-<script src="/assets/js/ena.js?v=20261129b"></script>
-<script src="/assets/js/site.js?v=20261129b"></script>
-<script src="/assets/js/meter-live.js?v=20261129b"></script>
+<script src="/assets/js/i18n.js?v=20261129c"></script>
+<script src="/assets/js/ena.js?v=20261129c"></script>
+<script src="/assets/js/site.js?v=20261129c"></script>
+<script src="/assets/js/meter-live.js?v=20261129c"></script>
 </body>
 </html>

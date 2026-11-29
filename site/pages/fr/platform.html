@@ -1,0 +1,67 @@
+<!--{"path":"/platform","title":"ENA Control et API partenaires | ENA Plus","description":"ENA Control affiche en temps réel chaque panneau, batterie, onduleur et compteur d'un compte. Banques, fintechs, distributeurs d'électricité et installateurs se connectent via l'API partenaires ENA et MQTT.","nav":"platform"}-->
+<section class="page-hero with-media">
+  <div class="wrap">
+    <div>
+      <p class="kicker">ENA Control</p>
+      <h1>Tous les actifs du compte, en temps réel</h1>
+      <p class="lead">ENA Control montre ce que font vos panneaux, batteries, onduleurs et compteurs à l'instant présent, et vous permet de modifier leur fonctionnement sans vous déplacer sur site.</p>
+      <div class="actions"><a class="btn" href="/contact?topic=operators">Obtenir un accès</a><a class="btn ghost" href="#partners">API partenaires</a></div>
+    </div>
+    <div class="media contain"><img src="/assets/img/product/lit-li-front.webp" alt="Batterie ENA LIT LI avec son écran tactile" width="318" height="374"></div>
+  </div>
+</section>
+
+<section class="section paper">
+  <div class="wrap">
+    <div class="head"><h2>Les questions que l'on se pose vraiment</h2></div>
+    <div class="cols">
+      <div><h3>Que se passe-t-il en ce moment ?</h3><p>Production, consommation, charge de la batterie et soutirage réseau en temps réel, site par site.</p></div>
+      <div><h3>Le stockage est-il en bon état ?</h3><p>État de charge, température des cellules et nombre de cycles pour chaque pack, ainsi que la raison de son mode actuel.</p></div>
+      <div><h3>Quelles économies a-t-il permises ?</h3><p>Consommation horaire au regard du tarif en vigueur, heures de groupe électrogène évitées et émissions évitées, exportables pour vos rapports ESG et GSAS.</p></div>
+    </div>
+    <dl class="figures" style="margin-top:56px">
+      <div><dt>Pilotage</dt><dd>Mode de fonctionnement, plages de charge, limites</dd></div>
+      <div><dt>Alertes</dt><dd>Défauts, bridages, actifs hors ligne</dd></div>
+      <div><dt>Achats</dt><dd>Rechargez n'importe quel compteur, ou activez la recharge automatique</dd></div>
+      <div><dt>Accès</dt><dd>Web, un seul identifiant, la même API</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="section" id="partners">
+  <div class="wrap">
+    <div class="head">
+      <h2>Connectez votre plateforme à ENA</h2>
+      <p>Banques, fintechs, distributeurs d'électricité, régulateurs et installateurs utilisent l'API partenaires pour enregistrer des compteurs, vendre des unités et suivre les ventes. La configuration prend environ cinq minutes, et l'accès sandbox suit sous deux jours ouvrés.</p>
+    </div>
+    <div class="cols" style="--n:4">
+      <div><h3>Banques et fintechs</h3><p>Vendez des unités d'électricité dans votre application, votre menu USSD ou vos agences. Les clients vous paient, et ENA livre les unités.</p><p><a class="text-link" href="/partners/setup?org=bank">Configurer la vente</a></p></div>
+      <div><h3>Distributeurs d'électricité</h3><p>Ajoutez des compteurs clients vérifiés et gardez les tranches tarifaires et l'état des compteurs synchronisés avec vos données.</p><p><a class="text-link" href="/partners/setup?org=disco">Configurer le comptage</a></p></div>
+      <div><h3>Pouvoirs publics</h3><p>Supervision en lecture seule des compteurs enregistrés, des volumes de vente et de l'état de la plateforme.</p><p><a class="text-link" href="/partners/setup?org=government">Configurer la supervision</a></p></div>
+      <div><h3>Installateurs</h3><p>Importez le catalogue et les données des appareils dans vos outils de devis et vos portails clients.</p><p><a class="text-link" href="/partners/setup?org=installer">Configurer l'accès aux données</a></p></div>
+    </div>
+    <div class="band" style="margin-top:64px">
+      <div><h3>Prêt à commencer ?</h3><p class="small mb0">Dites-nous qui vous êtes et ce que vous souhaitez construire. Notre équipe intégrations prend le relais.</p></div>
+      <div class="flex"><a class="btn" href="/partners/setup">Lancer la configuration</a><a class="btn ghost" href="/partners/reference">Référence de l'API</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="section dark" id="devices">
+  <div class="wrap">
+    <div class="row">
+      <div class="row-copy">
+        <h2>Les appareils se connectent via MQTT</h2>
+        <p class="lead">Passerelles, compteurs Acrel et compteurs Modbus-TCP raccordés au pont de site ENA se connectent tous à mqtt.enapoint.com avec leurs propres identifiants. Ils envoient relevés et alarmes, et reçoivent des commandes de commutation qu'ils confirment.</p>
+        <div class="actions"><a class="btn light" href="/platform/mqtt">Protocole MQTT</a><a class="btn glass" href="/meter#backend">Backend ENA Meter</a></div>
+      </div>
+      <div>
+        <div class="spec-row"><span class="k">Broker</span><span class="v">mqtt.enapoint.com:8883 (TLS)</span></div>
+        <div class="spec-row"><span class="k">Relevés</span><span class="v">ena/v1/&lt;gateway&gt;/telemetry</span></div>
+        <div class="spec-row"><span class="k">Commandes</span><span class="v">ena/v1/&lt;gateway&gt;/cmd</span></div>
+        <div class="spec-row"><span class="k">Confirmations</span><span class="v">ena/v1/&lt;gateway&gt;/ack</span></div>
+        <div class="spec-row"><span class="k">Format des messages</span><span class="v">Compatible Acrel IoT EMS</span></div>
+      </div>
+    </div>
+  </div>
+</section>

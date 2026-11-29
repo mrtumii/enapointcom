@@ -1,0 +1,120 @@
+<!--{"path":"/platform/mqtt","title":"Protocole MQTT pour compteurs prépayés | ENA Plus","description":"Comment les passerelles, les compteurs Acrel et les compteurs Modbus-TCP se connectent à enapoint.com via MQTT : connexion, topics, messages, commandes et confirmations.","nav":"platform"}-->
+<section class="page-hero">
+  <div class="wrap">
+    <h1>Protocole MQTT pour compteurs prépayés</h1>
+    <p class="lead">Version 1. Chaque compteur prépayé, passerelle et plateforme partenaire ENA utilise ce protocole pour communiquer avec enapoint.com. Les messages suivent les formats de transfert de données Acrel IoT EMS.</p>
+  </div>
+</section>
+
+<nav class="subnav" aria-label="Sections du protocole">
+  <div class="wrap"><a href="#connect">Connexion</a><a href="#topics">Topics</a><a href="#readings">Relevés</a><a href="#commands">Commandes</a><a href="#errors">Erreurs</a><a href="#modbus">Compteurs Modbus-TCP</a></div>
+</nav>
+
+<section class="section" id="connect">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">Connexion</h2>
+      <p class="lead" style="font-size:var(--t-m);margin-top:14px">Chaque passerelle se connecte avec son propre numéro de série et un mot de passe fourni par ENA. Conservez une session persistante afin que les commandes mises en file d'attente pendant que vous êtes hors ligne soient livrées à la reconnexion.</p>
+    </div>
+    <div>
+      <div class="spec-row"><span class="k">Hôte et port</span><span class="v">mqtt.enapoint.com:8883 (TLS)</span></div>
+      <div class="spec-row"><span class="k">Protocole</span><span class="v">MQTT 3.1.1</span></div>
+      <div class="spec-row"><span class="k">Nom d'utilisateur</span><span class="v">Numéro de série de la passerelle (gatewaySn)</span></div>
+      <div class="spec-row"><span class="k">Mot de passe</span><span class="v">Fourni par ENA, un par passerelle</span></div>
+      <div class="spec-row"><span class="k">Clean session</span><span class="v">false</span></div>
+      <div class="spec-row"><span class="k">Qualité de service</span><span class="v">QoS 1 pour tout</span></div>
+      <div class="spec-row"><span class="k">Will</span><span class="v">topic status, {"state":"OFFLINE"}, retenu (retained)</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section paper" id="topics">
+  <div class="wrap">
+    <div class="head"><h2>Topics</h2><p>Une passerelle ne peut publier que sur ses propres topics et ne peut s'abonner qu'à son propre topic de commandes.</p></div>
+    <div class="card">
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/telemetry</span><span class="v">Passerelle vers ENA : liste des relevés de compteurs</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/events</span><span class="v">Passerelle vers ENA : alarmes</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/status</span><span class="v">Passerelle vers ENA : ONLINE ou OFFLINE, retenu</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/ack</span><span class="v">Passerelle vers ENA : résultat de chaque commande</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/cmd</span><span class="v">ENA vers passerelle : commandes</span></div>
+    </div>
+    <p class="small" style="margin-top:20px">Le transfert cloud Acrel IoT EMS se connecte avec son propre compte et publie les payloads du document sans modification sur les topics temps réel et événements convenus.</p>
+  </div>
+</section>
+
+<section class="section" id="readings">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">Relevés</h2>
+      <p class="lead" style="font-size:var(--t-m);margin-top:14px">Envoyez l'index d'énergie tel quel, jamais une différence. ENA facture l'augmentation de <b>EPI</b> entre deux relevés. Un compteur qui ne répond pas est envoyé en OFFLINE, sans valeurs mesurées. Les relevés en double sont ignorés.</p>
+      <div class="spec-row"><span class="k">EPI</span><span class="v">Énergie active totale positive, kWh (obligatoire)</span></div>
+      <div class="spec-row"><span class="k">SwitchSta</span><span class="v">Relais : 0 fermé, 1 ouvert</span></div>
+      <div class="spec-row"><span class="k">createTime</span><span class="v">ISO 8601 avec fuseau horaire</span></div>
+      <div class="spec-row"><span class="k">Autres champs</span><span class="v">Tout nom de l'annexe 1 Acrel, stocké tel qu'envoyé</span></div>
+    </div>
+    <pre class="card" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>[
+  {
+    "gatewaySn": "ENA-GW-APO-001",
+    "meterSn": "1",
+    "meterNo": "ENA-GW-APO-001_1",
+    "state": "ONLINE",
+    "source": "REALTIME",
+    "createTime": "2027-01-15T09:30:00Z",
+    "EPI": 1520.37,
+    "Ua": 230.1, "Ia": 4.12, "P": 0.94,
+    "SwitchSta": 0
+  }
+]</code></pre>
+  </div>
+</section>
+
+<section class="section paper" id="commands">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">Commandes et confirmations</h2>
+      <p class="lead" style="font-size:var(--t-m);margin-top:14px">Lorsque le crédit atteint zéro, ENA envoie une coupure, et après une recharge, un rétablissement. Exécutez la commande, publiez une seule confirmation avec le même id, puis envoyez de nouveaux relevés. Les commandes non confirmées sont enregistrées comme envoyées au bout de 20 secondes.</p>
+      <div class="spec-row"><span class="k">FORCESWITCH</span><span class="v">{"ForceSwitch":1} activé, {"ForceSwitch":0} coupé</span></div>
+      <div class="spec-row"><span class="k">SWITCH</span><span class="v">{"Switch":"1"} activé, {"Switch":"0"} coupé</span></div>
+      <div class="spec-row"><span class="k">REFRESH</span><span class="v">Lire le compteur immédiatement</span></div>
+    </div>
+    <pre class="card" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>// ENA to gateway, on ena/v1/ENA-GW-APO-001/cmd
+{ "id": "1842", "gatewaySn": "ENA-GW-APO-001",
+  "meterSn": "1", "method": "FORCESWITCH",
+  "value": { "ForceSwitch": 0 } }
+
+// Gateway to ENA, on ena/v1/ENA-GW-APO-001/ack
+{ "id": "1842", "success": "1", "errorCode": "",
+  "errorMsg": "", "data": { "meterSn": "1", "relay": "off" } }</code></pre>
+  </div>
+</section>
+
+<section class="section" id="errors">
+  <div class="wrap">
+    <div class="head"><h2>Codes d'erreur</h2><p>Utilisez les codes d'erreur Acrel lorsqu'un code correspond.</p></div>
+    <div class="card">
+      <div class="spec-row"><span class="k">36006</span><span class="v">L'appareil n'existe pas sur cette passerelle</span></div>
+      <div class="spec-row"><span class="k">4903</span><span class="v">La passerelle n'existe pas</span></div>
+      <div class="spec-row"><span class="k">4904</span><span class="v">Compteur ou passerelle hors ligne</span></div>
+      <div class="spec-row"><span class="k">4706</span><span class="v">Échec de l'exécution par l'appareil</span></div>
+      <div class="spec-row"><span class="k">10015</span><span class="v">Méthode inconnue</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section dark" id="modbus">
+  <div class="wrap">
+    <div class="row">
+      <div class="row-copy">
+        <h2>Compteurs Modbus-TCP</h2>
+        <p class="lead">Le pont de site ENA interroge à intervalles réguliers les compteurs Modbus-TCP, ainsi que les compteurs RS485 derrière un convertisseur. Il publie leurs relevés dans ce format et écrit le registre du relais à la réception d'une commande. Chaque modèle de compteur nécessite sa table de registres, issue du manuel Modbus du fabricant.</p>
+        <div class="actions"><a class="btn light" href="/contact?topic=api">Demander des identifiants de passerelle</a></div>
+      </div>
+      <div>
+        <div class="spec-row"><span class="k">Interrogation</span><span class="v">Toutes les 60 secondes par défaut</span></div>
+        <div class="spec-row"><span class="k">Connexions</span><span class="v">Une par convertisseur, requêtes successives</span></div>
+        <div class="spec-row"><span class="k">Commandes</span><span class="v">FORCESWITCH, SWITCH, REFRESH</span></div>
+        <div class="spec-row"><span class="k">Fonctionne sur</span><span class="v">Tout petit ordinateur Linux avec Node 20</span></div>
+      </div>
+    </div>
+  </div>
+</section>
