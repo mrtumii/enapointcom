@@ -1,0 +1,75 @@
+<!--{"path":"/register","title":"Enregistrer un compteur | ENA Plus","description":"Enregistrez une seule fois votre compteur prépayé auprès d'ENA, puis achetez du crédit où que vous soyez. Nous confirmons par e-mail, généralement sous un jour ouvré.","nav":"meter"}-->
+<section class="page-hero">
+  <div class="wrap">
+    <p class="kicker">Comptage prépayé</p>
+    <h1>Enregistrez votre compteur</h1>
+    <p class="lead">Saisissez une seule fois les informations de votre compteur et de votre compte. Nous les vérifions auprès de votre réseau et vous écrivons par e-mail, généralement sous un jour ouvré.</p>
+  </div>
+</section>
+<section class="section tight paper">
+  <div class="wrap">
+<div class="split" data-register>
+          <div>
+            <form class="card raised" name="meter-registration" method="POST" action="/register" data-netlify="true" netlify-honeypot="bot-field" data-register-form novalidate>
+              <input type="hidden" name="form-name" value="meter-registration">
+              <input type="hidden" name="subject" data-remove-prefix value="New meter registration — enapoint.com">
+              <input type="hidden" name="reference" value="">
+              <p hidden><label>Laissez ce champ vide <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+
+              <fieldset>
+                <legend>Titulaire du compte</legend>
+                <div class="field"><label for="r-name">Nom complet</label><input id="r-name" name="holderName" required autocomplete="name" maxlength="120"></div>
+                <div class="field-row">
+                  <div class="field"><label for="r-email">E-mail</label><input id="r-email" name="email" type="email" required autocomplete="email" inputmode="email"></div>
+                  <div class="field"><label for="r-phone">Téléphone</label><input id="r-phone" name="phone" type="tel" required autocomplete="tel" inputmode="tel" placeholder="0803 000 0000"></div>
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend>Compteur</legend>
+                <div class="field"><label for="r-meter">Numéro de compteur</label><input id="r-meter" name="meterNumber" required inputmode="numeric" autocomplete="off" placeholder="ex. 4512 8890 2310" maxlength="30"><p class="hint">Imprimé sur le compteur et sur votre dernier reçu de jeton.</p></div>
+                <div class="field-row">
+                  <div class="field"><label for="r-disco">Société de distribution</label><select id="r-disco" name="disco" required><option value="" disabled selected>Sélectionnez votre DisCo</option><option value="AEDC">Abuja (AEDC)</option><option value="BEDC">Benin (BEDC)</option><option value="EKEDC">Eko (EKEDC)</option><option value="EEDC">Enugu (EEDC)</option><option value="IBEDC">Ibadan (IBEDC)</option><option value="IKEDC">Ikeja Electric (IKEDC)</option><option value="JED">Jos (JED)</option><option value="KAEDCO">Kaduna (KAEDCO)</option><option value="KEDCO">Kano (KEDCO)</option><option value="PHED">Port Harcourt (PHED)</option><option value="YEDC">Yola (YEDC)</option><option value="Aba Power">Aba Power</option><option value="Mini-grid / private">Mini-réseau ou réseau privé</option></select></div>
+                  <div class="field"><label for="r-band">Tranche tarifaire</label><select id="r-band" name="tariffBand"><option value="A">Tranche A</option><option value="B">Tranche B</option><option value="C" selected>Tranche C</option><option value="D">Tranche D</option><option value="E">Tranche E</option></select></div>
+                </div>
+                <div class="field-row">
+                  <div class="field"><label for="r-type">Type de compteur</label><select id="r-type" name="meterType"><option value="single-phase">Monophasé</option><option value="three-phase">Triphasé</option></select></div>
+                  <div class="field"><label for="r-imei">IMEI ou RFID (facultatif)</label><input id="r-imei" name="imei" autocomplete="off" maxlength="40"></div>
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend>Local</legend>
+                <div class="field"><label for="r-addr">Adresse</label><input id="r-addr" name="address" required autocomplete="street-address" maxlength="300" placeholder="12B Gado Nasko Way, Apo"></div>
+                <div class="field"><label for="r-state">État</label><select id="r-state" name="state" required><option value="" disabled selected>Sélectionnez un État</option><option>Abia</option><option>Adamawa</option><option>Akwa Ibom</option><option>Anambra</option><option>Bauchi</option><option>Bayelsa</option><option>Benue</option><option>Borno</option><option>Cross River</option><option>Delta</option><option>Ebonyi</option><option>Edo</option><option>Ekiti</option><option>Enugu</option><option>FCT Abuja</option><option>Gombe</option><option>Imo</option><option>Jigawa</option><option>Kaduna</option><option>Kano</option><option>Katsina</option><option>Kebbi</option><option>Kogi</option><option>Kwara</option><option>Lagos</option><option>Nasarawa</option><option>Niger</option><option>Ogun</option><option>Ondo</option><option>Osun</option><option>Oyo</option><option>Plateau</option><option>Rivers</option><option>Sokoto</option><option>Taraba</option><option>Yobe</option><option>Zamfara</option></select></div>
+              </fieldset>
+
+              <label class="check"><input type="checkbox" name="consent" value="yes" required> Je confirme l'exactitude de ces informations et j'accepte qu'Enapoint les traite afin d'enregistrer et d'assurer le service de ce compteur, conformément au NDPR.</label>
+
+              <button class="btn" type="submit" style="width:100%;margin-top:18px">Enregistrer le compteur</button>
+              <div class="msg" data-msg hidden role="status" aria-live="polite"></div>
+              <p class="note">Les informations sont transmises à notre registre des compteurs et à signup@enapoint.com</p>
+            </form>
+
+            <div class="card raised" data-register-done hidden tabindex="-1">
+              <div class="badge"><span class="dot"></span>Enregistrement reçu</div>
+              <h2 style="margin-top:18px">Merci</h2>
+              <p data-register-reply></p>
+              <div class="spec-row"><span class="k">Référence</span><span class="v mono" data-register-ref></span></div>
+              <div class="spec-row"><span class="k">Numéro de compteur</span><span class="v mono" data-register-meter></span></div>
+              <div class="flex" style="margin-top:20px"><a class="cta" href="/meter#topup">Acheter du crédit</a><a class="pill" href="/">Retour à l'accueil</a></div>
+            </div>
+          </div>
+          <div>
+            <div class="card">
+              <h3>Prochaines étapes</h3>
+        <ol class="steps"><li><div><h4>Nous vérifions les informations</h4><p class="small mb0">Votre numéro de compteur, votre DisCo et votre tranche tarifaire sont confirmés auprès du réseau.</p></div></li><li><div><h4>Vous recevez un e-mail</h4><p class="small mb0">La confirmation est envoyée à l'adresse saisie, avec votre référence.</p></div></li><li><div><h4>Achetez du crédit</h4><p class="small mb0">Rechargez sur le web ou dans ENA Control. Le crédit arrive directement sur le compteur.</p></div></li></ol>
+            </div>
+            <div class="card" style="margin-top:20px">
+              <h3>Besoin d'aide ?</h3>
+              <p class="small mb0">Écrivez à <a href="mailto:signup@enapoint.com">signup@enapoint.com</a> ou appelez le <a href="tel:+2348179189600">+234 817 918 9600</a>.</p>
+            </div>
+          </div>
+        </div>
+  </div>
+</section>

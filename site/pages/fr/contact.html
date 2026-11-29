@@ -1,0 +1,78 @@
+<!--{"path":"/contact","title":"Contact et aide | ENA Plus","description":"Contactez Ena Plus à Quincy, dans le Massachusetts, ou les franchises ENA à Abuja et à Doha. Demandez un devis, obtenez de l'aide pour un compteur ou un paiement, et consultez l'état du système.","nav":""}-->
+<section class="page-hero">
+  <div class="wrap">
+    <p class="kicker">Contact</p>
+    <h1>Parlez à ENA</h1>
+    <p class="lead">Devis, études de site, partenariats ou aide pour un compteur. Nous répondons sous un jour ouvré.</p>
+  </div>
+</section>
+
+<section class="section tight paper">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">Envoyer un message</h2>
+      <form class="card raised" name="enquiry" method="POST" action="/contact" data-netlify="true" netlify-honeypot="bot-field" data-api-form="/api/contact" style="margin-top:24px">
+        <input type="hidden" name="form-name" value="enquiry">
+        <input type="hidden" name="subject" data-remove-prefix value="New website enquiry — enapoint.com">
+        <p hidden><label>Laissez ce champ vide <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+        <div class="field">
+          <label for="c-topic">Je vous contacte au sujet de</label>
+          <select id="c-topic" name="topic">
+            <option value="sales">L'achat de matériel</option>
+            <option value="stations">La propriété ou l'accueil d'une station</option>
+            <option value="installation">Une installation ou une étude de site</option>
+            <option value="partnerships">Partenariats, accueil et distribution</option>
+            <option value="operators">ENA Control ou la console opérateur</option>
+            <option value="api">Accès API ou MQTT</option>
+            <option value="support">Aide pour un compte existant</option>
+            <option value="lab">Programme de fabrication</option>
+            <option value="government">Gouvernement, régulateur ou organisme parapublic</option>
+            <option value="banking">Partenariat bancaire et de paiement</option>
+            <option value="general">Autre chose</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="c-name">Nom complet</label><input id="c-name" name="name" required autocomplete="name" maxlength="120"></div>
+          <div class="field"><label for="c-company">Organisation (facultatif)</label><input id="c-company" name="company" autocomplete="organization" maxlength="160"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="c-email">E-mail</label><input id="c-email" name="email" type="email" required autocomplete="email" inputmode="email"></div>
+          <div class="field"><label for="c-phone">Téléphone (facultatif)</label><input id="c-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel"></div>
+        </div>
+        <div class="field"><label for="c-msg">Comment pouvons-nous vous aider ?</label><textarea id="c-msg" name="message" required maxlength="5000"></textarea></div>
+        <button class="btn" type="submit" style="width:100%">Envoyer le message</button>
+        <div class="msg" data-msg hidden></div>
+      </form>
+    </div>
+    <div>
+      <h2 style="font-size:var(--t-xl)">Nous joindre directement</h2>
+      <div class="card" style="margin-top:24px">
+        <div class="spec-row"><span class="k">Général</span><span class="v"><a href="mailto:info@enapoint.com">info@enapoint.com</a></span></div>
+        <div class="spec-row"><span class="k">Ventes</span><span class="v"><a href="mailto:sales@enapoint.com">sales@enapoint.com</a></span></div>
+        <div class="spec-row"><span class="k">Enregistrement de compteur</span><span class="v"><a href="mailto:signup@enapoint.com">signup@enapoint.com</a></span></div>
+        <div class="spec-row"><span class="k">Siège de Quincy, États-Unis</span><span class="v"><a href="tel:+15157239517">+1 515 723 9517</a></span></div>
+        <div class="spec-row"><span class="k">Franchise d'Abuja, Nigeria</span><span class="v"><a href="tel:+2348179189600">+234 817 918 9600</a></span></div>
+        <div class="spec-row"><span class="k">Franchise de Doha, Qatar</span><span class="v"><a href="mailto:info@enapoint.com">info@enapoint.com</a></span></div>
+      </div>
+      <div class="card" style="margin-top:20px" data-status-panel>
+        <p class="tiny mb0">État du système</p>
+        <h3 class="mb0" data-status-headline>Vérification…</h3>
+        <div style="margin-top:14px" data-status-list><p class="small">Chargement…</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section paper" id="help">
+  <div class="wrap">
+    <div class="head"><h2>Questions fréquentes</h2></div>
+    <div class="faq">
+      <details><summary>J'ai payé mais les unités ne sont pas arrivées</summary><div>Le compteur est très probablement hors ligne. L'achat est mis en file d'attente et s'applique automatiquement dès que le compteur se reconnecte, pendant 14 jours maximum. Votre jeton de secours a été émis au moment de l'achat et peut être saisi manuellement en attendant.</div></details>
+      <details><summary>Où trouver mon jeton de secours ?</summary><div>Sur la page de reçu du paiement et dans votre e-mail de reçu. Chaque achat en comporte un, que le compteur soit en ligne ou non.</div></details>
+      <details><summary>De quelle taille de système ai-je besoin ?</summary><div>Cela dépend de la charge mesurée, pas de la liste des appareils. Utilisez l'<a href="/grid">outil de dimensionnement de la page Stations</a> pour obtenir une indication, puis envoyez votre demande : nous dimensionnerons le système avec précision.</div></details>
+      <details><summary>Puis-je ajouter du stockage plus tard ?</summary><div>Oui. ENA Powerwall est empilable : vous pouvez ajouter de la capacité sans remplacer l'onduleur, à condition que celui-ci ait été dimensionné en conséquence.</div></details>
+      <details><summary>Quels marchés desservez-vous ?</summary><div>L'Amérique du Nord depuis notre siège de Quincy, dans le Massachusetts. Le Nigeria et l'ensemble de la région CEDEAO via la franchise Enapoint d'Abuja. Le Golfe via la franchise ENA Plus de Doha.</div></details>
+      <details id="privacy"><summary>Comment mes données sont-elles traitées ?</summary><div>Les données de compteur et de paiement servent à enregistrer, facturer et entretenir votre compteur. Au Nigeria, elles sont traitées conformément au NDPR. Pour consulter ou supprimer les données que nous détenons à votre sujet, écrivez à <a href="mailto:info@enapoint.com">info@enapoint.com</a>.</div></details>
+    </div>
+  </div>
+</section>

@@ -4,6 +4,10 @@
 (function () {
   "use strict";
 
+  // Translates script-written text on French and Arabic pages (see i18n.js).
+  var t = window.ENA_T || function (s) { var a = arguments; return String(s).replace(/\{(\d)\}/g, function (_, i) { return a[+i + 1]; }); };
+  var LOCALE = window.ENA_LOCALE || "en-NG";
+
   /* ------------------------------------------------------------------- theme */
 
   var STORAGE_KEY = "ena-theme";
@@ -13,7 +17,7 @@
     var icon = theme === "night" ? "☾" : "☀";
     document.querySelectorAll("[data-theme-toggle]").forEach(function (el) {
       el.textContent = icon;
-      el.setAttribute("aria-label", theme === "night" ? "Switch to day theme" : "Switch to night theme");
+      el.setAttribute("aria-label", theme === "night" ? t("Switch to day theme") : t("Switch to night theme"));
     });
   }
 
@@ -41,7 +45,7 @@
     function set(open) {
       header.classList.toggle("nav-open", open);
       toggle.setAttribute("aria-expanded", String(open));
-      toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+      toggle.setAttribute("aria-label", open ? t("Close menu") : t("Open menu"));
     }
     toggle.addEventListener("click", function () { set(!header.classList.contains("nav-open")); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") set(false); });
@@ -52,7 +56,7 @@
 
   // Visitors never see raw server or network failures; 4xx messages are written
   // for people and are shown as they are.
-  var FRIENDLY_ERROR = "We couldn't complete that just now. Please try again in a moment, or email info@enapoint.com.";
+  var FRIENDLY_ERROR = t("We couldn't complete that just now. Please try again in a moment, or email info@enapoint.com.");
 
   async function api(path, options) {
     options = options || {};
@@ -66,7 +70,7 @@
     try {
       res = await fetch(path, init);
     } catch (e) {
-      var offline = new Error("You appear to be offline. Check your connection and try again.");
+      var offline = new Error(t("You appear to be offline. Check your connection and try again."));
       offline.status = 0;
       throw offline;
     }
@@ -87,7 +91,7 @@
   function naira(kobo) {
     if (kobo === null || kobo === undefined) return "—";
     var value = kobo / 100;
-    return "₦" + value.toLocaleString("en-NG", { maximumFractionDigits: value % 1 ? 2 : 0 });
+    return "₦" + value.toLocaleString(LOCALE, { maximumFractionDigits: value % 1 ? 2 : 0 });
   }
 
   function kwh(milli) {
@@ -98,7 +102,7 @@
     if (!iso) return "—";
     var d = new Date(iso);
     if (isNaN(d)) return "—";
-    return d.toLocaleString("en-NG", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleString(LOCALE, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
   }
 
   function escapeHtml(value) {
@@ -172,14 +176,14 @@
       })
       .catch(function () {
         var head = host.querySelector("[data-status-headline]");
-        if (head) head.textContent = "Status unavailable";
+        if (head) head.textContent = t("Status unavailable");
       });
   }
 
   /* ---------------------------------------------------------- product lists */
 
   function productCard(p) {
-    var price = p.priceKobo ? naira(p.priceKobo) : "On application";
+    var price = p.priceKobo ? naira(p.priceKobo) : t("On application");
     var specs = (p.specs || []).slice(0, 3).map(function (s) {
       return '<div class="spec-row"><span class="k">' + escapeHtml(s.k) + '</span><span class="v">' + escapeHtml(s.v) + "</span></div>";
     }).join("");
@@ -192,7 +196,7 @@
       '<p class="small product-summary">' + escapeHtml(p.tagline) + "</p>" +
       '<div style="margin:14px 0">' + specs + "</div>" +
       '<div class="between"><b class="product-price">' + price + '</b><span class="small">' + escapeHtml(p.priceNote) + "</span></div>" +
-      '<div class="product-actions"><span class="tiny">Sales support included</span><a class="cta" href="/contact?product=' + encodeURIComponent(p.name) + '">Request a quote</a></div>' +
+      '<div class="product-actions"><span class="tiny">' + t("Sales support included") + '</span><a class="cta" href="' + (window.ENA_LANG && window.ENA_LANG !== "en" ? "/" + window.ENA_LANG : "") + '/contact?product=' + encodeURIComponent(p.name) + '">' + t("Request a quote") + '</a></div>' +
       "</article>"
     );
   }
@@ -201,13 +205,14 @@
     var host = document.querySelector("[data-products]");
     if (!host) return;
     var category = host.getAttribute("data-products");
+    var contactHref = (window.ENA_LANG && window.ENA_LANG !== "en" ? "/" + window.ENA_LANG : "") + "/contact";
     api("/api/products" + (category ? "?category=" + encodeURIComponent(category) : ""))
       .then(function (data) {
-        if (!data.products.length) { host.innerHTML = '<p class="small">No products published yet.</p>'; return; }
+        if (!data.products.length) { host.innerHTML = '<p class="small">' + t("No products published yet.") + '</p>'; return; }
         host.innerHTML = data.products.map(productCard).join("");
       })
       .catch(function () {
-        host.innerHTML = '<div class="card"><h3>Pricing on request</h3><p class="small">Our sales team will send current pricing and availability.</p><a class="cta" href="/contact?topic=sales">Request a quote</a></div>';
+        host.innerHTML = '<div class="card"><h3>' + t("Pricing on request") + '</h3><p class="small">' + t("Our sales team will send current pricing and availability.") + '</p><a class="cta" href="' + contactHref + '?topic=sales">' + t("Request a quote") + '</a></div>';
       });
   }
 
@@ -225,9 +230,9 @@
     var topic = topicSelect;
     var message = form.querySelector('[name="message"]');
     if (topic) topic.value = "sales";
-    if (message && !message.value) message.value = "I would like pricing and availability for " + product + ".";
+    if (message && !message.value) message.value = t("I would like pricing and availability for {0}.", product);
     var heading = form.closest("div").querySelector("h2");
-    if (heading) heading.textContent = "Request a quote for " + product;
+    if (heading) heading.textContent = t("Request a quote for {0}", product);
   }
 
   function initUpdates() {
@@ -237,13 +242,13 @@
     var limit = Number(host.getAttribute("data-updates-limit")) || 8;
     api("/api/updates" + (slug ? "?product=" + encodeURIComponent(slug) : "?limit=" + limit))
       .then(function (data) {
-        if (!data.updates.length) { host.innerHTML = '<p class="small">No updates yet.</p>'; return; }
+        if (!data.updates.length) { host.innerHTML = '<p class="small">' + t("No updates yet.") + '</p>'; return; }
         host.innerHTML = data.updates
           .slice(0, limit)
           .map(function (u, i) {
             return (
               '<article class="update' + (i === 0 ? " first" : "") + '">' +
-              '<p class="update-meta"><span class="tag' + (i === 0 ? " hot" : "") + '">' + (i === 0 ? "Latest" : escapeHtml(u.kind)) + "</span>" +
+              '<p class="update-meta"><span class="tag' + (i === 0 ? " hot" : "") + '">' + (i === 0 ? t("Latest") : escapeHtml(u.kind)) + "</span>" +
               "<span>" + when(u.publishedAt) + (u.productName ? " · " + escapeHtml(u.productName) : "") + "</span></p>" +
               "<h3>" + escapeHtml(u.title) + "</h3>" +
               "<p>" + escapeHtml(u.body) + "</p></article>"
@@ -251,7 +256,7 @@
           })
           .join("");
       })
-      .catch(function () { host.innerHTML = '<p class="small">Updates are unavailable right now.</p>'; });
+      .catch(function () { host.innerHTML = '<p class="small">' + t("Updates are unavailable right now.") + '</p>'; });
   }
 
   /* ------------------------------------------------------------ top-up form */
@@ -285,9 +290,9 @@
           .then(function (q) {
             if (quoteBox) {
               quoteBox.innerHTML =
-                '<div class="spec-row"><span class="k">Units</span><span class="v">' + kwh(q.unitsKwhMilli) + "</span></div>" +
-                '<div class="spec-row"><span class="k">Service charge</span><span class="v">' + naira(q.serviceChargeKobo) + "</span></div>" +
-                '<div class="spec-row"><span class="k">Tariff</span><span class="v">' + naira(q.tariffKoboPerKwh) + "/kWh</span></div>";
+                '<div class="spec-row"><span class="k">' + t("Units") + '</span><span class="v">' + kwh(q.unitsKwhMilli) + "</span></div>" +
+                '<div class="spec-row"><span class="k">' + t("Service charge") + '</span><span class="v">' + naira(q.serviceChargeKobo) + "</span></div>" +
+                '<div class="spec-row"><span class="k">' + t("Tariff") + '</span><span class="v">' + naira(q.tariffKoboPerKwh) + "/kWh</span></div>";
             }
           })
           .catch(function () {});
@@ -304,7 +309,7 @@
       var button = form.querySelector('[type="submit"]');
       var data = Object.fromEntries(new FormData(form).entries());
       button.disabled = true;
-      setMessage(msg, "Creating the transaction…", "");
+      setMessage(msg, t("Creating the transaction…"), "");
       api("/api/payments/initialize", {
         method: "POST",
         body: {
@@ -316,7 +321,7 @@
         },
       })
         .then(function (result) {
-          setMessage(msg, "Redirecting to checkout…", "good");
+          setMessage(msg, t("Redirecting to checkout…"), "good");
           window.location.href = result.authorizationUrl;
         })
         .catch(function (err) {
@@ -337,7 +342,7 @@
         if (!form.reportValidity()) return;
         var button = form.querySelector('[type="submit"]');
         button.disabled = true;
-        setMessage(msg, "Sending…", "");
+        setMessage(msg, t("Sending…"), "");
         // The database keeps the record; the inbox copy is what the team reads. A
         // message counts as delivered when either one accepts it.
         var saved = api(endpoint, { method: "POST", body: jsonFromForm(form) });
@@ -349,7 +354,7 @@
           if (clientError) {
             setMessage(msg, r[0].reason.message, "bad");
           } else if (dbOk || mailOk) {
-            setMessage(msg, (dbOk && r[0].value.reply) || "Thank you — your message has been sent. We reply within one working day.", "good");
+            setMessage(msg, (dbOk && r[0].value.reply) || t("Thank you — your message has been sent. We reply within one working day."), "good");
             form.reset();
           } else {
             setMessage(msg, r[0].reason ? r[0].reason.message : FRIENDLY_ERROR, "bad");
@@ -373,12 +378,12 @@
       var storage = Math.round(kw * 3.2);
       var meterCount = Math.max(1, Math.round(kw / 1.8));
       var months = kw < 150 ? "8–12 weeks" : kw < 800 ? "4–6 months" : "7–10 months";
-      host.querySelector("[data-load-label]").textContent = kw.toLocaleString("en-NG") + " kW";
+      host.querySelector("[data-load-label]").textContent = kw.toLocaleString(LOCALE) + " kW";
       out.innerHTML =
-        '<div class="spec-row"><span class="k">PV array</span><span class="v">' + pv.toLocaleString("en-NG") + " kWp</span></div>" +
-        '<div class="spec-row"><span class="k">Storage</span><span class="v">' + storage.toLocaleString("en-NG") + " kWh</span></div>" +
-        '<div class="spec-row"><span class="k">Prepaid meters</span><span class="v">' + meterCount.toLocaleString("en-NG") + "</span></div>" +
-        '<div class="spec-row"><span class="k">Build window</span><span class="v">' + months + "</span></div>";
+        '<div class="spec-row"><span class="k">' + t("PV array") + '</span><span class="v">' + pv.toLocaleString(LOCALE) + " kWp</span></div>" +
+        '<div class="spec-row"><span class="k">' + t("Storage") + '</span><span class="v">' + storage.toLocaleString(LOCALE) + " kWh</span></div>" +
+        '<div class="spec-row"><span class="k">' + t("Prepaid meters") + '</span><span class="v">' + meterCount.toLocaleString(LOCALE) + "</span></div>" +
+        '<div class="spec-row"><span class="k">' + t("Build window") + '</span><span class="v">' + t(months) + "</span></div>";
       var hidden = host.querySelector('[name="storageKwh"]');
       if (hidden) hidden.value = storage;
       var meters = host.querySelector('[name="meterCount"]');
@@ -424,15 +429,15 @@
         var f = fields[i];
         if (f.type === "checkbox" ? !f.checked : !String(f.value).trim()) {
           var label = form.querySelector('label[for="' + f.id + '"]');
-          return invalid(f, f.type === "checkbox" ? "Please confirm the details and consent to continue." : "Please fill in " + (label ? label.textContent.toLowerCase() : "all required fields") + ".");
+          return invalid(f, f.type === "checkbox" ? t("Please confirm the details and consent to continue.") : t("Please fill in {0}.", label ? label.textContent.toLowerCase() : t("all required fields")));
         }
       }
       var meter = form.querySelector('[name="meterNumber"]');
-      if (!/^\d{6,20}$/.test(meter.value.replace(/[\s-]/g, ""))) return invalid(meter, "The meter number should be 6 to 20 digits.");
+      if (!/^\d{6,20}$/.test(meter.value.replace(/[\s-]/g, ""))) return invalid(meter, t("The meter number should be 6 to 20 digits."));
       var email = form.querySelector('[name="email"]');
-      if (!/^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(email.value.trim())) return invalid(email, "Please enter a valid email address.");
+      if (!/^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(email.value.trim())) return invalid(email, t("Please enter a valid email address."));
       var phone = form.querySelector('[name="phone"]');
-      if (phone.value.replace(/\D/g, "").length < 7) return invalid(phone, "Please enter a valid phone number.");
+      if (phone.value.replace(/\D/g, "").length < 7) return invalid(phone, t("Please enter a valid phone number."));
       return true;
     }
 
@@ -443,7 +448,7 @@
       var body = jsonFromForm(form);
       delete body.consent;
       button.disabled = true;
-      setMessage(msg, "Registering your meter…", "");
+      setMessage(msg, t("Registering your meter…"), "");
 
       api("/api/meters/register", { method: "POST", body: body })
         .then(function (result) {

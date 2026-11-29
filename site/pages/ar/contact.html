@@ -1,0 +1,78 @@
+<!--{"path":"/contact","title":"التواصل والمساعدة | ENA Plus","description":"تواصل مع Ena Plus في كوينسي بولاية ماساتشوستس، أو مع امتيازات ENA في أبوجا والدوحة. اطلب عرض سعر، واحصل على المساعدة بشأن عداد أو عملية دفع، وتحقق من حالة النظام.","nav":""}-->
+<section class="page-hero">
+  <div class="wrap">
+    <p class="kicker">تواصل معنا</p>
+    <h1>تحدّث إلى ENA</h1>
+    <p class="lead">عروض الأسعار، والمسوحات الميدانية، والشراكات، أو المساعدة بشأن عداد. نرد خلال يوم عمل واحد.</p>
+  </div>
+</section>
+
+<section class="section tight paper">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">أرسل رسالة</h2>
+      <form class="card raised" name="enquiry" method="POST" action="/contact" data-netlify="true" netlify-honeypot="bot-field" data-api-form="/api/contact" style="margin-top:24px">
+        <input type="hidden" name="form-name" value="enquiry">
+        <input type="hidden" name="subject" data-remove-prefix value="New website enquiry — enapoint.com">
+        <p hidden><label>اترك هذا الحقل فارغًا <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+        <div class="field">
+          <label for="c-topic">أتواصل بخصوص</label>
+          <select id="c-topic" name="topic">
+            <option value="sales">شراء المعدات</option>
+            <option value="stations">امتلاك محطة أو استضافتها</option>
+            <option value="installation">التركيب أو المسح الميداني</option>
+            <option value="partnerships">الشراكات والاستضافة والتوزيع</option>
+            <option value="operators">ENA Control أو منصة المشغّلين</option>
+            <option value="api">الوصول إلى API أو MQTT</option>
+            <option value="support">المساعدة بشأن حساب قائم</option>
+            <option value="lab">برنامج التصنيع</option>
+            <option value="government">جهة حكومية أو تنظيمية أو شبه حكومية</option>
+            <option value="banking">شراكات المصارف والمدفوعات</option>
+            <option value="general">موضوع آخر</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="c-name">الاسم الكامل</label><input id="c-name" name="name" required autocomplete="name" maxlength="120"></div>
+          <div class="field"><label for="c-company">الجهة (اختياري)</label><input id="c-company" name="company" autocomplete="organization" maxlength="160"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="c-email">البريد الإلكتروني</label><input id="c-email" name="email" type="email" required autocomplete="email" inputmode="email"></div>
+          <div class="field"><label for="c-phone">الهاتف (اختياري)</label><input id="c-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel"></div>
+        </div>
+        <div class="field"><label for="c-msg">كيف يمكننا مساعدتك؟</label><textarea id="c-msg" name="message" required maxlength="5000"></textarea></div>
+        <button class="btn" type="submit" style="width:100%">إرسال الرسالة</button>
+        <div class="msg" data-msg hidden></div>
+      </form>
+    </div>
+    <div>
+      <h2 style="font-size:var(--t-xl)">تواصل معنا مباشرة</h2>
+      <div class="card" style="margin-top:24px">
+        <div class="spec-row"><span class="k">استفسارات عامة</span><span class="v"><a href="mailto:info@enapoint.com">info@enapoint.com</a></span></div>
+        <div class="spec-row"><span class="k">المبيعات</span><span class="v"><a href="mailto:sales@enapoint.com">sales@enapoint.com</a></span></div>
+        <div class="spec-row"><span class="k">تسجيل العدادات</span><span class="v"><a href="mailto:signup@enapoint.com">signup@enapoint.com</a></span></div>
+        <div class="spec-row"><span class="k">المقر الرئيسي في كوينسي، الولايات المتحدة</span><span class="v"><a href="tel:+15157239517">+1 515 723 9517</a></span></div>
+        <div class="spec-row"><span class="k">امتياز أبوجا، نيجيريا</span><span class="v"><a href="tel:+2348179189600">+234 817 918 9600</a></span></div>
+        <div class="spec-row"><span class="k">امتياز الدوحة، قطر</span><span class="v"><a href="mailto:info@enapoint.com">info@enapoint.com</a></span></div>
+      </div>
+      <div class="card" style="margin-top:20px" data-status-panel>
+        <p class="tiny mb0">حالة النظام</p>
+        <h3 class="mb0" data-status-headline>جارٍ التحقق…</h3>
+        <div style="margin-top:14px" data-status-list><p class="small">جارٍ التحميل…</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section paper" id="help">
+  <div class="wrap">
+    <div class="head"><h2>الأسئلة الشائعة</h2></div>
+    <div class="faq">
+      <details><summary>دفعت لكن الوحدات لم تصل</summary><div>على الأرجح أن العداد غير متصل. تبقى عملية الشراء في قائمة الانتظار وتُضاف تلقائيًا عند عودة اتصال العداد، لمدة تصل إلى 14 يومًا. وقد صدر لك رمز احتياطي وقت الشراء، يمكنك إدخاله يدويًا في هذه الأثناء.</div></details>
+      <details><summary>أين أجد الرمز الاحتياطي؟</summary><div>في صفحة الإيصال الخاصة بعملية الدفع وفي رسالة الإيصال على بريدك الإلكتروني. تحصل كل عملية شراء على رمز احتياطي، سواء كان العداد متصلًا أم لا.</div></details>
+      <details><summary>ما حجم النظام الذي أحتاجه؟</summary><div>يعتمد ذلك على الحمل المُقاس فعليًا، لا على قائمة الأجهزة. استخدم <a href="/grid">أداة التحجيم في صفحة المحطات</a> للحصول على تقدير مبدئي، ثم أرسل طلبك وسنحدد الحجم بدقة.</div></details>
+      <details><summary>هل يمكنني إضافة التخزين لاحقًا؟</summary><div>نعم. وحدات ENA Powerwall قابلة للتكديس، فيمكنك زيادة السعة دون استبدال العاكس، شريطة أن يكون العاكس قد حُدّد حجمه مع مراعاة ذلك.</div></details>
+      <details><summary>ما الأسواق التي تخدمونها؟</summary><div>أمريكا الشمالية من مقرنا الرئيسي في كوينسي بولاية ماساتشوستس. ونيجيريا ومنطقة الإيكواس الأوسع عبر امتياز Enapoint في أبوجا. ومنطقة الخليج عبر امتياز ENA Plus في الدوحة.</div></details>
+      <details id="privacy"><summary>كيف تُعالَج بياناتي؟</summary><div>تُستخدم بيانات العداد والدفع لتسجيل عدادك وإصدار فواتيره وخدمته. وفي نيجيريا تُعالَج وفق لائحة حماية البيانات النيجيرية (NDPR). للاطلاع على البيانات التي نحتفظ بها عنك أو حذفها، راسلنا على <a href="mailto:info@enapoint.com">info@enapoint.com</a>.</div></details>
+    </div>
+  </div>
+</section>

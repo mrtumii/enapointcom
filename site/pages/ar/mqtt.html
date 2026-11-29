@@ -1,0 +1,120 @@
+<!--{"path":"/platform/mqtt","title":"بروتوكول MQTT للعدادات مسبقة الدفع | ENA Plus","description":"كيف تتصل البوابات وعدادات Acrel وعدادات Modbus-TCP بـ enapoint.com عبر MQTT: الاتصال، والمواضيع، والرسائل، والأوامر، والتأكيدات.","nav":"platform"}-->
+<section class="page-hero">
+  <div class="wrap">
+    <h1>بروتوكول MQTT للعدادات مسبقة الدفع</h1>
+    <p class="lead">الإصدار 1. تستخدم جميع عدادات ENA مسبقة الدفع وبواباتها ومنصات الشركاء هذا البروتوكول للتواصل مع enapoint.com. وتتبع الرسائل صيغ إعادة توجيه البيانات في Acrel IoT EMS.</p>
+  </div>
+</section>
+
+<nav class="subnav" aria-label="أقسام البروتوكول">
+  <div class="wrap"><a href="#connect">الاتصال</a><a href="#topics">المواضيع</a><a href="#readings">القراءات</a><a href="#commands">الأوامر</a><a href="#errors">الأخطاء</a><a href="#modbus">عدادات Modbus-TCP</a></div>
+</nav>
+
+<section class="section" id="connect">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">الاتصال</h2>
+      <p class="lead" style="font-size:var(--t-m);margin-top:14px">تسجّل كل بوابة الدخول برقمها التسلسلي الخاص وكلمة مرور تصدرها ENA. أبقِ الجلسة دائمة حتى تُسلَّم الأوامر التي وُضعت في قائمة الانتظار أثناء انقطاع اتصالك عند إعادة الاتصال.</p>
+    </div>
+    <div>
+      <div class="spec-row"><span class="k">المضيف والمنفذ</span><span class="v">mqtt.enapoint.com:8883 (TLS)</span></div>
+      <div class="spec-row"><span class="k">البروتوكول</span><span class="v">MQTT 3.1.1</span></div>
+      <div class="spec-row"><span class="k">اسم المستخدم</span><span class="v">الرقم التسلسلي للبوابة (gatewaySn)</span></div>
+      <div class="spec-row"><span class="k">كلمة المرور</span><span class="v">تصدرها ENA، واحدة لكل بوابة</span></div>
+      <div class="spec-row"><span class="k">الجلسة النظيفة (Clean session)</span><span class="v">false</span></div>
+      <div class="spec-row"><span class="k">جودة الخدمة</span><span class="v">QoS 1 لكل الرسائل</span></div>
+      <div class="spec-row"><span class="k">رسالة الوصية (Will)</span><span class="v">موضوع status، {"state":"OFFLINE"}، محفوظة (retained)</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section paper" id="topics">
+  <div class="wrap">
+    <div class="head"><h2>المواضيع</h2><p>لا يجوز للبوابة النشر إلا على مواضيعها الخاصة، ولا الاشتراك إلا في موضوع الأوامر الخاص بها.</p></div>
+    <div class="card">
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/telemetry</span><span class="v">من البوابة إلى ENA: قائمة قراءات العدادات</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/events</span><span class="v">من البوابة إلى ENA: الإنذارات</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/status</span><span class="v">من البوابة إلى ENA: ONLINE أو OFFLINE، محفوظة (retained)</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/ack</span><span class="v">من البوابة إلى ENA: نتيجة كل أمر</span></div>
+      <div class="spec-row"><span class="k">ena/v1/&lt;gatewaySn&gt;/cmd</span><span class="v">من ENA إلى البوابة: الأوامر</span></div>
+    </div>
+    <p class="small" style="margin-top:20px">تسجّل خدمة إعادة التوجيه السحابية في Acrel IoT EMS الدخول بحسابها الخاص، وتنشر حمولات الرسائل الواردة في المستند دون تعديل على مواضيع البيانات الآنية والأحداث المتفق عليها.</p>
+  </div>
+</section>
+
+<section class="section" id="readings">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">القراءات</h2>
+      <p class="lead" style="font-size:var(--t-m);margin-top:14px">أرسل قيمة سجل الطاقة كما هي، ولا ترسل الفرق أبدًا. تحتسب ENA الفاتورة على أساس الزيادة في <b>EPI</b> بين القراءات. يُرسَل العداد الذي لا يستجيب بحالة OFFLINE دون أي قيم مقاسة. وتُتجاهل القراءات المكررة.</p>
+      <div class="spec-row"><span class="k">EPI</span><span class="v">إجمالي الطاقة الفعّالة الموجبة، kWh (إلزامي)</span></div>
+      <div class="spec-row"><span class="k">SwitchSta</span><span class="v">المرحّل: 0 موصول، 1 مفصول</span></div>
+      <div class="spec-row"><span class="k">createTime</span><span class="v">ISO 8601 مع المنطقة الزمنية</span></div>
+      <div class="spec-row"><span class="k">الحقول الأخرى</span><span class="v">أي اسم من الملحق 1 لدى Acrel، ويُخزَّن كما أُرسل</span></div>
+    </div>
+    <pre class="card" dir="ltr" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>[
+  {
+    "gatewaySn": "ENA-GW-APO-001",
+    "meterSn": "1",
+    "meterNo": "ENA-GW-APO-001_1",
+    "state": "ONLINE",
+    "source": "REALTIME",
+    "createTime": "2027-01-15T09:30:00Z",
+    "EPI": 1520.37,
+    "Ua": 230.1, "Ia": 4.12, "P": 0.94,
+    "SwitchSta": 0
+  }
+]</code></pre>
+  </div>
+</section>
+
+<section class="section paper" id="commands">
+  <div class="wrap split">
+    <div>
+      <h2 style="font-size:var(--t-xl)">الأوامر والتأكيدات</h2>
+      <p class="lead" style="font-size:var(--t-m);margin-top:14px">عند نفاد الرصيد ترسل ENA أمر فصل، وبعد إعادة الشحن ترسل أمر وصل. نفّذ الأمر، وانشر تأكيدًا واحدًا فقط بالمعرّف نفسه (id)، ثم أرسل قراءات جديدة. تُسجَّل الأوامر غير المؤكدة على أنها مُرسلة بعد 20 ثانية.</p>
+      <div class="spec-row"><span class="k">FORCESWITCH</span><span class="v">{"ForceSwitch":1} وصل، {"ForceSwitch":0} فصل</span></div>
+      <div class="spec-row"><span class="k">SWITCH</span><span class="v">{"Switch":"1"} وصل، {"Switch":"0"} فصل</span></div>
+      <div class="spec-row"><span class="k">REFRESH</span><span class="v">قراءة العداد فورًا</span></div>
+    </div>
+    <pre class="card" dir="ltr" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>// ENA to gateway, on ena/v1/ENA-GW-APO-001/cmd
+{ "id": "1842", "gatewaySn": "ENA-GW-APO-001",
+  "meterSn": "1", "method": "FORCESWITCH",
+  "value": { "ForceSwitch": 0 } }
+
+// Gateway to ENA, on ena/v1/ENA-GW-APO-001/ack
+{ "id": "1842", "success": "1", "errorCode": "",
+  "errorMsg": "", "data": { "meterSn": "1", "relay": "off" } }</code></pre>
+  </div>
+</section>
+
+<section class="section" id="errors">
+  <div class="wrap">
+    <div class="head"><h2>رموز الأخطاء</h2><p>استخدم رموز أخطاء Acrel متى انطبق أحدها.</p></div>
+    <div class="card">
+      <div class="spec-row"><span class="k">36006</span><span class="v">الجهاز غير موجود على هذه البوابة</span></div>
+      <div class="spec-row"><span class="k">4903</span><span class="v">البوابة غير موجودة</span></div>
+      <div class="spec-row"><span class="k">4904</span><span class="v">العداد أو البوابة غير متصل</span></div>
+      <div class="spec-row"><span class="k">4706</span><span class="v">فشل تنفيذ الأمر على الجهاز</span></div>
+      <div class="spec-row"><span class="k">10015</span><span class="v">طريقة غير معروفة</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section dark" id="modbus">
+  <div class="wrap">
+    <div class="row">
+      <div class="row-copy">
+        <h2>عدادات Modbus-TCP</h2>
+        <p class="lead">يقرأ جسر الموقع من ENA عدادات Modbus-TCP، وعدادات RS485 الموصولة عبر محوّل، وفق جدول زمني. وينشر قراءاتها بهذه الصيغة، ويكتب سجل المرحّل عند وصول أمر. يحتاج كل طراز عداد إلى خريطة السجلات الخاصة به من دليل Modbus الصادر عن الشركة المصنّعة.</p>
+        <div class="actions"><a class="btn light" href="/contact?topic=api">اطلب بيانات اعتماد البوابة</a></div>
+      </div>
+      <div>
+        <div class="spec-row"><span class="k">الاستطلاع</span><span class="v">كل 60 ثانية افتراضيًا</span></div>
+        <div class="spec-row"><span class="k">الاتصالات</span><span class="v">اتصال واحد لكل محوّل، والطلبات بالتتابع</span></div>
+        <div class="spec-row"><span class="k">الأوامر</span><span class="v">FORCESWITCH, SWITCH, REFRESH</span></div>
+        <div class="spec-row"><span class="k">يعمل على</span><span class="v">أي حاسوب Linux صغير مزوّد بـ Node 20</span></div>
+      </div>
+    </div>
+  </div>
+</section>

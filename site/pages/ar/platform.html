@@ -1,0 +1,67 @@
+<!--{"path":"/platform","title":"ENA Control وواجهة API للشركاء | ENA Plus","description":"يعرض ENA Control كل لوح وبطارية وعاكس وعداد في الحساب بشكل مباشر. وتتصل المصارف وشركات التقنية المالية وشركات التوزيع والمركّبون عبر واجهة API للشركاء من ENA وبروتوكول MQTT.","nav":"platform"}-->
+<section class="page-hero with-media">
+  <div class="wrap">
+    <div>
+      <p class="kicker">ENA Control</p>
+      <h1>كل أصول الحساب، مباشرةً</h1>
+      <p class="lead">يعرض ENA Control ما تقوم به ألواحك وبطارياتك وعواكسك وعداداتك في هذه اللحظة، ويتيح لك تغيير طريقة تشغيلها دون زيارة الموقع.</p>
+      <div class="actions"><a class="btn" href="/contact?topic=operators">احصل على الوصول</a><a class="btn ghost" href="#partners">واجهة API للشركاء</a></div>
+    </div>
+    <div class="media contain"><img src="/assets/img/product/lit-li-front.webp" alt="بطارية ENA LIT LI مع شاشة العرض اللمسية" width="318" height="374"></div>
+  </div>
+</section>
+
+<section class="section paper">
+  <div class="wrap">
+    <div class="head"><h2>الأسئلة التي يطرحها الناس فعلًا</h2></div>
+    <div class="cols">
+      <div><h3>ما الذي يحدث الآن؟</h3><p>التوليد والاستهلاك وشحن البطارية والسحب من الشبكة لحظة بلحظة، لكل موقع.</p></div>
+      <div><h3>هل التخزين بحالة جيدة؟</h3><p>حالة الشحن ودرجة حرارة الخلايا وعدد الدورات لكل حزمة بطاريات، وسبب وجودها في وضعها الحالي.</p></div>
+      <div><h3>كم وفّر النظام؟</h3><p>الاستهلاك بالساعة مقارنةً بالتعرفة السارية، وساعات المولدات الموفَّرة، والانبعاثات المتجنَّبة، مع إمكانية التصدير لتقارير ESG وGSAS.</p></div>
+    </div>
+    <dl class="figures" style="margin-top:56px">
+      <div><dt>التحكم</dt><dd>وضع التشغيل ونوافذ الشحن والحدود</dd></div>
+      <div><dt>التنبيهات</dt><dd>الأعطال وخفض القدرة والأصول غير المتصلة</dd></div>
+      <div><dt>الشراء</dt><dd>اشحن أي عداد، أو فعّل الشحن التلقائي</dd></div>
+      <div><dt>الوصول</dt><dd>عبر الويب، بتسجيل دخول واحد، وبالـ API نفسه</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="section" id="partners">
+  <div class="wrap">
+    <div class="head">
+      <h2>اربط منصتك بـ ENA</h2>
+      <p>تستخدم المصارف وشركات التقنية المالية وشركات التوزيع والجهات التنظيمية والمركّبون واجهة API للشركاء لتسجيل العدادات وبيع الوحدات ومراقبة عمليات البيع. يستغرق الإعداد نحو خمس دقائق، ويُتاح الوصول إلى بيئة الاختبار خلال يومَي عمل.</p>
+    </div>
+    <div class="cols" style="--n:4">
+      <div><h3>المصارف وشركات التقنية المالية</h3><p>بِع وحدات الكهرباء عبر تطبيقك أو قائمة USSD أو فروعك. يدفع العملاء لك، وتتولى ENA تسليم الوحدات.</p><p><a class="text-link" href="/partners/setup?org=bank">إعداد البيع</a></p></div>
+      <div><h3>شركات التوزيع</h3><p>أضف عدادات العملاء المُتحقق منها، وأبقِ شرائح التعرفة وحالة العدادات متطابقة مع سجلاتك.</p><p><a class="text-link" href="/partners/setup?org=disco">إعداد العدادات</a></p></div>
+      <div><h3>الجهات الحكومية</h3><p>إشراف بصلاحية القراءة فقط على العدادات المسجلة وأحجام المبيعات وسلامة المنصة.</p><p><a class="text-link" href="/partners/setup?org=government">إعداد المراقبة</a></p></div>
+      <div><h3>المركّبون</h3><p>اسحب الكتالوج وبيانات الأجهزة إلى أدوات التسعير وبوابات العملاء لديك.</p><p><a class="text-link" href="/partners/setup?org=installer">إعداد الوصول إلى البيانات</a></p></div>
+    </div>
+    <div class="band" style="margin-top:64px">
+      <div><h3>هل أنت مستعد للبدء؟</h3><p class="small mb0">أخبرنا من أنت وما الذي تريد بناءه، وسيتولى فريق التكامل لدينا الباقي.</p></div>
+      <div class="flex"><a class="btn" href="/partners/setup">ابدأ إعداد التكامل</a><a class="btn ghost" href="/partners/reference">مرجع الـ API</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="section dark" id="devices">
+  <div class="wrap">
+    <div class="row">
+      <div class="row-copy">
+        <h2>تتصل الأجهزة عبر MQTT</h2>
+        <p class="lead">تتصل البوابات وعدادات Acrel وعدادات Modbus-TCP الموجودة خلف جسر الموقع من ENA جميعها بـ mqtt.enapoint.com ببيانات اعتماد خاصة بكل منها. ترسل القراءات والإنذارات، وتستقبل أوامر الفصل والوصل وتؤكّد تنفيذها.</p>
+        <div class="actions"><a class="btn light" href="/platform/mqtt">بروتوكول MQTT</a><a class="btn glass" href="/meter#backend">الخادم الخلفي لـ ENA Meter</a></div>
+      </div>
+      <div>
+        <div class="spec-row"><span class="k">الوسيط (Broker)</span><span class="v">mqtt.enapoint.com:8883 (TLS)</span></div>
+        <div class="spec-row"><span class="k">القراءات</span><span class="v">ena/v1/&lt;gateway&gt;/telemetry</span></div>
+        <div class="spec-row"><span class="k">الأوامر</span><span class="v">ena/v1/&lt;gateway&gt;/cmd</span></div>
+        <div class="spec-row"><span class="k">التأكيدات</span><span class="v">ena/v1/&lt;gateway&gt;/ack</span></div>
+        <div class="spec-row"><span class="k">صيغة الرسائل</span><span class="v">متوافقة مع Acrel IoT EMS</span></div>
+      </div>
+    </div>
+  </div>
+</section>
