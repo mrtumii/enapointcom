@@ -24,21 +24,22 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/site.css?v=20261129c">
+<link rel="stylesheet" href="/assets/css/site.css?v=20261204a">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap bar-in">
     <a class="brand" href="/" aria-label="ENA Plus home"><img src="/assets/img/brand/ena-mark-sm.webp" alt="" width="26" height="27"><span>ENA <b>Plus</b></span></a>
-    <nav class="site-nav" id="site-nav" aria-label="Main"><a href="/products">Energy</a><a href="/meter">Metering</a><a href="/grid">Stations</a><a href="/platform" aria-current="page">Platform</a><a href="/about">Company</a></nav>
+    <nav class="site-nav" id="site-nav" aria-label="Main"><a href="/products">Energy</a><a href="/meter">Metering</a><a href="/grid">Stations</a><a href="/platform" aria-current="page">Platform</a><a href="/about">Company</a><a class="nav-extra" href="/meter#topup">Buy units</a><a class="nav-extra" href="/contact?topic=sales">Get a quote</a></nav>
     <div class="header-actions">
       <details class="lang-switch" data-lang-switch>
         <summary aria-label="Language"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg><span>EN</span></summary>
         <div class="lang-menu"><a href="/platform/mqtt" hreflang="en" lang="en" data-set-lang="en" aria-current="true">English</a><a href="/fr/platform/mqtt" hreflang="fr" lang="fr" data-set-lang="fr">Français</a><a href="/ar/platform/mqtt" hreflang="ar" lang="ar" data-set-lang="ar">العربية</a></div>
       </details>
-      <a class="link" href="/meter#topup">Buy units</a>
-      <a class="btn" href="/contact?topic=sales">Get a quote</a>
+      <a class="link buy" href="/meter#topup">Buy units</a>
+      <a class="link" href="/contact?topic=sales">Get a quote</a>
+      <a class="btn join" href="/join">Join the grid</a>
       <button class="nav-toggle" data-nav-toggle type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><span aria-hidden="true"></span></button>
     </div>
   </div>
@@ -97,19 +98,7 @@
       <div class="spec-row"><span class="k">createTime</span><span class="v">ISO 8601 with time zone</span></div>
       <div class="spec-row"><span class="k">Other fields</span><span class="v">Any Acrel Appendix 1 name, stored as sent</span></div>
     </div>
-    <pre class="card" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>[
-  {
-    "gatewaySn": "ENA-GW-APO-001",
-    "meterSn": "1",
-    "meterNo": "ENA-GW-APO-001_1",
-    "state": "ONLINE",
-    "source": "REALTIME",
-    "createTime": "2027-01-15T09:30:00Z",
-    "EPI": 1520.37,
-    "Ua": 230.1, "Ia": 4.12, "P": 0.94,
-    "SwitchSta": 0
-  }
-]</code></pre>
+    <div class="card"><h3 style="margin:0 0 6px">A reading message</h3><div class="spec-row"><span class="k">Sent to</span><span class="v">ena/v1/&lt;gateway&gt;/data</span></div><div class="spec-row"><span class="k">Identifies</span><span class="v">Gateway serial, meter serial and meter number</span></div><div class="spec-row"><span class="k">Status</span><span class="v">ONLINE or OFFLINE, real-time or history</span></div><div class="spec-row"><span class="k">Values</span><span class="v">Energy register, voltage, current and power</span></div><p class="small mb0" style="margin-top:14px">Full sample messages are in the integration guide we send to your technical contact.</p></div>
   </div>
 </section>
 
@@ -122,14 +111,7 @@
       <div class="spec-row"><span class="k">SWITCH</span><span class="v">{"Switch":"1"} on, {"Switch":"0"} off</span></div>
       <div class="spec-row"><span class="k">REFRESH</span><span class="v">Read the meter now</span></div>
     </div>
-    <pre class="card" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>// ENA to gateway, on ena/v1/ENA-GW-APO-001/cmd
-{ "id": "1842", "gatewaySn": "ENA-GW-APO-001",
-  "meterSn": "1", "method": "FORCESWITCH",
-  "value": { "ForceSwitch": 0 } }
-
-// Gateway to ENA, on ena/v1/ENA-GW-APO-001/ack
-{ "id": "1842", "success": "1", "errorCode": "",
-  "errorMsg": "", "data": { "meterSn": "1", "relay": "off" } }</code></pre>
+    <div class="card"><h3 style="margin:0 0 6px">A command and its confirmation</h3><div class="spec-row"><span class="k">ENA sends</span><span class="v">Command id, meter and method, on the cmd topic</span></div><div class="spec-row"><span class="k">Gateway replies</span><span class="v">The same id with success or an error code, on the ack topic</span></div><div class="spec-row"><span class="k">Then</span><span class="v">A fresh reading so balances stay current</span></div><p class="small mb0" style="margin-top:14px">Full sample messages are in the integration guide we send to your technical contact.</p></div>
   </div>
 </section>
 
@@ -181,7 +163,7 @@
           <li><a href="/register">Register a meter</a></li><li><a href="/meter#backend">Meter backend</a></li>
           <li><a href="/founding50">Founding 50</a></li></ul></div>
         <div><h4>Company</h4><ul>
-          <li><a href="/grid">Stations and mini-grids</a></li><li><a href="/platform">ENA Control and API</a></li>
+          <li><a href="/grid">Stations and mini-grids</a></li><li><a href="/join">Join the grid waitlist</a></li><li><a href="/platform">ENA Control and API</a></li>
           <li><a href="/about">About Ena Plus</a></li><li><a href="/contact">Contact</a></li>
           <li><a href="/contact#help">Help</a></li></ul></div>
       </div>
@@ -201,8 +183,8 @@
     </div>
   </div>
 </footer>
-<script src="/assets/js/i18n.js?v=20261129c"></script>
-<script src="/assets/js/ena.js?v=20261129c"></script>
-<script src="/assets/js/site.js?v=20261129c"></script>
+<script src="/assets/js/i18n.js?v=20261204a"></script>
+<script src="/assets/js/ena.js?v=20261204a"></script>
+<script src="/assets/js/site.js?v=20261204a"></script>
 </body>
 </html>

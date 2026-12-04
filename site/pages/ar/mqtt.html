@@ -52,19 +52,7 @@
       <div class="spec-row"><span class="k">createTime</span><span class="v">ISO 8601 مع المنطقة الزمنية</span></div>
       <div class="spec-row"><span class="k">الحقول الأخرى</span><span class="v">أي اسم من الملحق 1 لدى Acrel، ويُخزَّن كما أُرسل</span></div>
     </div>
-    <pre class="card" dir="ltr" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>[
-  {
-    "gatewaySn": "ENA-GW-APO-001",
-    "meterSn": "1",
-    "meterNo": "ENA-GW-APO-001_1",
-    "state": "ONLINE",
-    "source": "REALTIME",
-    "createTime": "2027-01-15T09:30:00Z",
-    "EPI": 1520.37,
-    "Ua": 230.1, "Ia": 4.12, "P": 0.94,
-    "SwitchSta": 0
-  }
-]</code></pre>
+    <div class="card"><h3 style="margin:0 0 6px">رسالة قراءة</h3><div class="spec-row"><span class="k">تُرسل إلى</span><span class="v">ena/v1/&lt;gateway&gt;/data</span></div><div class="spec-row"><span class="k">تحدد</span><span class="v">الرقم التسلسلي للبوابة والعداد ورقم العداد</span></div><div class="spec-row"><span class="k">الحالة</span><span class="v">متصل أو غير متصل، فوري أو سجل</span></div><div class="spec-row"><span class="k">القيم</span><span class="v">عداد الطاقة والجهد والتيار والقدرة</span></div><p class="small mb0" style="margin-top:14px">توجد الأمثلة الكاملة في دليل التكامل الذي نرسله إلى جهة الاتصال التقنية لديكم.</p></div>
   </div>
 </section>
 
@@ -77,14 +65,7 @@
       <div class="spec-row"><span class="k">SWITCH</span><span class="v">{"Switch":"1"} وصل، {"Switch":"0"} فصل</span></div>
       <div class="spec-row"><span class="k">REFRESH</span><span class="v">قراءة العداد فورًا</span></div>
     </div>
-    <pre class="card" dir="ltr" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>// ENA to gateway, on ena/v1/ENA-GW-APO-001/cmd
-{ "id": "1842", "gatewaySn": "ENA-GW-APO-001",
-  "meterSn": "1", "method": "FORCESWITCH",
-  "value": { "ForceSwitch": 0 } }
-
-// Gateway to ENA, on ena/v1/ENA-GW-APO-001/ack
-{ "id": "1842", "success": "1", "errorCode": "",
-  "errorMsg": "", "data": { "meterSn": "1", "relay": "off" } }</code></pre>
+    <div class="card"><h3 style="margin:0 0 6px">أمر وتأكيده</h3><div class="spec-row"><span class="k">ترسل ENA</span><span class="v">معرّف الأمر والعداد والطريقة على موضوع cmd</span></div><div class="spec-row"><span class="k">ترد البوابة</span><span class="v">بالمعرّف نفسه مع النجاح أو رمز خطأ على موضوع ack</span></div><div class="spec-row"><span class="k">بعد ذلك</span><span class="v">قراءة جديدة لتبقى الأرصدة محدثة</span></div><p class="small mb0" style="margin-top:14px">توجد الأمثلة الكاملة في دليل التكامل الذي نرسله إلى جهة الاتصال التقنية لديكم.</p></div>
   </div>
 </section>
 

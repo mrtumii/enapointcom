@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,600;6..72,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/ena.css?v=20260927b">
+<link rel="stylesheet" href="/assets/css/ena.css?v=20261204a">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -211,17 +211,10 @@
                 <div class="table-wrap" style="margin:18px 0 30px"><table><thead><tr><th>Method</th><th>Path</th><th>Purpose</th><th>Access</th></tr></thead><tbody data-endpoint-list></tbody></table></div>
                 <div class="grid g2">
                   <div class="card">
-                    <p class="tiny">Example &middot; price a top-up</p>
-                    <pre class="secret" style="white-space:pre-wrap">curl -X POST https://www.enapoint.com/api/payments/quote \
-  -H 'content-type: application/json' \
-  -d '{"amountNaira":5000,"meterNumber":"4512 8890 231"}'</pre>
+                    <p class="tiny">Price a top-up</p><p class="small mb0">Public. Send an amount in naira and a meter number to <span class="mono">/api/payments/quote</span> and get back units, service charge and tariff.</p>
                   </div>
                   <div class="card">
-                    <p class="tiny">Example &middot; publish an update</p>
-                    <pre class="secret" style="white-space:pre-wrap">curl -X POST https://www.enapoint.com/api/updates \
-  -H 'authorization: Bearer ena_live_...' \
-  -H 'content-type: application/json' \
-  -d '{"product":"ena-lit-li","title":"New firmware"}'</pre>
+                    <p class="tiny">Publish an update</p><p class="small mb0">Needs a write key. Send a product and a title to <span class="mono">/api/updates</span> to post a firmware or product notice.</p>
                   </div>
                 </div>
                 <div class="card" style="margin-top:20px">

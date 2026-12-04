@@ -71,5 +71,5 @@ export default async (req: Request, context: Context) => {
 };
 
 export const config = {
-  path: ["/", "/products", "/meter", "/grid", "/platform", "/platform/mqtt", "/about", "/contact", "/register"],
+  path: ["/", "/products", "/meter", "/grid", "/platform", "/platform/mqtt", "/about", "/contact", "/register", "/join"],
 };

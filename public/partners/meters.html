@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,600;6..72,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/ena.css?v=20260927b">
+<link rel="stylesheet" href="/assets/css/ena.css?v=20261204a">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -54,11 +54,7 @@
         <p class="eyebrow" style="margin-top:18px">Meter integration</p>
         <h1>Prepaid meter data &amp; control</h1>
         <p class="lede">ENA Plus prepaid meters report to an on-site Acrel gateway, which forwards to the Acrel IoT EMS cloud (<span class="mono">iot.acrel-eem.com</span>). Readings and alarms flow into ENA, and ENA switches, refreshes and tops up meters back through Acrel&rsquo;s prepayment API.</p>
-<pre class="code" style="margin-top:22px">Meters ─Modbus/LoRa─▶ Acrel gateway ─▶ Acrel IoT EMS ──Data Forwarding──▶ ENA  (HTTPS or MQTT)
-                                              ▲                                │ stores readings + alarms
-                                              └──── /basic/prepayment ◀────────┤ switch · refresh · top-up
-                                                                               ▼
-                                         /meter page · staff console · partner API (/api/v1)</pre>
+<ol class="flow-steps" style="margin-top:22px"><li><b>Meters</b> report over Modbus or LoRa to an on-site Acrel gateway.</li><li><b>The gateway</b> forwards readings and alarms to the Acrel IoT EMS cloud.</li><li><b>Acrel</b> passes them on to ENA over HTTPS or MQTT, where they are stored.</li><li><b>ENA</b> switches, refreshes and tops up meters back through Acrel, and shows the results on the meter page, the staff console and the partner API.</li></ol>
       </div>
     </section>
     <section class="section">
@@ -72,30 +68,8 @@
         <div class="table-wrap"><table><thead><tr><th>Setting</th><th>Value (example)</th><th>Notes</th></tr></thead><tbody><tr><td>Host / port</td><td><span class="mono">mqtts://mqtt.enapoint.com:8883</span></td><td>TLS strongly recommended</td></tr><tr><td>Username / password</td><td><span class="mono">acrel-forwarder</span> / •••••</td><td>Dedicated credential for the forwarder</td></tr><tr><td>QoS</td><td>1</td><td>At-least-once, per Acrel spec</td></tr><tr><td>Real-time topic</td><td><span class="mono">ena/acrel/meter/realtime</span></td><td>Array of meter readings</td></tr><tr><td>Event topic</td><td><span class="mono">ena/acrel/meter/event</span></td><td>Alarm / event objects</td></tr></tbody></table></div>
         <p class="small">Payloads are shape-detected, so a message on the &ldquo;wrong&rdquo; topic is still parsed: a reading has <span class="mono">meterSn</span> plus electrical fields, an event has a <span class="mono">list[]</span>.</p>
         <div class="split align-start" style="margin-top:22px">
-          <div><h3>Real-time reading</h3>
-<pre class="code">[{
-  "meterSn": "12207013690004",
-  "meterNo": "12207013690004_12207013690004",
-  "gatewaySn": "12207013690004",
-  "state": "ONLINE",        // ONLINE | OFFLINE
-  "source": "REALTIME",     // REALTIME | HISTORY
-  "createTime": "2026-11-12 09:15:00",
-  "Ua": 230.1, "Ia": 1.2, "P": 0.27,
-  "PF": 0.98, "EPI": 1234.5,
-  "BasePowRema": 84.6
-}]</pre></div>
-          <div><h3>Event / alarm</h3>
-<pre class="code">{
-  "createTime": "2026-11-12 09:16:00",
-  "meterSn": "T001032",
-  "gatewaySn": "70100001001",
-  "list": [{
-    "code": "UHIGH1", "level": "1",
-    "message": { "en_US": "Overvoltage warning" },
-    "origInfo": { "settingValue": "110.0",
-      "currentValue": { "Ua": "242.00" } }
-  }]
-}</pre></div>
+          <div class="card"><h3>Real-time reading</h3><div class="spec-row"><span class="k">Identifies</span><span class="v">Meter serial, meter number and gateway serial</span></div><div class="spec-row"><span class="k">Status</span><span class="v">Online or offline, real-time or history</span></div><div class="spec-row"><span class="k">Values</span><span class="v">Voltage, current, power, power factor, energy register and remaining credit</span></div></div>
+          <div class="card"><h3>Event / alarm</h3><div class="spec-row"><span class="k">Identifies</span><span class="v">Meter and gateway, with the time it happened</span></div><div class="spec-row"><span class="k">Contains</span><span class="v">A list of alarms, each with a code, level and message</span></div><div class="spec-row"><span class="k">Detail</span><span class="v">The threshold that was crossed and the value measured</span></div></div>
         </div>
       </div>
     </section>

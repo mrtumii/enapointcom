@@ -52,19 +52,7 @@
       <div class="spec-row"><span class="k">createTime</span><span class="v">ISO 8601 with time zone</span></div>
       <div class="spec-row"><span class="k">Other fields</span><span class="v">Any Acrel Appendix 1 name, stored as sent</span></div>
     </div>
-    <pre class="card" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>[
-  {
-    "gatewaySn": "ENA-GW-APO-001",
-    "meterSn": "1",
-    "meterNo": "ENA-GW-APO-001_1",
-    "state": "ONLINE",
-    "source": "REALTIME",
-    "createTime": "2027-01-15T09:30:00Z",
-    "EPI": 1520.37,
-    "Ua": 230.1, "Ia": 4.12, "P": 0.94,
-    "SwitchSta": 0
-  }
-]</code></pre>
+    <div class="card"><h3 style="margin:0 0 6px">A reading message</h3><div class="spec-row"><span class="k">Sent to</span><span class="v">ena/v1/&lt;gateway&gt;/data</span></div><div class="spec-row"><span class="k">Identifies</span><span class="v">Gateway serial, meter serial and meter number</span></div><div class="spec-row"><span class="k">Status</span><span class="v">ONLINE or OFFLINE, real-time or history</span></div><div class="spec-row"><span class="k">Values</span><span class="v">Energy register, voltage, current and power</span></div><p class="small mb0" style="margin-top:14px">Full sample messages are in the integration guide we send to your technical contact.</p></div>
   </div>
 </section>
 
@@ -77,14 +65,7 @@
       <div class="spec-row"><span class="k">SWITCH</span><span class="v">{"Switch":"1"} on, {"Switch":"0"} off</span></div>
       <div class="spec-row"><span class="k">REFRESH</span><span class="v">Read the meter now</span></div>
     </div>
-    <pre class="card" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>// ENA to gateway, on ena/v1/ENA-GW-APO-001/cmd
-{ "id": "1842", "gatewaySn": "ENA-GW-APO-001",
-  "meterSn": "1", "method": "FORCESWITCH",
-  "value": { "ForceSwitch": 0 } }
-
-// Gateway to ENA, on ena/v1/ENA-GW-APO-001/ack
-{ "id": "1842", "success": "1", "errorCode": "",
-  "errorMsg": "", "data": { "meterSn": "1", "relay": "off" } }</code></pre>
+    <div class="card"><h3 style="margin:0 0 6px">A command and its confirmation</h3><div class="spec-row"><span class="k">ENA sends</span><span class="v">Command id, meter and method, on the cmd topic</span></div><div class="spec-row"><span class="k">Gateway replies</span><span class="v">The same id with success or an error code, on the ack topic</span></div><div class="spec-row"><span class="k">Then</span><span class="v">A fresh reading so balances stay current</span></div><p class="small mb0" style="margin-top:14px">Full sample messages are in the integration guide we send to your technical contact.</p></div>
   </div>
 </section>
 

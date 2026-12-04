@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pagesDir = path.join(root, "site", "pages");
 const out = path.join(root, "public");
-const V = "20261129c";
+const V = "20261204a";
 
 // Languages. English lives at the root; French and Arabic get a path prefix.
 // Translated page bodies live in site/pages/<lang>/ with the same file names.
@@ -24,7 +24,7 @@ const LANGS = [
 const T = {
   en: {
     nav: { energy: "Energy", meter: "Metering", stations: "Stations", platform: "Platform", company: "Company" },
-    home: "ENA Plus home", buy: "Buy units", quote: "Get a quote", menu: "Open menu", skip: "Skip to content", main: "Main",
+    home: "ENA Plus home", buy: "Buy units", quote: "Get a quote", join: "Join the grid", fJoin: "Join the grid waitlist", menu: "Open menu", skip: "Skip to content", main: "Main",
     language: "Language", tagline: "Solar, storage, conversion and prepaid metering, designed and sold as one system.",
     fEnergy: "Energy", solar: "Solar", storage: "Storage", inverters: "Inverters", portable: "Portable power", ev: "EV charging",
     fMeter: "Metering", check: "Check a meter", register: "Register a meter", backend: "Meter backend", f50: "Founding 50",
@@ -36,7 +36,7 @@ const T = {
   },
   fr: {
     nav: { energy: "Énergie", meter: "Compteurs", stations: "Centrales", platform: "Plateforme", company: "Entreprise" },
-    home: "Accueil ENA Plus", buy: "Acheter du crédit", quote: "Demander un devis", menu: "Ouvrir le menu", skip: "Aller au contenu", main: "Principal",
+    home: "Accueil ENA Plus", buy: "Acheter du crédit", quote: "Demander un devis", join: "Rejoindre le réseau", fJoin: "Liste d’attente du réseau", menu: "Ouvrir le menu", skip: "Aller au contenu", main: "Principal",
     language: "Langue", tagline: "Solaire, stockage, conversion et comptage prépayé, conçus et vendus comme un seul système.",
     fEnergy: "Énergie", solar: "Solaire", storage: "Stockage", inverters: "Onduleurs", portable: "Énergie portable", ev: "Recharge VE",
     fMeter: "Compteurs", check: "Consulter un compteur", register: "Enregistrer un compteur", backend: "Plateforme compteurs", f50: "Founding 50",
@@ -48,7 +48,7 @@ const T = {
   },
   ar: {
     nav: { energy: "الطاقة", meter: "العدادات", stations: "المحطات", platform: "المنصة", company: "الشركة" },
-    home: "الصفحة الرئيسية لـ ENA Plus", buy: "شراء وحدات", quote: "اطلب عرض سعر", menu: "فتح القائمة", skip: "انتقل إلى المحتوى", main: "الرئيسية",
+    home: "الصفحة الرئيسية لـ ENA Plus", buy: "شراء وحدات", quote: "اطلب عرض سعر", join: "انضم إلى الشبكة", fJoin: "قائمة انتظار الشبكة", menu: "فتح القائمة", skip: "انتقل إلى المحتوى", main: "الرئيسية",
     language: "اللغة", tagline: "الطاقة الشمسية والتخزين والتحويل والعدادات مسبقة الدفع، مصممة ومباعة كنظام واحد.",
     fEnergy: "الطاقة", solar: "الطاقة الشمسية", storage: "التخزين", inverters: "العاكسات", portable: "الطاقة المحمولة", ev: "شحن السيارات الكهربائية",
     fMeter: "العدادات", check: "الاستعلام عن عداد", register: "تسجيل عداد", backend: "منصة العدادات", f50: "Founding 50",
@@ -111,11 +111,12 @@ function header(meta, lang, t) {
   return `<header class="site-header">
   <div class="wrap bar-in">
     <a class="brand" href="${L("/")}" aria-label="${esc(t.home)}"><img src="/assets/img/brand/ena-mark-sm.webp" alt="" width="26" height="27"><span>ENA <b>Plus</b></span></a>
-    <nav class="site-nav" id="site-nav" aria-label="${esc(t.main)}">${links}</nav>
+    <nav class="site-nav" id="site-nav" aria-label="${esc(t.main)}">${links}<a class="nav-extra" href="${L("/meter#topup")}">${t.buy}</a><a class="nav-extra" href="${L("/contact?topic=sales")}">${t.quote}</a></nav>
     <div class="header-actions">
       ${switcher(meta, lang, t)}
-      <a class="link" href="${L("/meter#topup")}">${t.buy}</a>
-      <a class="btn" href="${L("/contact?topic=sales")}">${t.quote}</a>
+      <a class="link buy" href="${L("/meter#topup")}">${t.buy}</a>
+      <a class="link" href="${L("/contact?topic=sales")}">${t.quote}</a>
+      <a class="btn join" href="${L("/join")}"${meta.nav === "join" ? ' aria-current="page"' : ""}>${t.join}</a>
       <button class="nav-toggle" data-nav-toggle type="button" aria-expanded="false" aria-controls="site-nav" aria-label="${esc(t.menu)}"><span aria-hidden="true"></span></button>
     </div>
   </div>
@@ -142,7 +143,7 @@ function footer(meta, lang, t) {
           <li><a href="${L("/register")}">${t.register}</a></li><li><a href="${L("/meter#backend")}">${t.backend}</a></li>
           <li><a href="/founding50">${t.f50}</a></li></ul></div>
         <div><h4>${t.fCompany}</h4><ul>
-          <li><a href="${L("/grid")}">${t.stationsLink}</a></li><li><a href="${L("/platform")}">${t.control}</a></li>
+          <li><a href="${L("/grid")}">${t.stationsLink}</a></li><li><a href="${L("/join")}">${t.fJoin}</a></li><li><a href="${L("/platform")}">${t.control}</a></li>
           <li><a href="${L("/about")}">${t.about}</a></li><li><a href="${L("/contact")}">${t.contact}</a></li>
           <li><a href="${L("/contact#help")}">${t.help}</a></li></ul></div>
       </div>
@@ -231,7 +232,7 @@ for (const lang of LANGS) {
 }
 
 // Sitemap with hreflang alternates for every language version.
-const PRIORITY = { "/": "1.0", "/products": "0.9", "/meter": "0.9", "/grid": "0.8", "/platform": "0.8", "/platform/mqtt": "0.6", "/register": "0.8" };
+const PRIORITY = { "/": "1.0", "/products": "0.9", "/meter": "0.9", "/grid": "0.8", "/platform": "0.8", "/platform/mqtt": "0.6", "/register": "0.8", "/join": "0.9" };
 const EXTRA = [["/founding50", "0.8"], ["/partners/setup", "0.6"], ["/partners/reference", "0.5"]];
 const today = new Date().toISOString().slice(0, 10);
 const entries = [];

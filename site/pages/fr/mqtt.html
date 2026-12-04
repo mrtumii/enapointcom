@@ -52,19 +52,7 @@
       <div class="spec-row"><span class="k">createTime</span><span class="v">ISO 8601 avec fuseau horaire</span></div>
       <div class="spec-row"><span class="k">Autres champs</span><span class="v">Tout nom de l'annexe 1 Acrel, stocké tel qu'envoyé</span></div>
     </div>
-    <pre class="card" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>[
-  {
-    "gatewaySn": "ENA-GW-APO-001",
-    "meterSn": "1",
-    "meterNo": "ENA-GW-APO-001_1",
-    "state": "ONLINE",
-    "source": "REALTIME",
-    "createTime": "2027-01-15T09:30:00Z",
-    "EPI": 1520.37,
-    "Ua": 230.1, "Ia": 4.12, "P": 0.94,
-    "SwitchSta": 0
-  }
-]</code></pre>
+    <div class="card"><h3 style="margin:0 0 6px">Un message de relevé</h3><div class="spec-row"><span class="k">Envoyé sur</span><span class="v">ena/v1/&lt;passerelle&gt;/data</span></div><div class="spec-row"><span class="k">Identifie</span><span class="v">Numéro de série de la passerelle et du compteur, numéro de compteur</span></div><div class="spec-row"><span class="k">État</span><span class="v">ONLINE ou OFFLINE, temps réel ou historique</span></div><div class="spec-row"><span class="k">Valeurs</span><span class="v">Index d’énergie, tension, courant et puissance</span></div><p class="small mb0" style="margin-top:14px">Les exemples complets figurent dans le guide d’intégration envoyé à votre contact technique.</p></div>
   </div>
 </section>
 
@@ -77,14 +65,7 @@
       <div class="spec-row"><span class="k">SWITCH</span><span class="v">{"Switch":"1"} activé, {"Switch":"0"} coupé</span></div>
       <div class="spec-row"><span class="k">REFRESH</span><span class="v">Lire le compteur immédiatement</span></div>
     </div>
-    <pre class="card" style="overflow:auto;font-size:var(--t-xs);line-height:1.6;margin:0"><code>// ENA to gateway, on ena/v1/ENA-GW-APO-001/cmd
-{ "id": "1842", "gatewaySn": "ENA-GW-APO-001",
-  "meterSn": "1", "method": "FORCESWITCH",
-  "value": { "ForceSwitch": 0 } }
-
-// Gateway to ENA, on ena/v1/ENA-GW-APO-001/ack
-{ "id": "1842", "success": "1", "errorCode": "",
-  "errorMsg": "", "data": { "meterSn": "1", "relay": "off" } }</code></pre>
+    <div class="card"><h3 style="margin:0 0 6px">Une commande et sa confirmation</h3><div class="spec-row"><span class="k">ENA envoie</span><span class="v">Identifiant, compteur et méthode, sur le sujet cmd</span></div><div class="spec-row"><span class="k">La passerelle répond</span><span class="v">Le même identifiant avec succès ou code d’erreur, sur le sujet ack</span></div><div class="spec-row"><span class="k">Ensuite</span><span class="v">Un nouveau relevé pour garder les soldes à jour</span></div><p class="small mb0" style="margin-top:14px">Les exemples complets figurent dans le guide d’intégration envoyé à votre contact technique.</p></div>
   </div>
 </section>
 
