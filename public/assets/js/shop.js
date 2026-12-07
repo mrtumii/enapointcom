@@ -64,7 +64,7 @@
     var unknown = function () { say("We couldn't confirm your payment here", "Check your email for a receipt before paying again, or contact us and we'll look it up."); };
     var check = function (tries) {
       fetch("/api/shop/session/" + encodeURIComponent(id), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (d) {
-        if (d.paid) return say("Thank you for your order", d.quantity + " × " + d.product + ", " + (d.totalCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }) + " paid. The ENA team will contact you to arrange collection.");
+        if (d.paid) return say("Thank you for your order", d.quantity + " × " + d.product + ", " + (d.totalCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }) + " paid. The ENA team will contact you to arrange collection or delivery.");
         if (d.complete) return say("Your payment is processing", "Your bank hasn't confirmed it yet. We'll contact you once it clears.");
         say("Payment not completed", "This checkout hasn't been paid.");
       }).catch(function () { if (tries > 0) setTimeout(function () { check(tries - 1); }, 2500); else unknown(); });

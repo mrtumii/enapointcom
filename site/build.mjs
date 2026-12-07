@@ -237,7 +237,7 @@ for (const lang of LANGS) {
 
 // Sitemap with hreflang alternates for every language version.
 const PRIORITY = { "/": "1.0", "/products": "0.9", "/meter": "0.9", "/grid": "0.8", "/platform": "0.8", "/platform/mqtt": "0.6", "/register": "0.8", "/join": "0.9" };
-const EXTRA = [["/shop", "0.9"], ["/founding50", "0.8"], ["/partners/setup", "0.6"], ["/partners/reference", "0.5"]];
+const EXTRA = [["/shop", "0.9"], ["/shop/terms", "0.4"], ["/founding50", "0.8"], ["/partners/setup", "0.6"], ["/partners/reference", "0.5"]];
 const today = new Date().toISOString().slice(0, 10);
 const entries = [];
 for (const p of [...TRANSLATED]) {
