@@ -20,7 +20,6 @@ export default async (req: Request) => {
     cancel_url: `${origin}/shop`,
     billing_address_collection: "required",
     "phone_number_collection[enabled]": "true",
-    "invoice_creation[enabled]": "true",
     "line_items[0][quantity]": String(quantity),
     "line_items[0][price_data][currency]": "usd",
     "line_items[0][price_data][unit_amount]": String(Math.round(product.priceUsd! * 100)),
