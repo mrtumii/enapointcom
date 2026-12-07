@@ -23,6 +23,7 @@
       '<img src="/assets/img/shop/' + esc(p.image) + '.webp" alt="" width="800" height="600" loading="lazy">' +
       "<h3>" + esc(p.name) + '</h3><p class="small product-summary">' + esc(p.description) + "</p>" +
       '<b class="product-price">' + (p.priceUsd ? usd(p.priceUsd) : "Price on request") + "</b>" +
+      (p.westAfricaOnly ? '<p class="small product-summary">Delivery within West Africa only</p>' : "") +
       '<div class="product-actions">' + action + "</div></article>";
   }
 

@@ -9,7 +9,8 @@
       "priceUsd": 92,
       "mode": "buy",
       "description": "Desktop charging hub with Qi fast-charge pad, USB-C PD and USB-A outputs, cable management and an aluminium finish.",
-      "image": "pops-charging-station"
+      "image": "pops-charging-station",
+      "westAfricaOnly": false
     },
     {
       "id": "pops-300",
@@ -18,7 +19,8 @@
       "priceUsd": 259,
       "mode": "buy",
       "description": "Portable outdoor charging station with pure-sine AC, USB-C PD and LED display. Charges from solar, AC or car.",
-      "image": "pops-300"
+      "image": "pops-300",
+      "westAfricaOnly": false
     },
     {
       "id": "flexible-panel-200w",
@@ -27,7 +29,8 @@
       "priceUsd": 238,
       "mode": "buy",
       "description": "Ultra-thin, lightweight A-grade monocrystalline panel that curves to rooftops, boats, vans and bespoke surfaces.",
-      "image": "flexible-panel-200w"
+      "image": "flexible-panel-200w",
+      "westAfricaOnly": false
     },
     {
       "id": "battery-1kwh",
@@ -36,7 +39,8 @@
       "priceUsd": 524,
       "mode": "buy",
       "description": "Home Essential. 1 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
-      "image": "battery"
+      "image": "battery",
+      "westAfricaOnly": true
     },
     {
       "id": "battery-2-5kwh",
@@ -45,7 +49,8 @@
       "priceUsd": 801,
       "mode": "buy",
       "description": "Home Essential. 2.5 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
-      "image": "battery"
+      "image": "battery",
+      "westAfricaOnly": true
     },
     {
       "id": "battery-5kwh",
@@ -54,7 +59,8 @@
       "priceUsd": 986,
       "mode": "buy",
       "description": "Home. 5 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
-      "image": "battery"
+      "image": "battery",
+      "westAfricaOnly": true
     },
     {
       "id": "battery-10kwh",
@@ -63,7 +69,8 @@
       "priceUsd": 1837,
       "mode": "quote",
       "description": "Home+. 10 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
-      "image": "battery"
+      "image": "battery",
+      "westAfricaOnly": true
     },
     {
       "id": "battery-15kwh",
@@ -72,7 +79,8 @@
       "priceUsd": 2626,
       "mode": "quote",
       "description": "Villa. 15 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
-      "image": "battery"
+      "image": "battery",
+      "westAfricaOnly": true
     },
     {
       "id": "battery-20kwh",
@@ -81,7 +89,8 @@
       "priceUsd": 3129,
       "mode": "quote",
       "description": "Villa+. 20 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
-      "image": "battery"
+      "image": "battery",
+      "westAfricaOnly": true
     },
     {
       "id": "battery-30kwh",
@@ -90,7 +99,8 @@
       "priceUsd": 4150,
       "mode": "quote",
       "description": "Business. 30 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
-      "image": "battery"
+      "image": "battery",
+      "westAfricaOnly": true
     },
     {
       "id": "battery-50kwh",
@@ -99,7 +109,8 @@
       "priceUsd": 6327,
       "mode": "quote",
       "description": "Commercial. 50 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
-      "image": "battery"
+      "image": "battery",
+      "westAfricaOnly": true
     },
     {
       "id": "battery-100kwh",
@@ -108,7 +119,8 @@
       "priceUsd": 11905,
       "mode": "quote",
       "description": "Industrial. 100 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
-      "image": "battery"
+      "image": "battery",
+      "westAfricaOnly": true
     },
     {
       "id": "battery-200kwh",
@@ -117,7 +129,8 @@
       "priceUsd": 22449,
       "mode": "quote",
       "description": "Grid-Scale. 200 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
-      "image": "battery"
+      "image": "battery",
+      "westAfricaOnly": true
     },
     {
       "id": "bipv",
@@ -126,7 +139,8 @@
       "priceUsd": null,
       "mode": "quote",
       "description": "Solar built into facades, canopies, skylights and roofing. Custom design, fabrication and installation.",
-      "image": "bipv"
+      "image": "bipv",
+      "westAfricaOnly": false
     },
     {
       "id": "solar-roof-tiles",
@@ -135,7 +149,8 @@
       "priceUsd": null,
       "mode": "quote",
       "description": "Weather-sealed solar roofing with the look of premium tile, tailored to each roof. Custom order based on load.",
-      "image": "solar-roof-tiles"
+      "image": "solar-roof-tiles",
+      "westAfricaOnly": false
     }
   ]
 }
