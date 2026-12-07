@@ -25,7 +25,7 @@ export default async (req: Request) => {
     "line_items[0][price_data][unit_amount]": String(Math.round(product.priceUsd! * 100)),
     "line_items[0][price_data][product_data][name]": product.name,
     "line_items[0][price_data][product_data][description]": product.description,
-    "custom_text[submit][message]": `${shop.collection}, or ask us for a delivery price. Delivery and installation are not included. We offer replacements, not refunds: see our [terms](${origin}/shop/terms).`,
+    "custom_text[submit][message]": `${shop.collection}, or ask us for a delivery price. Delivery and installation are not included. Faulty products are replaced. No refunds for a change of mind, except where the law requires one: see our [terms](${origin}/shop/terms).`,
     "metadata[product]": product.id,
     "metadata[quantity]": String(quantity),
     "payment_intent_data[metadata][product]": product.id,
