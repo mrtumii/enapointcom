@@ -1,0 +1,141 @@
+{
+  "_readme": "The /shop catalogue. The page and the Stripe checkout both read this file, so the price shown is the price charged. priceUsd is whole US dollars (2026 catalogue at 1,470 naira to the dollar). mode 'buy' can be paid for online; 'quote' goes to the contact form.",
+  "collection": "Collect from ENA, Eterna Station, Apo Gudu, Abuja",
+  "products": [
+    {
+      "id": "pops-charging-station",
+      "name": "POPS Smart Charging Station",
+      "category": "Portable power",
+      "priceUsd": 92,
+      "mode": "buy",
+      "description": "Desktop charging hub with Qi fast-charge pad, USB-C PD and USB-A outputs, cable management and an aluminium finish.",
+      "image": "pops-charging-station"
+    },
+    {
+      "id": "pops-300",
+      "name": "ENA POPS 300",
+      "category": "Portable power",
+      "priceUsd": 259,
+      "mode": "buy",
+      "description": "Portable outdoor charging station with pure-sine AC, USB-C PD and LED display. Charges from solar, AC or car.",
+      "image": "pops-300"
+    },
+    {
+      "id": "flexible-panel-200w",
+      "name": "ENA Flexible Solar Panel 200W",
+      "category": "Solar panels",
+      "priceUsd": 238,
+      "mode": "buy",
+      "description": "Ultra-thin, lightweight A-grade monocrystalline panel that curves to rooftops, boats, vans and bespoke surfaces.",
+      "image": "flexible-panel-200w"
+    },
+    {
+      "id": "battery-1kwh",
+      "name": "ENA Lithium Battery 1 kWh",
+      "category": "Energy storage",
+      "priceUsd": 524,
+      "mode": "buy",
+      "description": "Home Essential. 1 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
+      "image": "battery"
+    },
+    {
+      "id": "battery-2-5kwh",
+      "name": "ENA Lithium Battery 2.5 kWh",
+      "category": "Energy storage",
+      "priceUsd": 801,
+      "mode": "buy",
+      "description": "Home Essential. 2.5 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
+      "image": "battery"
+    },
+    {
+      "id": "battery-5kwh",
+      "name": "ENA Lithium Battery 5 kWh",
+      "category": "Energy storage",
+      "priceUsd": 986,
+      "mode": "buy",
+      "description": "Home. 5 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
+      "image": "battery"
+    },
+    {
+      "id": "battery-10kwh",
+      "name": "ENA Lithium Battery 10 kWh",
+      "category": "Energy storage",
+      "priceUsd": 1837,
+      "mode": "quote",
+      "description": "Home+. 10 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
+      "image": "battery"
+    },
+    {
+      "id": "battery-15kwh",
+      "name": "ENA Lithium Battery 15 kWh",
+      "category": "Energy storage",
+      "priceUsd": 2626,
+      "mode": "quote",
+      "description": "Villa. 15 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
+      "image": "battery"
+    },
+    {
+      "id": "battery-20kwh",
+      "name": "ENA Lithium Battery 20 kWh",
+      "category": "Energy storage",
+      "priceUsd": 3129,
+      "mode": "quote",
+      "description": "Villa+. 20 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
+      "image": "battery"
+    },
+    {
+      "id": "battery-30kwh",
+      "name": "ENA Lithium Battery 30 kWh",
+      "category": "Energy storage",
+      "priceUsd": 4150,
+      "mode": "quote",
+      "description": "Business. 30 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
+      "image": "battery"
+    },
+    {
+      "id": "battery-50kwh",
+      "name": "ENA Lithium Battery 50 kWh",
+      "category": "Energy storage",
+      "priceUsd": 6327,
+      "mode": "quote",
+      "description": "Commercial. 50 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
+      "image": "battery"
+    },
+    {
+      "id": "battery-100kwh",
+      "name": "ENA Lithium Battery 100 kWh",
+      "category": "Energy storage",
+      "priceUsd": 11905,
+      "mode": "quote",
+      "description": "Industrial. 100 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
+      "image": "battery"
+    },
+    {
+      "id": "battery-200kwh",
+      "name": "ENA Lithium Battery 200 kWh",
+      "category": "Energy storage",
+      "priceUsd": 22449,
+      "mode": "quote",
+      "description": "Grid-Scale. 200 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty.",
+      "image": "battery"
+    },
+    {
+      "id": "bipv",
+      "name": "ENA BIPV (Building-Integrated PV)",
+      "category": "Signature and custom",
+      "priceUsd": null,
+      "mode": "quote",
+      "description": "Solar built into facades, canopies, skylights and roofing. Custom design, fabrication and installation.",
+      "image": "bipv"
+    },
+    {
+      "id": "solar-roof-tiles",
+      "name": "ENA Solar Roof Tiles",
+      "category": "Signature and custom",
+      "priceUsd": null,
+      "mode": "quote",
+      "description": "Weather-sealed solar roofing with the look of premium tile, tailored to each roof. Custom order based on load.",
+      "image": "solar-roof-tiles"
+    }
+  ]
+}

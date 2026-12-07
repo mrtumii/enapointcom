@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pagesDir = path.join(root, "site", "pages");
 const out = path.join(root, "public");
-const V = "20261204a";
+const V = "20261206a";
 
 // Languages. English lives at the root; French and Arabic get a path prefix.
 // Translated page bodies live in site/pages/<lang>/ with the same file names.
@@ -79,7 +79,10 @@ const readPage = (file) => {
   if (!m) throw new Error(`${file}: missing JSON header`);
   return { meta: JSON.parse(m[1]), body: src.slice(m[0].length) };
 };
-const TRANSLATED = new Set(PAGE_FILES.map((f) => readPage(path.join(pagesDir, f)).meta.path).filter((p) => p !== "/404"));
+// A page with "enOnly":true in its header is built in English only.
+const PAGE_METAS = PAGE_FILES.map((f) => readPage(path.join(pagesDir, f)).meta);
+const TRANSLATED = new Set(PAGE_METAS.filter((m) => m.path !== "/404" && !m.enOnly).map((m) => m.path));
+const EN_ONLY = new Set(PAGE_METAS.filter((m) => m.enOnly).map((m) => m.path));
 
 // "/meter#topup" -> "/fr/meter#topup" for pages that have a translation.
 function localize(href, lang) {
@@ -92,7 +95,7 @@ function localize(href, lang) {
 const localizeHtml = (html, lang) =>
   html.replace(/\b(href|action)="(\/[^"]*)"/g, (_, attr, href) => `${attr}="${localize(href, lang)}"`);
 
-const pageUrl = (p, lang) => (p === "/" ? `${lang.prefix}/` : lang.prefix + p);
+const pageUrl = (p, lang) => (p === "/" || (lang.prefix && EN_ONLY.has(p)) ? `${lang.prefix}/` : lang.prefix + p);
 
 function switcher(meta, lang, t) {
   const options = LANGS.map((l) => {
@@ -172,7 +175,7 @@ function layout(meta, body, lang) {
   const t = T[lang.code];
   const url = `https://www.enapoint.com${pageUrl(meta.path, lang)}`;
   const scripts = ["i18n", "ena", "site", ...(meta.scripts || [])].map((s) => `<script src="/assets/js/${s}.js?v=${V}"></script>`).join("\n");
-  const alternates = meta.noindex
+  const alternates = meta.noindex || meta.enOnly
     ? ""
     : LANGS.map((l) => `<link rel="alternate" hreflang="${l.code}" href="https://www.enapoint.com${pageUrl(meta.path, l)}">`).join("\n") +
       `\n<link rel="alternate" hreflang="x-default" href="https://www.enapoint.com${pageUrl(meta.path, LANGS[0])}">\n`;
@@ -220,6 +223,7 @@ const built = [];
 for (const lang of LANGS) {
   const dir = lang.prefix ? path.join(pagesDir, lang.code) : pagesDir;
   for (const file of PAGE_FILES) {
+    if (lang.prefix && readPage(path.join(pagesDir, file)).meta.enOnly) continue;
     const srcFile = path.join(dir, file);
     if (!fs.existsSync(srcFile)) throw new Error(`${path.relative(root, srcFile)}: missing ${lang.label} translation`);
     const { meta, body } = readPage(srcFile);
@@ -233,7 +237,7 @@ for (const lang of LANGS) {
 
 // Sitemap with hreflang alternates for every language version.
 const PRIORITY = { "/": "1.0", "/products": "0.9", "/meter": "0.9", "/grid": "0.8", "/platform": "0.8", "/platform/mqtt": "0.6", "/register": "0.8", "/join": "0.9" };
-const EXTRA = [["/founding50", "0.8"], ["/partners/setup", "0.6"], ["/partners/reference", "0.5"]];
+const EXTRA = [["/shop", "0.9"], ["/founding50", "0.8"], ["/partners/setup", "0.6"], ["/partners/reference", "0.5"]];
 const today = new Date().toISOString().slice(0, 10);
 const entries = [];
 for (const p of [...TRANSLATED]) {
