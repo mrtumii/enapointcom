@@ -12,7 +12,13 @@ import config from "./shop.json" with { type: "json" };
 export { config };
 export type ShopProduct = (typeof config.products)[number];
 
-export const shopKey = () => (process.env.ENA_STRIPE_SECRET_KEY || "").trim();
+const rawKey = () => (process.env.ENA_STRIPE_SECRET_KEY || "").trim();
+export const isTestKey = () => /^(sk|rk)_test_/.test(rawKey());
+
+// On the live site a test key would let people place orders without paying, so it
+// counts as no key there. Test keys work everywhere else (previews, local).
+const onLiveSite = () => (globalThis as any).Netlify?.context?.deploy?.context === "production";
+export const shopKey = () => (isTestKey() && onLiveSite() ? "" : rawKey());
 export const MAX_QUANTITY = 5;
 
 export const findProduct = (id: string) => config.products.find((p) => p.id === id);
