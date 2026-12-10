@@ -9,6 +9,10 @@
 //   ena/v1/<gw>/status     gateway -> enapoint   {"state":"ONLINE"|"OFFLINE"} QoS 1, retained, also the Will
 //   ena/v1/<gw>/ack        gateway -> enapoint   {id, success, errorCode, errorMsg, data} QoS 1
 //   ena/v1/<gw>/cmd        enapoint -> gateway   {id, gatewaySn, meterSn, method, value} QoS 1
+//
+// The "notifier" login (NOTIFIER_MQTT_USERNAME / NOTIFIER_MQTT_PASSWORD) is how
+// www.enapoint.com tells a soundbox gateway that a payment arrived. It may publish
+// only ANNOUNCE messages, only to ena/v1/<gw>/cmd, and may not subscribe to anything.
 import net from 'node:net';
 import tls from 'node:tls';
 import fs from 'node:fs';
@@ -54,6 +58,11 @@ export async function startBroker({ cfg, repo, ingest, commands, logger = consol
         client.ena = { role: 'acrel' };
         return true;
       }
+      if (cfg.notifierUsername && cfg.notifierPassword && username === cfg.notifierUsername) {
+        if (!safeEqual(pass, cfg.notifierPassword)) return false;
+        client.ena = { role: 'notifier' };
+        return true;
+      }
       const gw = username && (await repo.getGateway(username));
       if (!gw || gw.transport !== 'mqtt' || !verifyPassword(pass, gw.password_hash)) return false;
       client.ena = { role: 'gateway', gatewaySn: gw.gateway_sn };
@@ -74,6 +83,13 @@ export async function startBroker({ cfg, repo, ingest, commands, logger = consol
     const topic = packet.topic;
     const role = client?.ena?.role;
     let job = null;
+    if (role === 'notifier') {
+      const m = topic.match(TOPIC);
+      let method = '';
+      try { method = JSON.parse(packet.payload.toString('utf8'))?.method; } catch { /* not JSON */ }
+      if (m && m[2] === 'cmd' && method === 'ANNOUNCE') return done(null);
+      return done(new Error(`not allowed to publish to ${topic}`));
+    }
     if (role === 'acrel' && (topic === cfg.topicRealtime || topic === cfg.topicEvents)) {
       job = () => (topic === cfg.topicEvents ? ingest.events(JSON.parse(packet.payload)) : ingest.realtime(JSON.parse(packet.payload)));
     } else {

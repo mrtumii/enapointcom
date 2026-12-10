@@ -18,9 +18,9 @@
           <div class="field"><label for="tu-phone">Téléphone pour les alertes</label><input id="tu-phone" name="phone" placeholder="0803 000 0000"></div>
         </div>
         <div class="field">
-          <label for="tu-amount">Montant (&#8358;)</label>
-          <input id="tu-amount" name="amount" type="number" min="100" max="500000" step="50" value="5000" required>
-          <div class="flex" style="margin-top:10px">
+          <label id="tu-amount-label">Montant (&#8358;)</label>
+          <input id="tu-amount" name="amount" type="hidden" value="5000">
+          <div class="flex" role="group" aria-labelledby="tu-amount-label" style="margin-top:10px">
             <button class="chip" type="button" data-amount-chip="1000">&#8358;1,000</button>
             <button class="chip" type="button" data-amount-chip="2000">&#8358;2,000</button>
             <button class="chip on" type="button" data-amount-chip="5000">&#8358;5,000</button>
@@ -29,6 +29,7 @@
           </div>
         </div>
         <div data-quote style="margin:18px 0"></div>
+        <p class="msg" data-topup-off role="status" hidden></p>
         <button class="btn" type="submit" style="width:100%">Passer au paiement</button>
         <div class="msg" data-msg hidden></div>
         <p class="note">Le prix est calculé selon le tarif propre au compteur avant votre paiement.</p>

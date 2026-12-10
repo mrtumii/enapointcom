@@ -299,6 +299,22 @@
       }, 260);
     }
 
+    // Tell the visitor up front when card payment isn't available here.
+    var off = form.querySelector("[data-topup-off]");
+    var submit = form.querySelector('[type="submit"]');
+    fetch("/api/shop", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      var via = d && d.topups && d.topups.provider;
+      if (!off || !via || via === "stripe" || via === "paystack") return;
+      off.hidden = false;
+      if (via === "none") {
+        off.className = "msg bad";
+        off.textContent = t("Online top-ups aren't switched on yet. Please try again later or email info@enapoint.com.");
+        submit.disabled = true;
+      } else {
+        off.textContent = t("Card payment isn't switched on for this preview. Your order is saved and staff settle it by hand.");
+      }
+    }).catch(function () {});
+
     amountInput.addEventListener("input", refreshQuote);
     var meterField = form.querySelector('[name="meterNumber"]');
     if (meterField) meterField.addEventListener("input", refreshQuote);
@@ -482,6 +498,13 @@
     if (!reference) { out.innerHTML = '<p class="small">No payment reference in the link.</p>'; return; }
 
     function render(data) {
+      if (data.status === "failed" || data.status === "expired") {
+        out.innerHTML =
+          '<p class="tiny">Reference</p><p class="mono">' + escapeHtml(reference) + "</p>" +
+          '<div class="msg bad">' + (data.status === "expired" ? "This payment page expired before it was paid. No money was taken." : "The payment didn't go through. No units were issued.") +
+          ' <a href="/meter#topup">Try again</a></div>';
+        return;
+      }
       if (data.status !== "paid") {
         out.innerHTML =
           '<p class="tiny">Reference</p><p class="mono">' + escapeHtml(reference) + "</p>" +

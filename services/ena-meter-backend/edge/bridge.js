@@ -6,8 +6,10 @@
 //   ena-edge ──► ena/v1/<gw>/telemetry  (Acrel MeterRealTimeData array)
 //            ──► ena/v1/<gw>/status     (retained; Will = OFFLINE)
 //            ──► ena/v1/<gw>/ack        (result of each command)
-//            ◄── ena/v1/<gw>/cmd        (Acrel Control object + id: REFRESH, FORCESWITCH, SWITCH)
+//            ◄── ena/v1/<gw>/cmd        (Acrel Control object + id: REFRESH, FORCESWITCH, SWITCH,
+//                                         and ANNOUNCE: "payment received" for the soundbox)
 import fs from 'node:fs';
+import { execFile } from 'node:child_process';
 import path from 'node:path';
 import mqtt from 'mqtt';
 import ModbusRTU from 'modbus-serial';
@@ -54,7 +56,16 @@ class Link {
   close() { try { this.client?.close(() => {}); } catch { /* ignore */ } }
 }
 
-export async function startBridge(cfg, { logger = console, baseDir = process.cwd(), Client = ModbusRTU, connect = mqtt.connect } = {}) {
+/** Plays the optional chime, then speaks the text. Arguments are passed without a shell. */
+function speak(sound, text, run = execFile) {
+  const exec = (cmd, args) => new Promise((resolve, reject) => {
+    run(cmd, args, { timeout: 30000 }, (err) => (err ? reject(err) : resolve()));
+  });
+  const chime = sound.chime ? exec(sound.chimeCommand || 'aplay', ['-q', sound.chime]).catch(() => {}) : Promise.resolve();
+  return chime.then(() => exec(sound.command || 'espeak-ng', (sound.args || ['-v', 'en', '-s', '150', '{text}']).map((a) => (a === '{text}' ? text : a))));
+}
+
+export async function startBridge(cfg, { logger = console, baseDir = process.cwd(), Client = ModbusRTU, connect = mqtt.connect, run = execFile } = {}) {
   const gw = cfg.gatewaySn;
   if (!/^[A-Za-z0-9_.-]{1,64}$/.test(gw || '')) throw new Error('gatewaySn must be 1-64 letters, digits, _ . -');
   const base = `ena/v1/${gw}`;
@@ -115,10 +126,29 @@ export async function startBridge(cfg, { logger = console, baseDir = process.cwd
     return rows;
   }
 
+  // QoS 1 is at-least-once, so the same announcement can arrive twice; say it once.
+  const announced = new Set();
+  async function announce(cmd, reply) {
+    const text = String(cmd.value?.text || '').replace(/[^\p{L}\p{N} .,:;!?₦$%'()-]/gu, '').slice(0, 300).trim().replace(/^-+/, '');
+    if (!text) return reply(false, '1002', 'Announcement has no text');
+    if (announced.has(String(cmd.id))) return reply(true, '', '', { duplicate: true });
+    announced.add(String(cmd.id));
+    if (announced.size > 500) announced.delete(announced.values().next().value);
+    logger.info?.(`[edge] ANNOUNCE ${cmd.id}: ${text}`);
+    if (!cfg.soundbox) return reply(false, 'SOUNDBOX_NOT_CONFIGURED', 'No "soundbox" section in config.json');
+    try {
+      await speak(cfg.soundbox, text, run);
+      return reply(true, '', '', { spoken: true });
+    } catch (err) {
+      return reply(false, 'SOUNDBOX_FAILED', err.message);
+    }
+  }
+
   async function execute(cmd) {
     const reply = (success, errorCode = '', errorMsg = '', data = null) => pub('ack', { id: cmd.id, success: success ? '1' : '0', errorCode, errorMsg, data });
     const m = meters.find((x) => x.meterSn === String(cmd.meterSn));
     if (String(cmd.gatewaySn) !== gw) return reply(false, '4903', 'Gateway does not exist');
+    if (cmd.method === 'ANNOUNCE') return announce(cmd, reply);
     if (!m) return reply(false, '36006', 'Device does not exist');
     try {
       if (cmd.method === 'REFRESH') {
