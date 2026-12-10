@@ -82,10 +82,12 @@ export const POLICY = [
   "Lithium batteries are delivered within West Africa only.",
 ];
 
-export async function stripe(path: string, body?: URLSearchParams) {
+export async function stripe(path: string, body?: URLSearchParams, idempotencyKey?: string) {
+  const headers: Record<string, string> = { authorization: `Bearer ${shopKey()}` };
+  if (body && idempotencyKey) headers["idempotency-key"] = idempotencyKey;
   const res = await fetch(`https://api.stripe.com/v1/${path}`, {
     method: body ? "POST" : "GET",
-    headers: { authorization: `Bearer ${shopKey()}` },
+    headers,
     body,
     signal: AbortSignal.timeout(20_000),
   }).catch(() => null);
@@ -101,16 +103,36 @@ export function currencyRejected(data: any): boolean {
   return text.includes("currency") || text.includes("amount_too_large") || text.includes("amount_too_small");
 }
 
-/** Creates a Checkout Session, retrying once in USD when Stripe rejects NGN. */
-export async function createSession(build: (currency: Currency) => URLSearchParams, currency: Currency) {
+/** True when Stripe didn't recognise a Price or Product ID we sent (e.g. the key now belongs to another account). */
+export function catalogueIdRejected(data: any): boolean {
+  const e = data?.error;
+  return Boolean(e && (e.code === "resource_missing" || /no such (price|product)/i.test(String(e.message || ""))));
+}
+
+/**
+ * Creates a Checkout Session. build(currency, useStripeIds) returns the form body.
+ * Line items use the synced Stripe Price IDs first; if Stripe doesn't know them, the
+ * session is rebuilt with price_data from shop.json. If Stripe rejects NGN, it retries
+ * once in USD.
+ */
+export async function createSession(build: (currency: Currency, useStripeIds: boolean) => URLSearchParams, currency: Currency) {
   let used = currency;
-  let result = await stripe("checkout/sessions", build(currency));
+  let ids = true;
+  let result = await stripe("checkout/sessions", build(used, ids));
+  if (!result.ok && catalogueIdRejected(result.data)) {
+    console.warn("stripe rejected catalogue ids, retrying with price_data:", result.data?.error?.code);
+    ids = false;
+    result = await stripe("checkout/sessions", build(used, ids));
+  }
   let fellBack = false;
   if (!result.ok && currency === "NGN" && currencyRejected(result.data)) {
     console.warn("stripe rejected NGN, retrying in USD:", result.data?.error?.code, result.data?.error?.message);
     used = "USD";
     fellBack = true;
-    result = await stripe("checkout/sessions", build("USD"));
+    result = await stripe("checkout/sessions", build("USD", ids));
+    if (!result.ok && ids && catalogueIdRejected(result.data)) result = await stripe("checkout/sessions", build("USD", false));
   }
-  return { ...result, currency: used, fellBack };
+  return { ...result, currency: used, fellBack, usedStripeIds: ids };
 }
+
+export const MAX_CART_LINES = 15;
