@@ -38,6 +38,15 @@ async function findOrder(session: Session) {
   return order ?? null;
 }
 
+/** The order's lines: metadata.items for baskets, or the single product of older orders. */
+export function orderLines(meta: Record<string, any>) {
+  const raw: any[] = Array.isArray(meta.items) && meta.items.length ? meta.items : [{ product: meta.product, productName: meta.productName, sku: meta.sku, quantity: meta.quantity }];
+  return raw.map((i) => {
+    const product = findProduct(String(i.product || ""));
+    return { id: String(i.product || ""), name: product?.name || String(i.productName || "ENA product"), sku: product?.sku || String(i.sku || ""), quantity: Number(i.quantity) || 1 };
+  });
+}
+
 const addressLine = (a: any) => (a ? [a.line1, a.line2, a.city, a.state, a.postal_code, a.country].filter(Boolean).join(", ") : "");
 
 export async function markSession(session: Session, status: "failed" | "expired") {
@@ -124,20 +133,20 @@ export async function fulfilSession(session: Session, via: string): Promise<Outc
     return "fulfilled";
   }
 
-  // Shop order: take the units out of stock, then send the receipt.
-  const product = findProduct(String(meta.product || ""));
-  const quantity = Number(meta.quantity) || 1;
-  if (product?.sku) {
-    const [stock] = await sql<{ quantity: number }>`SELECT quantity FROM stock_items WHERE sku = ${product.sku}`;
-    await sql`UPDATE stock_items SET quantity = GREATEST(quantity - ${quantity}, 0), updated_at = now() WHERE sku = ${product.sku}`;
-    if (!stock || stock.quantity < quantity) {
-      await logEvent(order, "stripe", "oversold", { sku: product.sku, onHand: stock?.quantity ?? null, ordered: quantity });
+  // Shop order: take each line's units out of stock, then send the receipt.
+  const lines = orderLines(meta);
+  for (const line of lines) {
+    if (!line.sku) continue;
+    const [stock] = await sql<{ quantity: number }>`SELECT quantity FROM stock_items WHERE sku = ${line.sku}`;
+    await sql`UPDATE stock_items SET quantity = GREATEST(quantity - ${line.quantity}, 0), updated_at = now() WHERE sku = ${line.sku}`;
+    if (!stock || stock.quantity < line.quantity) {
+      await logEvent(order, "stripe", "oversold", { sku: line.sku, onHand: stock?.quantity ?? null, ordered: line.quantity });
     }
   }
-  const name = product?.name || String(meta.productName || "ENA product");
+  const itemText = lines.map((l) => `${l.quantity} × ${l.name}`).join(", ");
   const { html, text } = receipt("Thank you for your order", [
     ["Order reference", order.reference],
-    ["Item", `${quantity} × ${name}`],
+    ...lines.map((l, i) => [lines.length > 1 ? `Item ${i + 1}` : "Item", `${l.quantity} × ${l.name}`] as [string, string]),
     ["Paid", money(amountMinor, currency)],
     ["Name", who.name],
     ["Phone", who.phone],
@@ -148,9 +157,12 @@ export async function fulfilSession(session: Session, via: string): Promise<Outc
     "No refunds. Faulty items are replaced.",
   ]);
   await sendEmail(who.email || order.email, `ENA order ${order.reference}`, html, text);
+  const units = lines.reduce((n, l) => n + l.quantity, 0);
   await announce(order.id, {
-    text: `Payment received. ${spokenAmount(amountMinor, currency)} for ${quantity} ${name}.`,
-    kind: "shop", amount: amountMinor / 100, currency, amountMinor, meter: null, product: name, quantity, reference: order.reference,
+    text: lines.length === 1
+      ? `Payment received. ${spokenAmount(amountMinor, currency)} for ${units} ${lines[0].name}.`
+      : `Payment received. ${spokenAmount(amountMinor, currency)} for ${units} items.`,
+    kind: "shop", amount: amountMinor / 100, currency, amountMinor, meter: null, product: itemText, quantity: units, reference: order.reference,
   });
   return "fulfilled";
 }

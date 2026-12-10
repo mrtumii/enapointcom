@@ -16,6 +16,12 @@
 [build.environment]
   SECRETS_SCAN_OMIT_KEYS = "ACREL_LOGIN_NAME,ACREL_PASSWORD,ENA_ADMIN_PASSWORD,RESEND_API_KEY"
 
+# Product photos uploaded in the Stripe Dashboard are shown on /shop through Netlify
+# Image CDN (/.netlify/images), so they're served from this site and the CSP's
+# img-src 'self' still holds.
+[images]
+  remote_images = ["https://files\\.stripe\\.com/links/.*"]
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"

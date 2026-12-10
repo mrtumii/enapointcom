@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pagesDir = path.join(root, "site", "pages");
 const out = path.join(root, "public");
-const V = "20261210a";
+const V = "20261210b";
 
 // Languages. English lives at the root; French and Arabic get a path prefix.
 // Translated page bodies live in site/pages/<lang>/ with the same file names.
