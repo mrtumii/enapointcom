@@ -36,3 +36,30 @@ journalctl -u ena-edge -f
 - Shares one TCP connection per converter and sends requests one at a time, which Modbus requires.
 - Carries out `FORCESWITCH`, `SWITCH` and `REFRESH`. It publishes an ack for each, then fresh telemetry.
 - Keeps its MQTT session across reconnects and sets a Will, so enapoint.com sees the site go offline.
+
+## Soundbox: "payment received" announcements
+
+Every paid order on www.enapoint.com (shop purchases and meter top-ups through Stripe) is announced to the gateways listed in `ENA_SOUNDBOX_GATEWAYS`. The message arrives on the gateway's normal command topic, `ena/v1/<gatewaySn>/cmd`, as `method: "ANNOUNCE"` with the sentence to say in `value.text` (see [MQTT-PROTOCOL.md](../docs/MQTT-PROTOCOL.md)). ena-edge speaks it once per message id and acks it.
+
+The Pi can be a soundbox and a meter bridge at the same time; a soundbox-only Pi can have an empty `meters` list.
+
+### Update a Pi that is already running ena-edge
+
+```bash
+sudo apt-get install -y espeak-ng alsa-utils      # text-to-speech and aplay
+espeak-ng "Payment received"                       # check the speaker works
+# copy the new bridge.js from this repo onto the Pi, e.g. with scp, then:
+sudo cp bridge.js /opt/ena-edge/bridge.js
+sudo nano /etc/ena-edge/config.json                # add the "soundbox" section from config.example.json
+sudo systemctl restart ena-edge
+journalctl -u ena-edge -f                          # each payment logs "[edge] ANNOUNCE pay-…"
+```
+
+`soundbox.command` and `soundbox.args` choose the speech program (`{text}` is replaced by the sentence; no shell is involved). Set `soundbox.chime` to a `.wav` file to play a chime first. ena-edge runs as the user in `ena-edge.service`; that user must be allowed to use the audio device (for example, add it to the `audio` group).
+
+### Server side (once)
+
+1. On the broker (`mqtt.enapoint.com`, this service), set `NOTIFIER_MQTT_USERNAME` and a long random `NOTIFIER_MQTT_PASSWORD`, then restart it.
+2. On Netlify, set `ENA_SOUNDBOX_MQTT_URL=mqtts://mqtt.enapoint.com:8883`, `ENA_SOUNDBOX_MQTT_USERNAME` and `ENA_SOUNDBOX_MQTT_PASSWORD` to the same pair, and `ENA_SOUNDBOX_GATEWAYS` to the Pi's `gatewaySn` (comma separated for several).
+
+If the broker can't be reached when a payment lands, the announcement stays queued on www.enapoint.com and is retried every minute for an hour.

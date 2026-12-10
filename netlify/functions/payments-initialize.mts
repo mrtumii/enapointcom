@@ -1,6 +1,7 @@
 import type { Config } from "@netlify/functions";
 import { db, fail, isEmail, json, readBody, reference, text } from "../lib/http.mts";
-import { MAX_NAIRA, MIN_NAIRA, logEvent, normaliseMeter, paystackSecret, price, provider, type OrderRow } from "../lib/payments.mts";
+import { MAX_NAIRA, MIN_NAIRA, TOPUP_AMOUNTS, logEvent, normaliseMeter, paystackSecret, price, provider, type OrderRow } from "../lib/payments.mts";
+import { NGN_PER_USD, createSession, type Currency } from "../lib/shop.mts";
 
 export default async (req: Request) => {
   const body = await readBody(req);
@@ -16,6 +17,12 @@ export default async (req: Request) => {
     return fail(`Enter an amount between ₦${MIN_NAIRA.toLocaleString("en-NG")} and ₦${MAX_NAIRA.toLocaleString("en-NG")}.`);
   }
 
+  const via = provider();
+  if (via === "none") return fail("Online top-ups aren't switched on for this site yet. Please try again later or email info@enapoint.com.", 503);
+  if (via === "stripe" && !TOPUP_AMOUNTS.includes(amountNaira)) {
+    return fail(`Choose one of the top-up amounts: ${TOPUP_AMOUNTS.map((n) => "₦" + n.toLocaleString("en-NG")).join(", ")}.`);
+  }
+
   const sql = db().sql;
   const [meter] = await sql<{ status: string; tariff_kobo_per_kwh: number }>`
     SELECT status, tariff_kobo_per_kwh FROM meters WHERE meter_number = ${meterNumber} LIMIT 1`;
@@ -26,7 +33,6 @@ export default async (req: Request) => {
 
   const quote = price(Math.round(amountNaira * 100), meter.tariff_kobo_per_kwh);
   const ref = reference("ENA", 10);
-  const via = provider();
   const [order] = await sql<OrderRow>`
     INSERT INTO orders (reference, email, phone, meter_number, purpose, amount_kobo, service_charge_kobo, units_kwh_milli, provider, metadata)
     VALUES (${ref}, ${email}, ${phone}, ${meterNumber}, 'meter-topup', ${quote.amountKobo}, ${quote.serviceChargeKobo},
@@ -34,7 +40,45 @@ export default async (req: Request) => {
     RETURNING *`;
 
   let authorizationUrl = `/pay/confirm.html?reference=${encodeURIComponent(ref)}`;
-  if (via === "paystack") {
+  if (via === "stripe") {
+    const origin = new URL(req.url).origin;
+    const build = (currency: Currency) => new URLSearchParams({
+      mode: "payment",
+      client_reference_id: ref,
+      customer_email: email,
+      success_url: `${origin}/pay/return.html?reference=${encodeURIComponent(ref)}&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}/meter#topup`,
+      "phone_number_collection[enabled]": phone ? "false" : "true",
+      "line_items[0][quantity]": "1",
+      "line_items[0][price_data][currency]": currency.toLowerCase(),
+      "line_items[0][price_data][unit_amount]": String(currency === "NGN" ? quote.amountKobo : Math.round((amountNaira * 100) / NGN_PER_USD)),
+      "line_items[0][price_data][product_data][name]": `Electricity top-up ₦${amountNaira.toLocaleString("en-NG")}`,
+      "line_items[0][price_data][product_data][description]": `Prepaid units for meter ${meterNumber}. Includes a 1% service charge.`,
+      "custom_text[submit][message]": "Units are credited to your meter as soon as the payment clears, and a backup token is emailed to you. Top-ups are not refundable.",
+      "metadata[kind]": "meter-topup",
+      "metadata[reference]": ref,
+      "metadata[meter_number]": meterNumber,
+      "metadata[email]": email,
+      "metadata[phone]": phone,
+      "metadata[amount_ngn]": String(amountNaira),
+      "payment_intent_data[description]": `ENA meter top-up ${ref}`,
+      "payment_intent_data[metadata][reference]": ref,
+      "payment_intent_data[metadata][meter_number]": meterNumber,
+    });
+    const session = await createSession(build, "NGN");
+    if (!session.ok || !session.data?.url) {
+      await sql`UPDATE orders SET status = 'failed' WHERE id = ${order.id}`;
+      await logEvent(order, "stripe", "initialize-failed", { httpStatus: session.status, code: session.data?.error?.code ?? "", message: session.data?.error?.message ?? "" });
+      return fail("We couldn't open the payment page just now. Please try again in a moment.", 502);
+    }
+    const charge = { currency: session.currency, amountMinor: Number(session.data.amount_total) };
+    await sql`
+      UPDATE orders SET stripe_session_id = ${session.data.id}, provider_ref = ${session.data.id},
+        metadata = metadata || ${JSON.stringify({ charge, ngnFallback: session.fellBack })}::jsonb
+      WHERE id = ${order.id}`;
+    if (session.fellBack) await logEvent(order, "stripe", "ngn-rejected-charged-usd", charge);
+    authorizationUrl = session.data.url;
+  } else if (via === "paystack") {
     const origin = new URL(req.url).origin;
     const res = await fetch("https://api.paystack.co/transaction/initialize", {
       method: "POST",

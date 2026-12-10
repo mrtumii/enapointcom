@@ -105,6 +105,9 @@ This is the document's `Control` object plus an `id`:
 | `FORCESWITCH` | `{"ForceSwitch": 1}` / `{"ForceSwitch": 0}` | Close relay (power on) / open relay (power off) |
 | `SWITCH` | `{"Switch": "1"}` / `{"Switch": "0"}` | Same, for intelligent micro-break models |
 | `REFRESH` | `{}` | Read the meter now and publish telemetry |
+| `ANNOUNCE` | `{"text": "Payment received. 5,000 naira for meter 4512889023.", "kind", "amount", "currency", "amountMinor", "meter", "product", "quantity", "reference"}` | Soundbox gateways speak `text`. `meterSn` is `""`. Gateways without a speaker ack with `SOUNDBOX_NOT_CONFIGURED`. |
+
+`ANNOUNCE` is sent by www.enapoint.com for every paid Stripe order (shop purchase or meter top-up). Its `id` is `pay-<n>`; delivery is at least once, so a gateway must say each `id` only once. It is published by the broker's **notifier** login (`NOTIFIER_MQTT_USERNAME`), which may publish only `ANNOUNCE` messages to `cmd` topics and cannot subscribe to anything.
 
 Which relay method enapoint.com sends is set by `ACREL_SWITCH_METHOD`.
 
@@ -126,6 +129,7 @@ On failure, set `"success": "0"` and use the Acrel error codes where one fits:
 | `4706` | The device execution result is failure (the Modbus write failed) |
 | `10015` | Invalid interface (unknown `method`) |
 | `RELAY_NOT_MAPPED` | ena-edge only: the relay register is missing from the register map |
+| `SOUNDBOX_NOT_CONFIGURED` / `SOUNDBOX_FAILED` | ena-edge only: `ANNOUNCE` received, but no speaker is configured or playback failed |
 
 enapoint.com waits `COMMAND_ACK_TIMEOUT_MS` (20 s by default). If no ack arrives in time, the command is recorded as `sent`; an ack that arrives later updates it to `acked` or `failed`. After a relay change, the gateway should publish fresh telemetry so `SwitchSta` shows the new state.
 

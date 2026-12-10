@@ -1,4 +1,5 @@
 import { db } from "./http.mts";
+import { checkoutEnabled, onLiveSite } from "./shop.mts";
 
 /*
  * Pricing, settlement and token issue for meter top-ups.
@@ -12,8 +13,20 @@ export const DEFAULT_TARIFF_KOBO = 28500;
 export const MIN_NAIRA = 100;
 export const MAX_NAIRA = 500000;
 
+// Fixed top-up amounts offered on /meter (naira). Stripe top-ups must be one of these.
+export const TOPUP_AMOUNTS = [1000, 2000, 5000, 10000, 20000];
+
 export const paystackSecret = () => (process.env.PAYSTACK_SECRET_KEY || "").trim();
-export const provider = () => (paystackSecret() ? "paystack" : "simulation");
+
+/**
+ * Who takes the money for a meter top-up: Stripe Checkout when ENA_STRIPE_SECRET_KEY
+ * is set, then Paystack. "simulation" (an order staff settle by hand) exists only on
+ * previews and local dev; the live site never records an unpaid order as payable.
+ */
+export type Provider = "stripe" | "paystack" | "simulation" | "none";
+export const provider = (): Provider =>
+  checkoutEnabled() ? "stripe" : paystackSecret() ? "paystack" : onLiveSite() ? "none" : "simulation";
+export const simulationAllowed = () => !onLiveSite();
 
 export function normaliseMeter(value: unknown): string {
   return typeof value === "string" ? value.replace(/[\s-]/g, "").slice(0, 40) : "";
@@ -29,13 +42,14 @@ export type OrderRow = {
   id: number; reference: string; email: string; phone: string; meter_number: string; purpose: string;
   amount_kobo: number; service_charge_kobo: number; units_kwh_milli: number; provider: string;
   provider_ref: string | null; authorization_url: string | null; status: string; created_at: string; paid_at: string | null;
+  currency?: string; stripe_session_id?: string | null; metadata?: Record<string, any>;
 };
 export type TokenRow = { id: number; order_id: number | null; meter_number: string; token: string; units_kwh_milli: number; status: string; created_at: string; delivered_at: string | null };
 
 export function shapeOrder(o: OrderRow) {
   return {
     reference: o.reference, meterNumber: o.meter_number, amountKobo: o.amount_kobo, serviceChargeKobo: o.service_charge_kobo,
-    unitsKwhMilli: o.units_kwh_milli, provider: o.provider, status: o.status, createdAt: o.created_at, paidAt: o.paid_at,
+    unitsKwhMilli: o.units_kwh_milli, currency: o.currency ?? "NGN", provider: o.provider, status: o.status, createdAt: o.created_at, paidAt: o.paid_at,
   };
 }
 
@@ -66,7 +80,7 @@ export async function settle(order: OrderRow, source: string, payload: unknown, 
   const sql = db().sql;
   const [won] = await sql<OrderRow>`
     UPDATE orders SET status = 'paid', paid_at = now(), provider_ref = COALESCE(${providerRef ?? null}, provider_ref)
-    WHERE id = ${order.id} AND status = 'pending'
+    WHERE id = ${order.id} AND status IN ('pending', 'processing')
     RETURNING *`;
   if (!won) return false;
   await logEvent(won, source, "settled", payload);

@@ -1,15 +1,35 @@
-import type { Config } from "@netlify/functions";
+import type { Config, Context } from "@netlify/functions";
 import { json } from "../lib/http.mts";
-import { MAX_QUANTITY, canBuy, config as shop, isTestKey, shopKey } from "../lib/shop.mts";
+import { provider, TOPUP_AMOUNTS } from "../lib/payments.mts";
+import {
+  MAX_MINOR, MAX_QUANTITY, NGN_PER_USD, POLICY, canBuy, checkoutEnabled, config as shop, defaultCurrency, isTestKey, products, unitMinor,
+} from "../lib/shop.mts";
 
-export default async () => {
-  const key = shopKey();
+// The catalogue as the pages render it. "buyable" is false everywhere until the
+// Stripe key is set, so the pages show "Request a quote" instead of "Buy now".
+export default async (_req: Request, context: Context) => {
+  const on = checkoutEnabled();
+  const country = context.geo?.country?.code || "";
   return json({
-    checkout: Boolean(key),
-    testMode: Boolean(key) && isTestKey(),
+    checkout: on,
+    checkoutMessage: on ? "" : "Online payment isn't switched on for this site yet. Request a quote and our sales team will send payment details.",
+    testMode: on && isTestKey(),
+    country,
+    defaultCurrency: defaultCurrency(country),
+    ngnPerUsd: NGN_PER_USD,
     maxQuantity: MAX_QUANTITY,
     collection: shop.collection,
-    products: shop.products.map((p) => ({ ...p, buyable: Boolean(key) && canBuy(p) })),
+    policy: POLICY,
+    topups: { provider: provider(), amounts: TOPUP_AMOUNTS },
+    products: products().map((p) => {
+      const { sku: _sku, ...shown } = p;
+      return {
+        ...shown,
+        buyable: on && canBuy(p),
+        // Totals above this many units can't be charged in naira (₦9,999,999.99, the most every card brand accepts), so they're charged in dollars.
+        maxNgnQuantity: canBuy(p) ? Math.floor(MAX_MINOR / unitMinor(p, "NGN")) : 0,
+      };
+    }),
   });
 };
 

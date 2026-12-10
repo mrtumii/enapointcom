@@ -4,7 +4,7 @@ import { db, fail, json, readBody, text } from "../lib/http.mts";
 
 type ProductRow = {
   slug: string; name: string; category: string; tagline: string; description: string;
-  price_kobo: number | null; price_note: string; status: string; specs: unknown;
+  price_kobo: number | string | null; price_note: string; status: string; specs: unknown;
 };
 
 const STATUSES = new Set(["available", "in-production", "pre-order", "discontinued"]);
@@ -12,7 +12,7 @@ const STATUSES = new Set(["available", "in-production", "pre-order", "discontinu
 function shape(p: ProductRow) {
   return {
     slug: p.slug, name: p.name, category: p.category, tagline: p.tagline, description: p.description,
-    priceKobo: p.price_kobo, priceNote: p.price_note, status: p.status, specs: p.specs ?? [],
+    priceKobo: p.price_kobo === null ? null : Number(p.price_kobo), priceNote: p.price_note, status: p.status, specs: p.specs ?? [],
   };
 }
 
@@ -29,7 +29,7 @@ function fields(body: Record<string, unknown>) {
   if (!name) return "Please give the product a name.";
   if (!/^[a-z][a-z0-9-]{1,39}$/.test(category)) return "The category should be a single lowercase word, such as solar or storage.";
   if (!STATUSES.has(status)) return "Choose a status: available, in-production, pre-order or discontinued.";
-  if (price !== null && (!Number.isFinite(price) || price < 0 || price > 2_000_000_000)) return "The price doesn't look right.";
+  if (price !== null && (!Number.isFinite(price) || price < 0 || price > 100_000_000_000)) return "The price doesn't look right.";
   return {
     name, category, status, priceKobo: price,
     tagline: text(body.tagline, 200), description: text(body.description, 5000), priceNote: text(body.priceNote, 120),

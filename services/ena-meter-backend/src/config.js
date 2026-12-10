@@ -37,6 +37,10 @@ export const config = {
     tlsCertFile: env.MQTT_TLS_CERT_FILE,
     acrelUsername: env.ACREL_MQTT_USERNAME || 'acrel',
     acrelPassword: env.ACREL_MQTT_PASSWORD || '',
+    // Login www.enapoint.com (Netlify) uses to publish "payment received" ANNOUNCE
+    // messages to soundbox gateways. Off unless both are set.
+    notifierUsername: env.NOTIFIER_MQTT_USERNAME || '',
+    notifierPassword: env.NOTIFIER_MQTT_PASSWORD || '',
     topicRealtime: env.MQTT_TOPIC_REALTIME || 'acrel/realtime',
     topicEvents: env.MQTT_TOPIC_EVENTS || 'acrel/events',
   },

@@ -11,7 +11,32 @@
     "ACREL-MODEL": "./register-maps/acrel-meter.template.json"
   },
   "meters": [
-    { "meterSn": "1", "model": "ACREL-MODEL", "host": "192.168.1.50", "port": 502, "unitId": 1 },
-    { "meterSn": "2", "model": "ACREL-MODEL", "host": "192.168.1.50", "port": 502, "unitId": 2 }
-  ]
+    {
+      "meterSn": "1",
+      "model": "ACREL-MODEL",
+      "host": "192.168.1.50",
+      "port": 502,
+      "unitId": 1
+    },
+    {
+      "meterSn": "2",
+      "model": "ACREL-MODEL",
+      "host": "192.168.1.50",
+      "port": 502,
+      "unitId": 2
+    }
+  ],
+  "soundbox": {
+    "command": "espeak-ng",
+    "args": [
+      "-v",
+      "en",
+      "-s",
+      "150",
+      "{text}"
+    ],
+    "chime": null,
+    "chimeCommand": "aplay"
+  },
+  "_soundbox": "Optional. Speaks 'payment received' ANNOUNCE messages. Remove the soundbox section on gateways without a speaker. Set chime to a .wav path to play it first."
 }

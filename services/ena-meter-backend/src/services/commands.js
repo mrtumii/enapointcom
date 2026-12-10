@@ -79,6 +79,8 @@ export class CommandRouter {
       waiting.resolve(ack);
       return;
     }
+    // Acks for messages that are not stored commands (e.g. ANNOUNCE "pay-…" ids) are not recorded.
+    if (!/^\d+$/.test(id)) return;
     // Late ack, after the sender stopped waiting: record the outcome.
     const ok = String(ack.success) === '1';
     await this.repo.updateCommand(Number(id), ok

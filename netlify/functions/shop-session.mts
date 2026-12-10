@@ -1,8 +1,11 @@
 import type { Config, Context } from "@netlify/functions";
-import { fail, json } from "../lib/http.mts";
+import { db, fail, json } from "../lib/http.mts";
+import { fulfilSession } from "../lib/fulfil.mts";
 import { findProduct, shopKey, stripe } from "../lib/shop.mts";
 
-// Tells the thank-you page whether Stripe has the money. Returns no personal details.
+// Tells the thank-you page whether Stripe has the money. If the webhook hasn't
+// arrived yet, a paid session is fulfilled here (idempotently). No personal details
+// are returned.
 export default async (_req: Request, context: Context) => {
   const id = String(context.params?.id || "");
   if (!shopKey() || !/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(id)) return fail("We couldn't find that payment.", 404);
@@ -10,12 +13,24 @@ export default async (_req: Request, context: Context) => {
   if (!ok) return status === 404 ? fail("We couldn't find that payment.", 404) : fail("Stripe didn't answer.", 502);
   const product = findProduct(String(data.metadata?.product || ""));
   if (!product) return fail("We couldn't find that payment.", 404);
+
+  const paid = data.payment_status === "paid";
+  if (paid) {
+    try {
+      await fulfilSession(data, "thank-you-page");
+    } catch (e) {
+      console.error("shop-session fulfil failed:", e instanceof Error ? e.message : e);
+    }
+  }
+  const [order] = await db().sql<{ reference: string }>`SELECT reference FROM orders WHERE stripe_session_id = ${id} LIMIT 1`;
   return json({
-    paid: data.payment_status === "paid",
+    paid,
     complete: data.status === "complete",
+    reference: order?.reference ?? null,
     product: product.name,
     quantity: Number(data.metadata.quantity) || 1,
-    totalCents: data.amount_total,
+    totalMinor: data.amount_total,
+    currency: String(data.currency || "usd").toUpperCase(),
   });
 };
 
