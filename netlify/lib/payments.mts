@@ -1,5 +1,6 @@
 import { db } from "./http.mts";
 import { autoVendReady, runCommand } from "./acrel.mts";
+import { creditMeter, meterBackendConfigured, meterReadiness } from "./meter-backend.mts";
 import { isPaystackTestKey, paystackSecret } from "./paystack.mts";
 import { checkoutEnabled, isTestKey, onLiveSite } from "./shop.mts";
 
@@ -32,21 +33,32 @@ export const simulationAllowed = () => !onLiveSite();
 const takesRealMoney = (via: Provider) =>
   via === "stripe" ? !isTestKey() : via === "paystack" && !isPaystackTestKey();
 
+/** Units can reach a meter: through ENA's meter service, or Acrel's own top-up command. */
+const canDeliver = () => meterBackendConfigured() || autoVendReady();
+
 /**
  * The provider for meter top-ups. Real money is only taken once units can be sent to
- * the meter (see autoVendReady); until then top-ups are "none", while the shop, which
- * doesn't depend on Acrel, keeps selling.
+ * the meter (see canDeliver); until then top-ups are "none", while the shop, which
+ * doesn't depend on the meters, keeps selling.
  */
 export const topupProvider = (): Provider => {
   const via = provider();
-  return takesRealMoney(via) && !autoVendReady() ? "none" : via;
+  return takesRealMoney(via) && !canDeliver() ? "none" : via;
 };
 
 /** Why units can't be sold to this meter, or "" when they can. */
-export function topupBlock(meter: { status: string; acrel_meter_sn: string | null; acrel_gateway_sn: string | null }): string {
+export async function topupBlock(meterNumber: string, meter: { status: string; acrel_meter_sn: string | null; acrel_gateway_sn: string | null }): Promise<string> {
   if (meter.status === "rejected") return "This meter couldn't be verified, so we can't sell units to it. Please email signup@enapoint.com.";
-  if (!autoVendReady()) return ""; // test and simulated orders only: topupProvider() has already refused real ones
-  if (!["verified", "linked"].includes(meter.status) || !meter.acrel_meter_sn || !meter.acrel_gateway_sn) {
+  if (!canDeliver()) return ""; // test and simulated orders only: topupProvider() has already refused real ones
+  let connected = ["verified", "linked"].includes(meter.status);
+  if (connected && meterBackendConfigured()) {
+    const state = await meterReadiness(meterNumber);
+    if (state === "unavailable") return "We can't reach the meter service right now, so we haven't taken a payment. Please try again in a few minutes.";
+    connected = state === "ready";
+  } else if (connected) {
+    connected = Boolean(meter.acrel_meter_sn && meter.acrel_gateway_sn);
+  }
+  if (!connected) {
     return "This meter isn't connected for online top-ups yet, so we haven't taken a payment. Please email signup@enapoint.com with your meter number.";
   }
   return "";
@@ -113,37 +125,67 @@ export async function settle(order: OrderRow, source: string, payload: unknown, 
       INSERT INTO vend_tokens (order_id, meter_number, token, units_kwh_milli)
       VALUES (${won.id}, ${won.meter_number}, ${newToken()}, ${won.units_kwh_milli})
       ON CONFLICT (order_id) DO NOTHING`;
-    if (autoVendReady()) await sendUnits(won);
-    // Test and simulated orders have no real meter behind them, so record the delivery only.
-    else if (!takesRealMoney(won.provider as Provider)) await deliver(won.meter_number, true);
+    // Test and simulated orders must never put free units on a real meter, so record the delivery only.
+    if (!takesRealMoney(won.provider as Provider)) await deliver(won.meter_number, true);
+    else if (meterBackendConfigured()) {
+      await logEvent(won, "meter-backend", "credit-started", {}); // marks the order for retryUnits()
+      await sendUnits(won);
+    } else if (autoVendReady()) await sendUnits(won);
   }
   return true;
 }
 
 /**
- * Sends one paid order's units to its meter through Acrel, and marks them delivered
- * only when Acrel accepts the command. Anything else leaves them queued for staff. It is
- * never retried automatically: a command that timed out may still have reached the
- * meter, and sending it again would credit the customer twice.
+ * Sends one paid order's units to its meter and marks them delivered only once the
+ * meter service (or Acrel) accepts them; otherwise they stay queued. The meter service
+ * recognises an order it has already credited, so retryUnits() repeats those. Acrel's
+ * own command is never repeated: one that timed out may still have reached the meter,
+ * and sending it again would credit the customer twice.
  */
-async function sendUnits(order: OrderRow) {
-  const sql = db().sql;
-  const [m] = await sql<{ acrel_meter_sn: string | null; acrel_gateway_sn: string | null }>`
-    SELECT acrel_meter_sn, acrel_gateway_sn FROM meters WHERE meter_number = ${order.meter_number} LIMIT 1`;
+async function sendUnits(order: OrderRow): Promise<boolean> {
   try {
-    if (!m?.acrel_meter_sn || !m.acrel_gateway_sn) throw new Error("The meter has no Acrel serial or gateway.");
-    await runCommand(m.acrel_meter_sn, m.acrel_gateway_sn, "topup", `order:${order.reference}`, (order.amount_kobo - order.service_charge_kobo) / 100);
+    if (meterBackendConfigured()) {
+      await creditMeter(order.meter_number, { reference: order.reference, kwh: order.units_kwh_milli / 1000, amount: order.amount_kobo / 100, currency: "NGN" });
+    } else {
+      await sendThroughAcrel(order);
+    }
   } catch (e) {
-    await logEvent(order, "acrel", "auto-vend-failed", { message: e instanceof Error ? e.message : String(e) });
-    return;
+    const message = e instanceof Error ? e.message : String(e);
+    console.error(`[units] ${order.reference} not delivered: ${message}`);
+    await logEvent(order, meterBackendConfigured() ? "meter-backend" : "acrel", "auto-vend-failed", { message });
+    return false;
   }
-  await sql`
+  await db().sql`
     WITH sent AS (
       UPDATE vend_tokens SET status = 'delivered', delivered_at = now()
       WHERE order_id = ${order.id} AND status = 'queued' RETURNING meter_number, units_kwh_milli
     )
     UPDATE meters m SET balance_kwh_milli = m.balance_kwh_milli + sent.units_kwh_milli
     FROM sent WHERE m.meter_number = sent.meter_number`;
+  return true;
+}
+
+/**
+ * Tries again to deliver paid units that are still queued. Only orders first sent to the
+ * meter service qualify, so older orders staff may have credited by hand are left alone.
+ */
+export async function retryUnits() {
+  if (!meterBackendConfigured()) return { tried: 0, delivered: 0 };
+  const orders = await db().sql<OrderRow>`
+    SELECT o.* FROM orders o JOIN vend_tokens t ON t.order_id = o.id
+    WHERE o.status = 'paid' AND t.status = 'queued' AND o.paid_at > now() - interval '14 days'
+      AND EXISTS (SELECT 1 FROM payment_events e WHERE e.order_id = o.id AND e.provider = 'meter-backend' AND e.event = 'credit-started')
+    ORDER BY random() LIMIT 20`;
+  const results = await Promise.all(orders.map(sendUnits));
+  return { tried: orders.length, delivered: results.filter(Boolean).length };
+}
+
+async function sendThroughAcrel(order: OrderRow) {
+  const sql = db().sql;
+  const [m] = await sql<{ acrel_meter_sn: string | null; acrel_gateway_sn: string | null }>`
+    SELECT acrel_meter_sn, acrel_gateway_sn FROM meters WHERE meter_number = ${order.meter_number} LIMIT 1`;
+  if (!m?.acrel_meter_sn || !m.acrel_gateway_sn) throw new Error("The meter has no Acrel serial or gateway.");
+  await runCommand(m.acrel_meter_sn, m.acrel_gateway_sn, "topup", `order:${order.reference}`, (order.amount_kobo - order.service_charge_kobo) / 100);
 }
 
 /**

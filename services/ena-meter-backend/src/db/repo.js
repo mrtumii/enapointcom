@@ -69,6 +69,10 @@ class Queries {
       [l.meter_id, l.ts ?? null, l.kind, l.kwh, l.amount ?? null, l.currency ?? null, l.reference ?? null, l.balance_after, l.note ?? null]);
     return rowCount > 0;
   }
+  async getLedgerByReference(reference) {
+    const { rows } = await this.q('SELECT meter_id, kwh FROM ledger WHERE reference = $1', [reference]);
+    return rows[0];
+  }
   async insertCommand(c) {
     const { rows } = await this.q(
       'INSERT INTO commands (meter_id, method, value, reason) VALUES ($1,$2,$3,$4) RETURNING id',

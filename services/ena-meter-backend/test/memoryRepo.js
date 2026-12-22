@@ -31,6 +31,7 @@ export class MemoryRepo {
     this.ledger.push(l);
     return true;
   }
+  async getLedgerByReference(ref) { return this.ledger.find((l) => l.reference === ref); }
   async insertCommand(c) { this.commands.push({ ...c, status: 'queued' }); return this.commands.length; }
   async updateCommand(id, f) { Object.assign(this.commands[id - 1], f); }
   async getGateway(sn) { return this.gateways?.find((g) => g.gateway_sn === String(sn)); }
@@ -55,7 +56,7 @@ export class MemoryRepo {
 
 /** Stands in for AcrelClient.control(). */
 export class FakeAcrel {
-  constructor() { this.calls = []; this.failNext = false; }
+  constructor() { this.calls = []; this.failNext = false; this.enabled = true; }
   async control(gatewaySn, meterSn, method, value) {
     if (this.failNext) { this.failNext = false; throw Object.assign(new Error('Gateway offline'), { code: '4904' }); }
     if (method === 'REFRESH') this.calls.push({ gatewaySn, meterSn, refresh: true });

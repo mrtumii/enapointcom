@@ -51,7 +51,7 @@ function mockAcrel() {
     req.on('end', () => {
       res.setHeader('Content-Type', 'application/json');
       if (req.url === '/basic/prepayment/auth_user/login') {
-        const params = new URLSearchParams(body).get('parameters');
+        const params = new URLSearchParams(body).get('params');
         const creds = JSON.parse(decrypt(params, KEY, KEY));
         if (creds.LoginName !== 'admin' || creds.PassWord !== 'pw') return res.end(JSON.stringify({ success: '0', errorCode: '31001', errorMsg: 'User does not exist' }));
         state.logins += 1;

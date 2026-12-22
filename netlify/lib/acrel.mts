@@ -162,7 +162,8 @@ async function login(force = false): Promise<string> {
   const { status, body } = await call(`${base()}/auth_user/login`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ parameters }).toString(),
+    // Acrel's document names this field "parameters"; iot.acrel-eem.com requires "params". Send both.
+    body: new URLSearchParams({ params: parameters, parameters }).toString(),
   });
   if (body.success !== "1" || !body.data?.token) {
     throw new AcrelError(`Acrel login failed (${body.errorCode || status}${body.errorMsg ? ": " + body.errorMsg : ""}).`, body);
@@ -215,7 +216,8 @@ export function command(action: Action, amount?: number): { method: string; valu
     case "refresh": return { method: "REFRESH", value: {} };
     case "maintenance-start": return { method: "RLYREP", value: { RlyRep: "1" } };
     case "maintenance-end": return { method: "RLYREP", value: { RlyRep: "0" } };
-    // The top-up method name varies by tenant; confirm it in the sandbox and set ACREL_VEND_METHOD.
+    // Not in Acrel's Data Forwarding document (2025-02-11), which lists only refresh and switching.
+    // Use it only if Acrel gives this account a top-up method; set its name in ACREL_VEND_METHOD.
     case "topup": return { method: env("ACREL_VEND_METHOD", "SETPARAM"), value: { SaleMoney: String(amount) } };
   }
 }

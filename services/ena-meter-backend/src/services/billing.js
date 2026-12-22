@@ -116,6 +116,34 @@ export class BillingService {
     return outcome;
   }
 
+  /**
+   * Credit units that www.enapoint.com has already been paid for. The website's order
+   * reference makes it idempotent, so the website can safely repeat a call it got no
+   * answer to. The same reference for another meter or amount is refused.
+   */
+  async creditOrder(meterId, { reference, kwh, amount, currency }) {
+    const outcome = await this.repo.transaction(async (tx) => {
+      const meter = await tx.lockMeterById(meterId);
+      const balance = round4(meter.balance_kwh + kwh);
+      const added = await tx.insertLedger({ meter_id: meter.id, kind: 'topup', kwh, amount, currency, reference,
+        balance_after: balance, note: 'www.enapoint.com' });
+      if (!added) {
+        const row = await tx.getLedgerByReference(reference);
+        const same = row && String(row.meter_id) === String(meter.id) && Number(row.kwh) === kwh;
+        return { status: same ? 'already_credited' : 'reference_conflict', meter };
+      }
+      await tx.updateMeter(meter.id, { balance_kwh: balance });
+      return { status: 'credited', meter: { ...meter, balance_kwh: balance } };
+    });
+    if (outcome.status === 'reference_conflict') return outcome;
+    // Also on a repeat: an earlier attempt may have added the credit but failed to switch the meter on.
+    const m = outcome.meter;
+    const action = decideRelay({ balanceKwh: m.balance_kwh, relayState: m.relay_state, autoCut: m.auto_cut });
+    const relay = action ? await this.setRelay(m, action === 'on', 'topup') : null;
+    const applied = !relay || (relay.ok && !(relay.status === 'sent' && relay.transport === 'mqtt'));
+    return { ...outcome, relay, applied };
+  }
+
   /** Manual correction by staff (positive or negative kWh). */
   async adjust(meterId, kwh, note) {
     return this.repo.transaction(async (tx) => {
@@ -135,7 +163,11 @@ export class BillingService {
     try {
       const res = await this.commands.setRelay(meter, on, cmdId);
       await this.repo.updateCommand(cmdId, { status: res.status, transport: res.transport });
-      await this.repo.updateMeter(meter.id, { relay_state: on ? 'on' : 'off', auto_cut: !on && reason !== 'manual' });
+      // Published over MQTT but not acknowledged: the meter may not have acted. Keep the old relay
+      // state (and auto_cut when switching on), so the next reading or top-up sends it again.
+      const unconfirmed = res.status === 'sent' && res.transport === 'mqtt';
+      if (!unconfirmed) await this.repo.updateMeter(meter.id, { relay_state: on ? 'on' : 'off', auto_cut: !on && reason !== 'manual' });
+      else if (!on) await this.repo.updateMeter(meter.id, { auto_cut: reason !== 'manual' });
       if (this.notify) this.notify(meter, on ? 'reconnected' : 'disconnected', { reason });
       return { ok: true, status: res.status, transport: res.transport };
     } catch (err) {

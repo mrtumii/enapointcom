@@ -19,7 +19,7 @@ registerHooks({
 });
 
 /** What the fake providers hold, and every request they saw. */
-export const world = { transactions: {}, paystackDown: false, calls: [], emails: [] };
+export const world = { transactions: {}, paystackDown: false, calls: [], emails: [], meters: {}, credits: {}, metersDown: false };
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
   const body = init.body ? String(init.body) : "";
@@ -37,6 +37,17 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.startsWith("https://api.stripe.com/")) {
     const p = new URLSearchParams(body);
     return Response.json({ id: "cs_test_abcdefghijkl", url: "https://checkout.stripe.com/x", amount_total: Number(p.get("line_items[0][price_data][unit_amount]")) * Number(p.get("line_items[0][quantity]")) });
+  }
+  if (u.startsWith("https://meters.test/api/admin/meters/")) {
+    if (world.metersDown) throw new Error("unreachable");
+    const [number, action] = u.split("/meters/")[1].split("/");
+    if (!world.meters[number]) return Response.json({ success: "0", errorMsg: "Meter not found" }, { status: 404 });
+    if (action === "ready") return Response.json({ success: "1", data: { ready: world.meters[number].ready } });
+    if (action === "credit") {
+      const b = JSON.parse(body);
+      world.credits[b.reference] = b.kwh; // the service counts each reference once
+      return Response.json({ success: "1", data: { applied: true } });
+    }
   }
   if (u.startsWith("https://api.resend.com/")) { world.emails.push(JSON.parse(body)); return Response.json({ id: "e" }); }
   throw new Error("unexpected request " + u);
