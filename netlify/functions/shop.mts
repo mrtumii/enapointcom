@@ -1,19 +1,22 @@
 import type { Config, Context } from "@netlify/functions";
 import { json } from "../lib/http.mts";
 import { topupProvider, TOPUP_AMOUNTS } from "../lib/payments.mts";
+import { isPaystackTestKey, paystackSecret } from "../lib/paystack.mts";
 import {
   MAX_MINOR, MAX_QUANTITY, NGN_PER_USD, POLICY, canBuy, checkoutEnabled, config as shop, defaultCurrency, isTestKey, products, unitMinor,
 } from "../lib/shop.mts";
 
-// The catalogue as the pages render it. "buyable" is false everywhere until the
-// Stripe key is set, so the pages show "Request a quote" instead of "Buy now".
+// The catalogue as the pages render it. "providers" says who takes each currency, or null
+// when nobody can yet; the pages show "Request a quote" there instead of "Buy now".
 export default async (_req: Request, context: Context) => {
-  const on = checkoutEnabled();
+  const providers = { NGN: paystackSecret() ? "paystack" : checkoutEnabled() ? "stripe" : null, USD: checkoutEnabled() ? "stripe" : null };
+  const on = Boolean(providers.NGN || providers.USD);
   const country = context.geo?.country?.code || "";
   return json({
     checkout: on,
     checkoutMessage: on ? "" : "Online payment isn't switched on for this site yet. Request a quote and our sales team will send payment details.",
-    testMode: on && isTestKey(),
+    providers,
+    testMode: (checkoutEnabled() && isTestKey()) || (Boolean(paystackSecret()) && isPaystackTestKey()),
     country,
     defaultCurrency: defaultCurrency(country),
     ngnPerUsd: NGN_PER_USD,

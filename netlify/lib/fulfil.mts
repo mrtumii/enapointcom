@@ -2,11 +2,13 @@ import { db } from "./http.mts";
 import { logEvent, settle, type OrderRow, type TokenRow } from "./payments.mts";
 import { findProduct } from "./shop.mts";
 import { receipt, sendEmail } from "./email.mts";
+import type { PaystackTx } from "./paystack.mts";
 import { announce, spokenAmount } from "./soundbox.mts";
 
 /*
- * Turns a paid Stripe Checkout Session into a fulfilled order. Called by the signed
- * webhook and, as a fallback, by the return pages after asking Stripe directly.
+ * Turns a paid Stripe Checkout Session or Paystack transaction into a fulfilled order.
+ * Called by the signed webhooks and, as a fallback, by the return pages after asking the
+ * provider directly.
  *
  * Every step is idempotent: the order moves to "paid" with one conditional UPDATE,
  * and only the caller that wins that UPDATE decrements stock, issues units, sends
@@ -76,13 +78,51 @@ export async function fulfilSession(session: Session, via: string): Promise<Outc
     return "ignored";
   }
 
-  const who = customer(session);
   const paymentRef = String(session.payment_intent?.id ?? session.payment_intent ?? session.id);
-  const details = { customer: who, stripe: { session: session.id, paymentIntent: paymentRef, via } };
+  return complete(order, {
+    provider: "stripe", via, paymentRef, who: customer(session), amountMinor: Number(charge.amountMinor), currency,
+    details: { stripe: { session: session.id, paymentIntent: paymentRef, via } }, log: { via, session: session.id },
+  });
+}
+
+/** Settles an order from a transaction read back from Paystack's API (never from the browser). */
+export async function fulfilPaystack(order: OrderRow, tx: PaystackTx, via: string): Promise<Outcome> {
+  if (tx.status !== "success") return "ignored";
+  const currency = String(tx.currency || "").toUpperCase();
+  if (order.provider !== "paystack" || (tx.reference && tx.reference !== order.reference)) {
+    await logEvent(order, "paystack", "transaction-mismatch", { id: tx.id });
+    return "mismatch";
+  }
+  if (Number(tx.amount) !== Number(order.amount_kobo) || currency !== "NGN" || (order.currency ?? "NGN") !== "NGN") {
+    await logEvent(order, "paystack", "amount-mismatch", { expected: order.amount_kobo, received: tx.amount, currency });
+    return "mismatch";
+  }
+  if (["failed", "expired"].includes(order.status)) {
+    // Money arrived for an order we had closed: keep it visible so staff can deliver or return it.
+    await logEvent(order, "paystack", "paid-after-close", { id: tx.id, status: order.status });
+  }
+  const saved = (order.metadata?.customer ?? {}) as { name?: string; shipping?: Customer["shipping"] };
+  return complete(order, {
+    provider: "paystack", via, paymentRef: String(tx.id), amountMinor: Number(tx.amount), currency,
+    who: { name: saved.name ?? "", email: order.email, phone: order.phone, shipping: saved.shipping ?? null },
+    details: { paystack: { id: tx.id, channel: tx.channel, paidAt: tx.paid_at, via } }, log: { via, id: tx.id, channel: tx.channel },
+  });
+}
+
+type Customer = ReturnType<typeof customer>;
+type Payment = {
+  provider: "stripe" | "paystack"; via: string; paymentRef: string; who: Customer; amountMinor: number; currency: string;
+  details: Record<string, unknown>; log: Record<string, unknown>;
+};
+
+async function complete(order: OrderRow, payment: Payment): Promise<Outcome> {
+  const sql = db().sql;
+  const { provider, paymentRef, who, amountMinor, currency, log } = payment;
+  const details = { customer: who, ...payment.details };
   let won = false;
 
   if (order.purpose === "meter-topup") {
-    won = await settle(order, "stripe", { via, session: session.id }, paymentRef);
+    won = await settle(order, provider, log, paymentRef);
     if (won) await sql`UPDATE orders SET metadata = metadata || ${JSON.stringify(details)}::jsonb WHERE id = ${order.id}`;
   } else {
     const [row] = await sql<OrderRow>`
@@ -92,11 +132,10 @@ export async function fulfilSession(session: Session, via: string): Promise<Outc
       WHERE id = ${order.id} AND status IN ('pending', 'processing')
       RETURNING *`;
     won = Boolean(row);
-    if (won) await logEvent(order, "stripe", "settled", { via, session: session.id });
+    if (won) await logEvent(order, provider, "settled", log);
   }
   if (!won) return "already-paid";
 
-  const amountMinor = Number(charge.amountMinor);
   const meta = order.metadata ?? {};
 
   if (order.purpose === "meter-topup") {
@@ -130,7 +169,7 @@ export async function fulfilSession(session: Session, via: string): Promise<Outc
     const [stock] = await sql<{ quantity: number }>`SELECT quantity FROM stock_items WHERE sku = ${product.sku}`;
     await sql`UPDATE stock_items SET quantity = GREATEST(quantity - ${quantity}, 0), updated_at = now() WHERE sku = ${product.sku}`;
     if (!stock || stock.quantity < quantity) {
-      await logEvent(order, "stripe", "oversold", { sku: product.sku, onHand: stock?.quantity ?? null, ordered: quantity });
+      await logEvent(order, provider, "oversold", { sku: product.sku, onHand: stock?.quantity ?? null, ordered: quantity });
     }
   }
   const name = product?.name || String(meta.productName || "ENA product");

@@ -1,6 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { db, fail, isEmail, json, readBody, reference, text } from "../lib/http.mts";
-import { paystackSecret } from "../lib/payments.mts";
+import { paystackSecret } from "../lib/paystack.mts";
 import { config as f50, priceFor, reservedCount, stripeSecret, type ReservationRow } from "../lib/founding50.mts";
 
 /*
