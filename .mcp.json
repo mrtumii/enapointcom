@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@0.0.88", "--headless", "--isolated"]
+    },
+    "paystack": {
+      "command": "npx",
+      "args": ["-y", "@paystack/mcp-server@0.0.5"],
+      "env": { "PAYSTACK_TEST_SECRET_KEY": "${PAYSTACK_TEST_SECRET_KEY:-}" }
+    }
+  }
+}

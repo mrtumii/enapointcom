@@ -1,0 +1,33 @@
+# pricing.md: fees and offers (Pricing). Drafts; the owner sets every price
+
+## Finding: the 1% service charge doesn't cover Paystack's fee
+Paystack Nigeria, [checked 2026-12-22](https://support.paystack.com/en/articles/2130306): checkout costs 1.5% + ₦100, capped at ₦2,000, with the ₦100 waived under ₦2,500. A dedicated virtual account (a bank account number for each customer) costs 1%, capped at ₦300. Foreign cards cost 3.9% + ₦100 (Amex 4.5%).
+
+| Top-up | Our 1% charge | Paystack checkout | Left | Paystack virtual account | Left |
+|---|---|---|---|---|---|
+| ₦1,000 | ₦10 | ₦15 | -₦5 | ₦10 | ₦0 |
+| ₦2,000 | ₦20 | ₦30 | -₦10 | ₦20 | ₦0 |
+| ₦5,000 | ₦50 | ₦175 | -₦125 | ₦50 | ₦0 |
+| ₦10,000 | ₦100 | ₦250 | -₦150 | ₦100 | ₦0 |
+| ₦20,000 | ₦200 | ₦400 | -₦200 | ₦200 | ₦0 |
+
+So every checkout top-up must be paid for by the margin inside the tariff (₦285/kWh by default). `[ASK OWNER: what does a kWh cost us?]` Confirm with Paystack whether VAT is added to these fees.
+
+**Recommendation:** open with checkout and the 1% charge, which is simple and ready. Add virtual accounts next: they break even, and paying by transfer to your own account number is familiar in Nigeria. Don't raise the charge first; fees are complaint 6.
+
+## Products
+Prices are in `netlify/lib/shop.json`. Paystack costs at most ₦2,000 on any of them. Naira orders above ₦9,999,999 are charged in dollars through Stripe.
+
+## First-purchase offer to test (one at a time)
+| Offer | Cost per new customer | Why |
+|---|---|---|
+| No service charge on the first top-up | ₦10 to ₦200 | Cheapest; answers the fee complaint |
+| ₦200 of units when a landlord connects a second meter | ₦200 | Grows by estate, where we control the meter |
+
+Start with the first. Judge it by how many people buy a second time within 30 days.
+
+## Checkout line
+"You'll see here when your units reach the meter." (complaint 1)
+
+## For the owner to fill
+Cost per kWh, who sets each meter's tariff, delivery quote rules, Founding 50 monthly figures.

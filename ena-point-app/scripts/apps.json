@@ -1,0 +1,18 @@
+[
+  { "name": "BuyPower", "play": "com.ionicframework.buypowerapp334891", "ios": 1454231179 },
+  { "name": "Powerlight", "play": "com.powerlight.ng", "ios": 1441129404 },
+  { "name": "IBEDC App", "play": "com.ibedc.ibedcpay", "ios": 6478964557 },
+  { "name": "iRecharge", "play": "com.ist.irecharge", "ios": 971084808 },
+  { "name": "MeterToken", "play": "com.metertoken", "ios": 1580150842 },
+  { "name": "Abapower", "play": "com.aple.customer", "ios": 6795852912 },
+  { "name": "Eko Power App", "play": "com.BPS.XEPP.EKEDP", "ios": 6761599628 },
+  { "name": "Prepaid Meter", "play": "com.millzbdm.prepaidmeter", "ios": 6448630946 },
+  { "name": "AEDC MyPower", "play": "com.BPS.XEPP.AEDC", "ios": 6755385114 },
+  { "name": "Pay4Power", "play": "com.pay4power.p4p", "ios": 1626172903 },
+  { "name": "YEDC Pay", "play": "com.yedc.yedcpay" },
+  { "name": "PHED Connect", "play": "com.phed.customer_app", "ios": 6793165729 },
+  { "name": "Ikeja Electric", "play": "com.vatebrapay.fcmbenergy" },
+  { "name": "PowerPlug", "play": "ng.powerplug.power_plug" },
+  { "name": "MomasPay", "ios": 6456041283 },
+  { "name": "Access Power", "ios": 1488827587 }
+]
