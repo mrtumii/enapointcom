@@ -37,7 +37,7 @@ NERC's May 2025 guidelines let Discos collect only through providers with a CBN 
 
 ## Switching it on (owner)
 1. Open a VTpass sandbox account. In its profile, tick the electricity companies under Product Settings (all are off at first), then make keys under API Keys with the type "API keys". The live account needs the same two steps.
-2. In Netlify, for Deploy Previews only: `VTPASS_API_KEY`, `VTPASS_SECRET_KEY`, `VTPASS_PUBLIC_KEY`, `DISCO_FEE_NAIRA`, with the Paystack test key. We test on a preview.
+2. In Netlify, for Deploy Previews only: `VTPASS_API_KEY`, `VTPASS_SECRET_KEY`, `VTPASS_PUBLIC_KEY`, `DISCO_FEE_NAIRA`, with the Paystack test key. The fee is `100` (owner, 2026-12-22). Then redeploy the preview, because it reads settings only when it is built. We test there.
 3. Get the written confirmation above. Open a VTpass live account, ask its support for API access, and fund the wallet.
 4. For Production: the live keys, `VTPASS_LIVE` = `true`, the fee, and the live Paystack key. Mark the keys secret.
 5. Open the staff console, Disco tokens. Every line should be ready and it should say "On, real money". The same page shows the wallet and any order that needs a person.
