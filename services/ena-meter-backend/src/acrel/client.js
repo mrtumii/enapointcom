@@ -1,5 +1,7 @@
 // Client for Acrel remote control (document section 1.3):
-//   POST {base}/auth_user/login   form: parameters=<AES(base64) of {"LoginName","PassWord"}>
+//   POST {base}/auth_user/login   form: params=<AES(base64) of {"LoginName","PassWord"}>
+//     The document calls the field "parameters"; iot.acrel-eem.com refuses that and wants
+//     "params" (checked 2026-12-22), so both are sent.
 //   POST {base}/entry/home/control  header token: <token>, JSON {gatewaySn, meterSn, method, value}
 import { loginParameters } from './crypto.js';
 
@@ -51,7 +53,7 @@ export class AcrelClient {
     if (this.loggingIn) return this.loggingIn;
     this.loggingIn = (async () => {
       const parameters = loginParameters(this.loginName, this.password, this.aesKey, this.aesIv);
-      const data = await this.#post('/auth_user/login', { form: { parameters } });
+      const data = await this.#post('/auth_user/login', { form: { params: parameters, parameters } });
       if (!data?.token) throw new AcrelError('NO_TOKEN', 'login returned no token');
       this.token = data.token;
       return this.token;

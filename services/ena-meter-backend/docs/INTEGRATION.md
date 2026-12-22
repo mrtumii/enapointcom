@@ -39,6 +39,7 @@ Acrel needs one of these two ways to deliver data to us. HTTP is simpler. Use MQ
 **Remote control (document 1.3).** Acrel gives us:
 
 - the interface prefix, for example `https://IP:PORT/basic/prepayment` → `ACREL_BASE_URL`
+- the login form field is `params` on iot.acrel-eem.com, although the document calls it `parameters`; both are sent
 - a login name and password → `ACREL_LOGIN_NAME`, `ACREL_PASSWORD`
 - the AES key and offset (IV) if they are not the document's sample `1234567890123456` → `ACREL_AES_KEY`, `ACREL_AES_IV`
 

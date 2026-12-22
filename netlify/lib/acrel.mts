@@ -162,7 +162,8 @@ async function login(force = false): Promise<string> {
   const { status, body } = await call(`${base()}/auth_user/login`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ parameters }).toString(),
+    // Acrel's document names this field "parameters"; iot.acrel-eem.com requires "params". Send both.
+    body: new URLSearchParams({ params: parameters, parameters }).toString(),
   });
   if (body.success !== "1" || !body.data?.token) {
     throw new AcrelError(`Acrel login failed (${body.errorCode || status}${body.errorMsg ? ": " + body.errorMsg : ""}).`, body);
