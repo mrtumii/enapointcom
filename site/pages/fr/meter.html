@@ -13,6 +13,12 @@
       <h2 style="font-size:var(--t-xl);margin-bottom:20px">Acheter du crédit</h2>
       <form class="card raised" data-topup>
         <p class="msg" data-topup-off role="status" hidden></p>
+        <div data-topup-fields>
+        <div data-saved class="saved" hidden></div>
+        <div data-supplier hidden>
+          <div class="field"><label for="tu-disco">Qui alimente ce compteur ?</label><select id="tu-disco" name="disco"><option value="">Compteur ENA Plus</option></select></div>
+          <div class="field" data-meter-type hidden><label for="tu-type">Type de compteur</label><select id="tu-type" name="type"><option value="prepaid">Prépayé (vous recevez un code)</option><option value="postpaid">Postpayé (vous réglez une facture)</option></select></div>
+        </div>
         <div class="field"><label for="tu-meter">Numéro de compteur</label><input id="tu-meter" name="meterNumber" placeholder="4512 8890 231" autocomplete="off" inputmode="numeric" required></div>
         <div class="field-row">
           <div class="field"><label for="tu-email">E-mail pour le reçu</label><input id="tu-email" name="email" type="email" required placeholder="vous@exemple.com"></div>
@@ -28,11 +34,15 @@
             <button class="chip" type="button" data-amount-chip="10000">&#8358;10,000</button>
             <button class="chip" type="button" data-amount-chip="20000">&#8358;20,000</button>
           </div>
+          <div data-other-amount hidden style="margin-top:12px"><label for="tu-other">Autre montant</label><input id="tu-other" inputmode="numeric" autocomplete="off" placeholder="7,500"></div>
         </div>
         <div data-quote style="margin:18px 0"></div>
-        <button class="btn" type="submit" style="width:100%">Passer au paiement</button>
+        <label class="check"><input type="checkbox" data-remember> <span>Mémoriser ce compteur sur ce téléphone</span></label>
+        <button class="btn" type="submit" style="width:100%">Continuer</button>
+        <p class="note">Vous vérifiez le nom et le prix avant de payer.</p>
+        </div>
+        <div data-review tabindex="-1" hidden></div>
         <div class="msg" data-msg hidden></div>
-        <p class="note">Le prix est calculé selon le tarif propre au compteur avant votre paiement.</p>
       </form>
     </div>
     <div>

@@ -29,7 +29,7 @@ export const gateways = () => env("ENA_SOUNDBOX_GATEWAYS").split(",").map((s) =>
 const configured = () => Boolean(gateways().length && env("ENA_SOUNDBOX_MQTT_URL") && env("ENA_SOUNDBOX_MQTT_USERNAME"));
 
 export type Announcement = {
-  text: string; kind: "meter-topup" | "shop"; amount: number; currency: string; amountMinor: number;
+  text: string; kind: "meter-topup" | "disco-token" | "shop"; amount: number; currency: string; amountMinor: number;
   meter: string | null; product: string | null; quantity: number | null; reference: string;
 };
 

@@ -1,5 +1,6 @@
 import type { Config, Context } from "@netlify/functions";
 import { json } from "../lib/http.mts";
+import { DISCOS, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, discoEnabled, discoFee } from "../lib/disco.mts";
 import { topupProvider, TOPUP_AMOUNTS } from "../lib/payments.mts";
 import { isPaystackTestKey, paystackSecret } from "../lib/paystack.mts";
 import {
@@ -24,6 +25,8 @@ export default async (_req: Request, context: Context) => {
     collection: shop.collection,
     policy: POLICY,
     topups: { provider: topupProvider(), amounts: TOPUP_AMOUNTS },
+    // Disco tokens. null until a supplier is connected, and the pages don't mention them.
+    discos: discoEnabled() ? { feeKobo: discoFee()! * 100, minNaira: MIN_DISCO_NAIRA, maxNaira: MAX_DISCO_NAIRA, list: DISCOS } : null,
     products: products().map((p) => {
       const { sku: _sku, ...shown } = p;
       return {

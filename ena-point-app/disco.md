@@ -1,0 +1,45 @@
+# disco.md: selling Disco electricity tokens
+
+Status, 2026-12-22: built and tested with a fake supplier. **Off** on the live site, and the site says nothing about it.
+"Tokenize" is read here as prepaid meter tokens (the 20 digits you type into a meter), not crypto. `[ASK OWNER: confirm]`
+
+## What we took from BuyPower
+Read from its [help page](https://buypower.freshdesk.com/support/solutions/articles/71000000179-how-do-i-use-buypower-) and a [2019 walkthrough](https://www.dignited.com/48618/a-guide-to-purchasing-electricity-online-in-nigeria-with-buypower-ng). Its live buying screens could not be opened from here.
+
+| BuyPower | Enapoint |
+|---|---|
+| Sign up with phone, name, email and password | No account (complaint 2) |
+| Choose the state, enter meter and amount | Choose the company, enter meter and amount |
+| Review page with name, address, meter and total | Review step with part of the name, meter, fee and total |
+| Card, transfer or USSD | The same, through Paystack |
+| Token by SMS, receipt by email, history in the account | Token on the page and by email, history on the customer's own phone |
+| Details saved on the device | Saved only if the customer ticks the box, with a button to forget them |
+
+## Resolving problems (complaints 1 and 4)
+- We check our supplier wallet before payment. If it can't cover the token, no payment page opens.
+- If the supplier refuses, the site tries again by itself and staff get an email.
+- If the supplier's answer is lost, the site asks what happened. It never buys the same order twice.
+- After an hour without an answer, a person is told to look at it.
+
+## Supplier
+| | VTpass (built) | BuyPower API | Flutterwave Bills |
+|---|---|---|---|
+| Start | [Sandbox account](https://sandbox.vtpass.com/register), free | [Letter of intent](https://blog.buypower.ng/buypowers-api-and-how-it-benefits-your-business) | Flutterwave account with KYC |
+| Discos | 12 | Not checked | 10; [its page](https://developer.flutterwave.com/v3.0/docs/bill-payment) lists Port Harcourt and Yola as postpaid only |
+| Money | Prepaid wallet | Prepaid balance | Prepaid balance |
+| Commission | Samples show 0.6% to 2% | Not published | Not published |
+
+VTpass is first because its documentation and test system are open to anyone.
+
+## The rule that matters
+NERC's May 2025 guidelines let Discos collect only through providers with a CBN licence or permit, a NIBSS connection and clean taxes, and the agreements need NERC approval ([Legit](https://www.legit.ng/business-economy/energy/1657398-nerc-issues-guidelines-discos-electricity-bill-collection-cash-payment/), [The Whistler](https://thewhistler.ng/nerc-rolls-out-new-guidelines-on-electricity-bill-collections/)). States that run their own electricity market may have other rules. This is from news reports, not legal advice.
+**Before selling:** get the supplier to confirm in writing that its licence covers ENA reselling on our own website, in which states, and what ENA must hold itself.
+
+## Switching it on (owner)
+1. Open a VTpass sandbox account and make API keys.
+2. In Netlify, for Deploy Previews only: `VTPASS_API_KEY`, `VTPASS_SECRET_KEY`, `VTPASS_PUBLIC_KEY`, `DISCO_FEE_NAIRA`, with the Paystack test key. We test on a preview.
+3. Get the written confirmation above. Open a VTpass live account, ask its support for API access, and fund the wallet.
+4. For Production: the live keys, `VTPASS_LIVE` = `true`, the fee, and the live Paystack key. Mark the keys secret.
+5. Buy one ₦1,000 token for your own meter before telling anyone.
+
+`[ASK OWNER: what happens to the money when a token can never be supplied: back to the bank, or something else?]`

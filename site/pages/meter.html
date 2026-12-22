@@ -13,6 +13,12 @@
       <h2 style="font-size:var(--t-xl);margin-bottom:20px">Buy units</h2>
       <form class="card raised" data-topup>
         <p class="msg" data-topup-off role="status" hidden></p>
+        <div data-topup-fields>
+        <div data-saved class="saved" hidden></div>
+        <div data-supplier hidden>
+          <div class="field"><label for="tu-disco">Who supplies this meter?</label><select id="tu-disco" name="disco"><option value="">ENA Plus meter</option></select></div>
+          <div class="field" data-meter-type hidden><label for="tu-type">Meter type</label><select id="tu-type" name="type"><option value="prepaid">Prepaid (you get a token)</option><option value="postpaid">Postpaid (you pay a bill)</option></select></div>
+        </div>
         <div class="field"><label for="tu-meter">Meter number</label><input id="tu-meter" name="meterNumber" placeholder="4512 8890 231" autocomplete="off" inputmode="numeric" required></div>
         <div class="field-row">
           <div class="field"><label for="tu-email">Email for the receipt</label><input id="tu-email" name="email" type="email" required placeholder="you@example.com"></div>
@@ -28,11 +34,15 @@
             <button class="chip" type="button" data-amount-chip="10000">&#8358;10,000</button>
             <button class="chip" type="button" data-amount-chip="20000">&#8358;20,000</button>
           </div>
+          <div data-other-amount hidden style="margin-top:12px"><label for="tu-other">Other amount</label><input id="tu-other" inputmode="numeric" autocomplete="off" placeholder="7,500"></div>
         </div>
         <div data-quote style="margin:18px 0"></div>
-        <button class="btn" type="submit" style="width:100%">Continue to payment</button>
+        <label class="check"><input type="checkbox" data-remember> <span>Remember this meter on this phone</span></label>
+        <button class="btn" type="submit" style="width:100%">Continue</button>
+        <p class="note">You check the name and the price before you pay.</p>
+        </div>
+        <div data-review tabindex="-1" hidden></div>
         <div class="msg" data-msg hidden></div>
-        <p class="note">Your price is quoted against the meter's own tariff before you pay.</p>
       </form>
     </div>
     <div>

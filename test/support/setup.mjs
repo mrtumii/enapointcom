@@ -19,7 +19,8 @@ registerHooks({
 });
 
 /** What the fake providers hold, and every request they saw. */
-export const world = { transactions: {}, paystackDown: false, calls: [], emails: [], meters: {}, credits: {}, metersDown: false };
+export const world = { transactions: {}, paystackDown: false, calls: [], emails: [], meters: {}, credits: {}, metersDown: false,
+  vtpass: { balance: 1e6, sold: {}, answer: "delivered" } };
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
   const body = init.body ? String(init.body) : "";
@@ -37,6 +38,24 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.startsWith("https://api.stripe.com/")) {
     const p = new URLSearchParams(body);
     return Response.json({ id: "cs_test_abcdefghijkl", url: "https://checkout.stripe.com/x", amount_total: Number(p.get("line_items[0][price_data][unit_amount]")) * Number(p.get("line_items[0][quantity]")) });
+  }
+  if (/^https:\/\/(sandbox\.)?vtpass\.com\/api\//.test(u)) {
+    const v = world.vtpass;
+    const action = u.split("/api/")[1];
+    if (action === "balance") return Response.json({ code: 1, contents: { balance: v.balance } });
+    const b = JSON.parse(body);
+    if (action === "merchant-verify") {
+      return Response.json({ code: "000", content: b.billersCode === "1111111111111"
+        ? { Customer_Name: "ADA OKAFOR", Address: "1 Secret Street", Min_Purchase_Amount: 500, WrongBillersCode: false }
+        : { error: "This meter is not correct", WrongBillersCode: true } });
+    }
+    const receipt = { code: "000", content: { transactions: { status: "delivered" } }, purchased_code: "Token : 26362054405982757802", Units: "13.3" };
+    if (action === "requery") return Response.json(v.sold[b.request_id] ? receipt : { code: "015" });
+    // pay: "timeout" sells the token but the answer is lost; "refused" sells nothing.
+    if (v.answer === "refused") return Response.json({ code: "018" });
+    v.sold[b.request_id] = b;
+    if (v.answer === "timeout") throw new Error("timeout");
+    return Response.json(receipt);
   }
   if (u.startsWith("https://meters.test/api/admin/meters/")) {
     if (world.metersDown) throw new Error("unreachable");

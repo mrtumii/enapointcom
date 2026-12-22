@@ -1,0 +1,123 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { pg, world } from "./support/setup.mjs";
+
+// Made-up values, not keys: they only have to look like the providers' formats.
+const TEST_KEY = ["sk", "test", "unit"].join("_");
+const LIVE_KEY = ["sk", "live", "unit"].join("_");
+const METER = "1111111111111";
+
+const load = async (name) => (await import(`../netlify/functions/${name}.mts`)).default;
+const [check, init, webhook, verify, shop] = await Promise.all(["meter-check", "disco-initialize", "payments-webhook", "payments-verify", "shop"].map(load));
+const { supplyWaiting } = await import("../netlify/lib/disco.mts");
+await pg.query("INSERT INTO meters (meter_number, status, holder_name) VALUES ('4512889088', 'verified', 'Musa Bello')");
+
+test.beforeEach(async () => {
+  for (const k of ["PAYSTACK_WEBHOOK_SECRET", "ENA_STRIPE_SECRET_KEY", "ENA_METER_BACKEND_URL", "ENA_METER_BACKEND_KEY"]) delete process.env[k];
+  Object.assign(process.env, {
+    CONTEXT: "production", PAYSTACK_SECRET_KEY: LIVE_KEY, RESEND_API_KEY: "unit", DISCO_FEE_NAIRA: "100",
+    VTPASS_LIVE: "true", VTPASS_API_KEY: "unit", VTPASS_SECRET_KEY: "unit", VTPASS_PUBLIC_KEY: "unit",
+  });
+  Object.assign(world, { transactions: {}, calls: [], emails: [], vtpass: { balance: 1e6, sold: {}, answer: "delivered" } });
+  await pg.query("DELETE FROM orders WHERE purpose = 'disco-token'");
+});
+
+const geo = { geo: { country: { code: "NG" } } };
+const post = async (fn, body) => {
+  const res = await fn(new Request("https://preview.test/x", { method: "POST", body: JSON.stringify(body) }), geo);
+  return { status: res.status, ...(await res.json()) };
+};
+const purchase = { disco: "abuja-electric", type: "prepaid", meterNumber: METER, amountNaira: 5000, email: "buyer@example.com", phone: "08030000000" };
+const pay = async (reference) => {
+  world.transactions[reference].status = "success";
+  const raw = JSON.stringify({ event: "charge.success", data: { reference } });
+  return webhook(new Request("https://preview.test/x", { method: "POST", body: raw, headers: { "x-paystack-signature": createHmac("sha512", process.env.PAYSTACK_SECRET_KEY).update(raw).digest("hex") } }));
+};
+const receipt = async (ref) => (await verify(new Request("https://preview.test/"), { params: { reference: ref } })).json();
+const sold = () => world.calls.filter((c) => c.url.endsWith("/api/pay")).length;
+/** Makes the last supply step look `minutes` old. */
+const age = (ref, minutes) => pg.query(`UPDATE orders SET metadata = jsonb_set(jsonb_set(metadata, '{disco,checkedAt}', to_jsonb($2::text)), '{disco,startedAt}', to_jsonb($2::text)) WHERE reference = $1`, [ref, new Date(Date.now() - minutes * 60000).toISOString()]);
+const discos = async () => (await (await shop(new Request("https://preview.test/api/shop"), geo)).json()).discos;
+
+test("the review step shows part of the name, the fee and the total, and never the address", async () => {
+  const r = await post(check, purchase);
+  assert.equal(r.holder, "AD••• OK•••");
+  assert.equal(r.totalKobo, 510000);
+  assert.doesNotMatch(JSON.stringify(r), /OKAFOR|Secret/);
+  assert.equal((await post(check, { ...purchase, meterNumber: "2222222222222" })).status, 404);
+});
+
+test("an ENA meter is reviewed the same way", async () => {
+  Object.assign(process.env, { CONTEXT: "deploy-preview", PAYSTACK_SECRET_KEY: TEST_KEY });
+  const r = await post(check, { meterNumber: "4512889088", amountNaira: 5000 });
+  assert.equal(r.holder, "Mu••• Be•••");
+  assert.equal(r.totalKobo, 500000);
+  assert.ok(r.unitsKwhMilli > 0);
+});
+
+test("a paid order buys one token, however many times we hear about the payment", async () => {
+  const { reference } = await post(init, purchase);
+  assert.equal(sold(), 0);
+  await Promise.all([pay(reference), pay(reference), receipt(reference)]);
+  const r = await receipt(reference);
+  assert.equal(r.disco.token, "2636-2054-4059-8275-7802");
+  assert.equal(r.disco.units, "13.3");
+  assert.equal(sold(), 1);
+  assert.equal(Object.values(world.vtpass.sold)[0].amount, 5000);
+  assert.ok(world.emails.some((e) => e.text.includes("2636-2054-4059-8275-7802")));
+});
+
+test("when the supplier's answer is lost we ask about the purchase and never buy again", async () => {
+  world.vtpass.answer = "timeout";
+  const { reference } = await post(init, purchase);
+  await pay(reference);
+  assert.equal((await receipt(reference)).disco.state, "buying");
+  await age(reference, 5);
+  await supplyWaiting();
+  assert.equal((await receipt(reference)).disco.token, "2636-2054-4059-8275-7802");
+  assert.equal(sold(), 1);
+});
+
+test("a refused purchase is told to staff, tried again later and then delivered", async () => {
+  world.vtpass.answer = "refused";
+  const { reference } = await post(init, purchase);
+  await pay(reference);
+  assert.equal((await receipt(reference)).disco.state, "queued");
+  assert.ok(world.emails.some((e) => e.to[0] === "info@enapoint.com" && /018/.test(e.text)));
+  world.vtpass.answer = "delivered";
+  await supplyWaiting();
+  assert.equal(sold(), 1, "waits before trying again");
+  await age(reference, 5);
+  await supplyWaiting();
+  assert.equal((await receipt(reference)).disco.state, "delivered");
+});
+
+test("no payment page opens when our supplier wallet can't cover the token", async () => {
+  world.vtpass.balance = 4999;
+  assert.equal((await post(check, purchase)).status, 503);
+  assert.equal((await post(init, purchase)).status, 409);
+  assert.equal(Object.keys(world.transactions).length, 0);
+});
+
+test("Disco sales stay off without a fee, without a supplier, and when test and real money would mix", async () => {
+  assert.equal((await discos()).list.length, 12);
+  for (const change of [{ DISCO_FEE_NAIRA: "" }, { VTPASS_API_KEY: "" }, { VTPASS_LIVE: "" }, { CONTEXT: "deploy-preview", PAYSTACK_SECRET_KEY: TEST_KEY }]) {
+    const before = Object.fromEntries(Object.keys(change).map((k) => [k, process.env[k]]));
+    Object.assign(process.env, change);
+    assert.equal(await discos(), null, JSON.stringify(Object.keys(change)));
+    assert.equal((await post(init, purchase)).status, 503);
+    Object.assign(process.env, before);
+  }
+});
+
+test("an order paid with test money never gets a real token", async () => {
+  Object.assign(process.env, { CONTEXT: "deploy-preview", PAYSTACK_SECRET_KEY: TEST_KEY, VTPASS_LIVE: "" });
+  world.vtpass.answer = "refused";
+  const { reference } = await post(init, purchase);
+  await pay(reference);
+  await age(reference, 30);
+  Object.assign(process.env, { PAYSTACK_SECRET_KEY: LIVE_KEY, VTPASS_LIVE: "true", CONTEXT: "production" });
+  await supplyWaiting();
+  assert.equal(world.calls.filter((c) => c.url === "https://vtpass.com/api/pay").length, 0);
+});
