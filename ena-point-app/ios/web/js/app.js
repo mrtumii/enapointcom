@@ -1,4 +1,5 @@
 import { SITE, ApiError, api, clearReminders, closePage, isNative, onResume, openPage, payUrl, setReminder, shareText, store } from "./native.js";
+import { SELLS_UNITS } from "./version.js";
 import { LOW_KWH, ago, cleanMeter, esc, groupMeter, kwh, money, orderState, sales, validEmail, validMeter } from "./logic.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -55,12 +56,20 @@ function go(name, params = {}) { state.stack.push({ name, ...params }); draw(tru
 function back() { if (state.stack.length > 1) state.stack.pop(); draw(true); }
 function tab(name) { state.tab = name; state.stack = [{ name }]; draw(true); }
 
+/** Leads with what is on sale: units once the server sells them, the shop until then. */
+const unitsOn = () => sales(SELLS_UNITS && state.shop).any;
+const homeTab = () => (unitsOn() || state.meters.length ? "power" : "shop");
+const tabs = () => {
+  const meters = ["power", unitsOn() ? "Power" : "Meters"], shop = ["shop", "Shop"];
+  return [...(unitsOn() ? [meters, shop] : [shop, meters]), ["orders", "Orders"], ["help", "Help"]];
+};
+
 function draw(moved) {
   state.polling++; // any older polling stops here
   const page = now();
   view.innerHTML = PAGES[page.name](page);
   view.className = `page-${page.name}`;
-  $("#tabs").innerHTML = [["power", "Power"], ["shop", "Shop"], ["orders", "Orders"], ["help", "Help"]]
+  $("#tabs").innerHTML = tabs()
     .map(([id, label]) => `<button data-act="tab:${id}"${state.tab === id ? ' aria-current="page"' : ""}>${icon(id)}<span>${label}</span></button>`).join("");
   if (moved) { scrollTo(0, 0); view.focus({ preventScroll: true }); }
   AFTER[page.name]?.(page);
@@ -105,10 +114,9 @@ function meterCard(m) {
 }
 
 function power() {
-  const s = sales(state.shop);
+  const s = sales(SELLS_UNITS && state.shop);
   const main = s.any ? '<button class="btn" data-act="buy">Buy units</button>' : "";
-  return `<header class="top home"><img src="img/mark.webp" alt="" width="34" height="35"><h1>Power</h1></header>
-    ${state.shop && !s.any ? '<p class="box">Online top-ups are switched off right now, so we aren\'t taking payments for units. You can still save a meter and check what it last reported.</p>' : ""}
+  return `<header class="top home"><img src="img/mark.webp" alt="" width="34" height="35"><h1>${s.any ? "Power" : "Meters"}</h1></header>
     ${state.meters.map(meterCard).join("")}
     ${state.meters.length ? main : `<section class="empty"><h2>See what's left before it runs out</h2><p>Add your ENA meter to see its balance here. No account and no password.</p></section>${main}`}
     <button class="btn ghost" data-act="add">Add a meter</button>
@@ -116,7 +124,7 @@ function power() {
 }
 
 function buy() {
-  const s = sales(state.shop);
+  const s = sales(SELLS_UNITS && state.shop);
   const b = state.buy;
   const amounts = state.shop?.topups?.amounts ?? [];
   const disco = s.discos?.list.find((d) => d.id === b.disco);
@@ -154,13 +162,13 @@ function meter({ number }) {
   const m = state.meters.find((x) => x.number === number);
   if (!m) return power();
   const live = state.live[number];
-  const s = sales(state.shop);
+  const s = sales(SELLS_UNITS && state.shop);
   return `${head(m.label || "My meter", true)}${meterCard(m)}
     ${live && !live.error ? `<dl class="sheet">${row("Status", live.online ? "Online" : "Offline")}${row("Load now", typeof live.powerKw === "number" ? `${kwh(live.powerKw, 2)} kW` : "—")}${row("Energy used in total", `${kwh(live.energyKwh)} kWh`)}</dl>` : ""}
     ${s.ena ? `<button class="btn" data-act="buyfor:${esc(number)}">Buy units for this meter</button>` : ""}
     <button class="btn ghost" data-act="refresh:${esc(number)}">Read the meter again</button>
     <label class="switch"><span><b>Weekly reminder</b><small>A nudge from this phone to check the balance</small></span><input type="checkbox" role="switch" data-remind="${esc(number)}"${m.remind ? " checked" : ""}></label>${errorBox}
-    ${live?.status === 404 ? `<div class="list">${link("register", "Register this meter", "Needed before we can sell it units")}</div>` : ""}
+    ${live?.status === 404 ? `<div class="list">${link("register", "Register this meter", "So we can connect it to our network")}</div>` : ""}
     <button class="plain" data-act="forget:${esc(number)}">Remove this meter from the phone</button>`;
 }
 
@@ -296,7 +304,7 @@ function help() {
     <a class="item" href="mailto:info@enapoint.com"><span><b>Email</b><small>info@enapoint.com</small></span>${icon("next")}</a></div>
     <h2>Common questions</h2>
     <details><summary>I paid and nothing happened</summary><p>Open Orders and tap the payment. If it says Waiting, your payment is safe and you don't need to pay again. Tap Get help and we'll trace it with the order number.</p></details>
-    <details><summary>Which meters work here?</summary><p>ENA prepaid meters.${sales(state.shop).discos ? " You can also buy tokens for the electricity companies listed when you buy." : " This app can't sell tokens for other companies' meters."}</p></details>
+    <details><summary>Which meters work here?</summary><p>${unitsOn() ? "ENA prepaid meters." : "You can save and check ENA prepaid meters that are connected to our network. This app doesn't sell electricity units."}${sales(SELLS_UNITS && state.shop).discos ? " You can also buy tokens for the electricity companies listed when you buy." : unitsOn() ? " This app can't sell tokens for other companies' meters." : ""}</p></details>
     <details><summary>Do I need an account?</summary><p>No. Your meters, details and orders are kept on this phone only.</p></details>
     <details><summary>Can I get a refund on a product?</summary><p>No refunds, but faulty, damaged or wrong items are replaced.</p></details>
     <h2>Your data</h2><div class="list">${link("open:/privacy", "Privacy policy")}${link("open:/shop/terms", "Delivery and returns")}${link("write:delete", "Ask us to delete my data", "For details we hold about you")}</div>
@@ -472,9 +480,10 @@ document.addEventListener("submit", (e) => {
 [state.meters, state.orders, state.me, state.currency] = await Promise.all([
   store.get("meters", []), store.get("orders", []), store.get("me", {}), store.get("currency", null),
 ]);
-draw();
+const first = homeTab();
+tab(first);
 await loadShop();
-if (state.stack.length === 1) draw();
+if (state.stack.length === 1) { if (state.tab === first) tab(homeTab()); else draw(); }
 onResume(async () => {
   await loadShop();
   // Never redraw over a form somebody is filling in.

@@ -13,11 +13,13 @@ const web = path.resolve(import.meta.dirname, "../web");
 const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", webp: "image/webp", woff2: "font/woff2" };
 const fake = (kind) => ["sk", kind, "unit"].join("_"); // made up, only shaped like a key
 
-/** units: ENA top-ups on. disco: Disco tokens on. */
-export function shopIs({ units = true, disco = false, paystack = true } = {}) {
+let sellsUnits = true;
+/** units: ENA top-ups on. disco: Disco tokens on. app: whether the app version may sell them. */
+export function shopIs({ units = true, disco = false, paystack = true, app = true } = {}) {
+  sellsUnits = app;
   for (const k of ["PAYSTACK_SECRET_KEY", "ENA_STRIPE_SECRET_KEY", "ENA_METER_BACKEND_URL", "ENA_METER_BACKEND_KEY", "DISCO_FEE_NAIRA", "VTPASS_LIVE", "VTPASS_API_KEY", "VTPASS_SECRET_KEY", "VTPASS_PUBLIC_KEY"]) delete process.env[k];
   Object.assign(process.env, { CONTEXT: "production", RESEND_API_KEY: "unit" });
-  if (paystack) process.env.PAYSTACK_SECRET_KEY = fake("live");
+  if (paystack) process.env.PAYSTACK_SECRET_KEY = fake("live"); else process.env.ENA_STRIPE_SECRET_KEY = fake("live");
   if (units) Object.assign(process.env, { ENA_METER_BACKEND_URL: "https://meters.test", ENA_METER_BACKEND_KEY: "unit" });
   if (disco) Object.assign(process.env, { DISCO_FEE_NAIRA: "100", VTPASS_LIVE: "true", VTPASS_API_KEY: "unit", VTPASS_SECRET_KEY: "unit", VTPASS_PUBLIC_KEY: "unit" });
 }
@@ -60,7 +62,8 @@ export const server = http.createServer(async (req, res) => {
   const file = path.join(web, url.pathname === "/" ? "index.html" : path.normalize(url.pathname));
   if (!file.startsWith(web) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { "content-type": TYPES[file.split(".").pop()] ?? "application/octet-stream" });
-  res.end(fs.readFileSync(file));
+  const text = fs.readFileSync(file);
+  res.end(url.pathname === "/js/version.js" ? String(text).replace(/SELLS_UNITS = \w+/, `SELLS_UNITS = ${sellsUnits}`) : text);
 });
 
 if (process.argv[1] === import.meta.filename) {

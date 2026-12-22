@@ -52,7 +52,7 @@ jobs:
       - name: Did it draw its first screen, and reach the website?
         run: |
           swift scripts/read-screen.swift "$RUNNER_TEMP/launch.png" | tee "$RUNNER_TEMP/text.txt"
-          grep -qi "Add a meter" "$RUNNER_TEMP/text.txt" || { echo "::error::The first screen is missing"; exit 1; }
+          grep -qiE "Lithium Battery|Add a meter" "$RUNNER_TEMP/text.txt" || { echo "::error::The first screen is missing"; exit 1; }
           if grep -qi "reach Enapoint" "$RUNNER_TEMP/text.txt"; then echo "::error::The app could not reach www.enapoint.com"; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()

@@ -113,13 +113,18 @@ test("buying units: check the name, pay, wait, and see them reach the meter", op
   assert.deepEqual(page.errors, []);
 });
 
-test("while units are off, the app says so and offers nothing to buy", opts, async () => {
+test("while units are off, the app opens on the shop and never offers or promises units", opts, async () => {
   shopIs({ units: false });
   const page = await phone();
-  await page.getByText(/switched off right now/).waitFor();
+  await page.getByRole("heading", { name: "Shop" }).waitFor();
+  assert.deepEqual(await page.locator("#tabs button").allTextContents(), ["Shop", "Meters", "Orders", "Help"]);
+  await page.shot("off-1-shop");
+  await page.locator("#tabs").getByRole("button", { name: "Meters" }).click();
   assert.equal(await page.getByRole("button", { name: /Buy units/ }).count(), 0);
   await addMeter(page, "4512889023", "Home");
   await page.getByText("84.6").waitFor();
+  assert.doesNotMatch(await page.locator("body").innerText(), /buy units|coming soon|top-up/i);
+  await page.shot("off-2-meters");
   await page.tap1(/Home/);
   assert.equal(await page.getByRole("button", { name: /Buy units/ }).count(), 0);
   await page.getByRole("switch").click();
@@ -201,9 +206,55 @@ test("buying a product: naira through Paystack, with delivery details", opts, as
   assert.deepEqual(page.errors, []);
 });
 
+test("buying a product through Stripe, in naira and in dollars, as the live site does today", opts, async () => {
+  shopIs({ units: false, paystack: false });
+  // Stripe's side: remembers each checkout and says it is paid once the test pays.
+  const sessions = {}, real = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const m = /^https:\/\/api\.stripe\.com\/v1\/checkout\/sessions(?:\/(\w+))?$/.exec(String(url));
+    if (!m) return real(url, init);
+    if (m[1]) return Response.json(sessions[m[1]]);
+    const p = new URLSearchParams(String(init.body)), id = `cs_live_abcdefghij${Object.keys(sessions).length}`;
+    sessions[id] = { id, url: `https://checkout.stripe.com/c/pay/${id}`, status: "open", payment_status: "unpaid", client_reference_id: p.get("client_reference_id"),
+      currency: p.get("line_items[0][price_data][currency]"), amount_total: Number(p.get("line_items[0][price_data][unit_amount]")) * Number(p.get("line_items[0][quantity]")), metadata: { product: p.get("metadata[product]"), quantity: p.get("metadata[quantity]") } };
+    return Response.json(sessions[id]);
+  };
+  try {
+    const page = await phone();
+    for (const [currency, label, price, minor] of [["₦ Naira", "ngn", "₦770,000", 77000000], ["$ Dollars", "usd", "$524", 52400]]) {
+      await page.locator("#tabs").getByRole("button", { name: "Shop" }).click();
+      await page.tap1(currency);
+      await page.getByText("ENA Lithium Battery 1 kWh").click();
+      await page.shot(`off-3-product-${label}`);
+      await page.getByRole("button", { name: `Pay ${price}` }).dblclick();
+      await page.getByText("Waiting for your payment").waitFor();
+      const s = Object.values(sessions).at(-1);
+      assert.equal(s.currency, label);
+      assert.equal(s.amount_total, minor);
+      assert.equal((await page.evaluate(() => window.__native.opened)).at(-1), s.url);
+      Object.assign(s, { status: "complete", payment_status: "paid" });
+      await page.getByText("Thank you for your order").waitFor({ timeout: 15000 });
+      await page.shot("off-4-paid");
+    }
+    assert.equal(Object.keys(sessions).length, 2);
+    assert.deepEqual(page.errors, []);
+  } finally { globalThis.fetch = real; }
+});
+
+test("version 1.0 doesn't sell units even when the website does", opts, async () => {
+  assert.match(fs.readFileSync(new URL("../web/js/version.js", import.meta.url), "utf8"), /SELLS_UNITS = false/); // change on purpose, with a new version
+  shopIs({ units: true, disco: true, app: false });
+  const page = await phone();
+  await page.getByRole("heading", { name: "Shop" }).waitFor();
+  await page.locator("#tabs").getByRole("button", { name: "Meters" }).click();
+  assert.equal(await page.getByRole("button", { name: /Buy units/ }).count(), 0);
+  assert.deepEqual(page.errors, []);
+});
+
 test("registering a meter, writing to us, and clearing the phone", opts, async () => {
   shopIs({ units: false });
   const page = await phone();
+  await page.locator("#tabs").getByRole("button", { name: "Meters" }).click();
   await page.tap1(/Register a new ENA meter/);
   for (const [k, v] of [["Meter number", "700800900"], ["Name on the meter account", "Ada <b>Okafor</b>"], ["Email", "ada@example.com"], ["Phone", "08030000000"]]) await page.getByLabel(k, { exact: true }).fill(v);
   await page.locator("form").getByRole("button", { name: "Register meter" }).click();
@@ -219,6 +270,7 @@ test("registering a meter, writing to us, and clearing the phone", opts, async (
   await page.tap1("Help");
   await page.tap1(/Clear everything/);
   await page.tap1(/Tap again/);
+  await page.locator("#tabs").getByRole("button", { name: "Meters" }).click();
   await page.getByText("See what's left before it runs out").waitFor();
   assert.equal(await page.evaluate(() => localStorage.length), 0);
   assert.deepEqual(page.errors, []);
