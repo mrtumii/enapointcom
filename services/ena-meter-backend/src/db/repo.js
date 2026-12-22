@@ -169,6 +169,7 @@ class Queries {
 export class PgRepo extends Queries {
   constructor(databaseUrl) {
     const pool = new pg.Pool({ connectionString: databaseUrl, max: 10 });
+    pool.on('error', (err) => console.error(`[db] ${err.message}`)); // a dropped idle connection is replaced, not fatal
     super((text, params) => pool.query(text, params));
     this.pool = pool;
   }
@@ -187,5 +188,6 @@ export class PgRepo extends Queries {
       client.release();
     }
   }
+  ping() { return this.pool.query('SELECT 1'); }
   close() { return this.pool.end(); }
 }

@@ -16,7 +16,11 @@ Documents:
 - Modbus-TCP bridge setup: [edge/README.md](edge/README.md)
 - Acrel EMS integration and the open questions for Acrel: [docs/INTEGRATION.md](docs/INTEGRATION.md)
 
-## Run it
+## Put it on a server
+
+Follow [deploy/README.md](deploy/README.md): one command starts this service with HTTPS, the MQTT broker, its database and daily backups.
+
+## Run it for development
 
 You need Node.js 20 or newer and PostgreSQL 14 or newer.
 
@@ -50,13 +54,14 @@ edge/            ena-edge Modbus-TCP to MQTT bridge, register-map template, syst
 src/db/repo.js   PostgreSQL queries
 src/app.js       HTTP routes
 db/schema.sql    tables
+deploy/          server setup (Docker) and the ./ena command
 public/          top-up widget for enapoint.com
 test/            node:test suites
 ```
 
 ## Going live
 
-1. Install a TLS certificate for `mqtt.enapoint.com`, then register one gateway and fill in its meter model's register map (edge/README.md).
+1. Set up the server ([deploy/README.md](deploy/README.md)), then register one gateway and fill in its meter model's register map (edge/README.md).
 2. Run with `ACREL_CONTROL_ENABLED=false`, register one meter and confirm readings arrive. (That flag only affects Acrel HTTP; MQTT gateway commands are always live.)
 3. Make a small test top-up and watch the ledger.
 4. Turn on control for that one meter's site, then check that switch-off at zero and reconnect after a top-up both work.

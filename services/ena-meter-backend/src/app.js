@@ -38,7 +38,7 @@ function publicMeterView(m) {
 export function createApp({ config, repo, ingest, billing, payments, commands, logger = console }) {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', true);
+  app.set('trust proxy', 1); // only the web server in front of this service, so callers can't fake their IP address
 
   // ---- Webhooks need the raw body for signature checks, so they come first ----
   app.post('/webhooks/paystack', express.raw({ type: '*/*', limit: '1mb' }), wrap(async (req, res) => {
@@ -60,7 +60,15 @@ export function createApp({ config, repo, ingest, billing, payments, commands, l
   app.use(express.json({ limit: '5mb' }));
   app.use(express.text({ type: ['text/csv', 'text/plain'], limit: '5mb' }));
 
-  app.get('/health', (req, res) => res.json({ ok: true }));
+  app.get('/health', wrap(async (req, res) => {
+    try {
+      await repo.ping();
+      res.json({ ok: true });
+    } catch (err) {
+      logger.error?.(`[health] database: ${err.message}`);
+      res.status(503).json({ ok: false });
+    }
+  }));
 
   // ---- Acrel data forwarding (UploadMeterRealTimeData / UploadEventData) ----
   const ingestGuard = (req, res, next) => {

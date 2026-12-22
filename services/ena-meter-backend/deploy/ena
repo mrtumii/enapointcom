@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Runs the ENA meter service on a server. See README.md in this folder.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+usage() {
+  cat <<'TXT'
+./ena setup                 first run: write the settings, build and start
+./ena check                 test everything with a simulated meter
+./ena status                what is running
+./ena logs                  follow the log (Ctrl+C to stop)
+./ena key                   show the two values Netlify needs
+./ena gateway <gatewaySn>   register an MQTT gateway and show its password (add --new-password to replace it)
+./ena meter <gatewaySn> <meterSn> <number customers see> <tariff per kWh> [NGN|USD]
+./ena show <meter number>   balance, last reading, power and whether units can be sold
+./ena backup                save the database now
+./ena restore <file>        replace the database with a backup
+./ena update                rebuild and restart after "git pull" or a change in .env
+TXT
+}
+
+die() { echo "$*" >&2; exit 1; }
+random() { openssl rand -hex 32; }
+setting() { sed -n "s/^$1=//p" .env | tail -1; }
+need_env() { [ -f .env ] || die "Run ./ena setup first."; }
+ops() { need_env; docker compose exec -T app node scripts/ops.js "$@"; }
+
+setup() {
+  command -v openssl >/dev/null || die "openssl is missing. Install it with: apt-get install -y openssl"
+  docker compose version >/dev/null 2>&1 || die "Docker with Compose is missing. See https://docs.docker.com/engine/install/"
+  if [ ! -f .env ]; then
+    (umask 077; sed -e "s/__RANDOM_1__/$(random)/" -e "s/__RANDOM_2__/$(random)/" -e "s/__RANDOM_3__/$(random)/" \
+      -e "s/__RANDOM_4__/$(random)/" env.template > .env.part)
+    mv .env.part .env
+    echo "Wrote .env with new passwords. Only this server has them."
+  fi
+  local name
+  for name in "$(setting API_DOMAIN)" "$(setting MQTT_DOMAIN)"; do
+    getent hosts "$name" >/dev/null || die "$name doesn't point anywhere yet. Add an A record for it with this server's IP address, wait a few minutes, and run ./ena setup again."
+  done
+  mkdir -p backups && chmod 700 backups
+  docker compose up -d --build --wait
+  echo "Started. Certificates can take a minute. Next: ./ena check"
+}
+
+restore() {
+  need_env
+  local file="backups/$(basename "${1:?Which file? Look in the backups folder}")"
+  [ -f "$file" ] || die "$file not found."
+  read -r -p "This replaces every balance and payment record with the ones in $file. Type yes to go on: " answer
+  [ "$answer" = yes ] || die "Nothing changed."
+  docker compose exec -T backup sh /backup.sh # so the current data can be brought back
+  docker compose stop app
+  # All or nothing: if the file is damaged, the current data stays.
+  local ok=0
+  docker compose exec -T db pg_restore -U ena -d ena_meters --clean --if-exists --single-transaction < "$file" || ok=1
+  docker compose up -d --wait app
+  [ "$ok" = 0 ] || die "RESTORE FAILED. The data from before is still in place."
+  echo "Restored $file."
+}
+
+case "${1:-}" in
+  setup) setup ;;
+  check) need_env; docker compose exec -T app node scripts/self-test.js ;;
+  status) need_env; docker compose ps ;;
+  logs) need_env; docker compose logs -f --tail 100 app caddy ;;
+  key) need_env; echo "ENA_METER_BACKEND_URL=https://$(setting API_DOMAIN)"; echo "ENA_METER_BACKEND_KEY=$(setting ADMIN_API_KEY)" ;;
+  gateway|meter|show) ops "$@" ;;
+  backup) need_env; docker compose exec -T backup sh /backup.sh ;;
+  restore) restore "${2:-}" ;;
+  update) need_env; docker compose exec -T backup sh /backup.sh; docker compose up -d --build --wait ;;
+  *) usage ;;
+esac

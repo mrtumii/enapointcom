@@ -4,6 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
+import tls from 'node:tls';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import mqtt from 'mqtt';
 import ModbusRTU from 'modbus-serial';
 import { startBroker, hashPassword, verifyPassword } from '../src/mqtt/broker.js';
@@ -159,5 +164,47 @@ test('Modbus-TCP meter -> ena-edge -> MQTT -> billing -> relay command and ack',
     ac.end(true);
   } finally {
     await broker.close();
+  }
+});
+
+test('a blank Acrel password turns that login off instead of leaving it open', async () => {
+  const port = await freePort();
+  const broker = await startBroker({
+    cfg: { host: '127.0.0.1', port, acrelUsername: 'acrel', acrelPassword: '', topicRealtime: 'acrel/realtime', topicEvents: 'acrel/events' },
+    repo: new MemoryRepo(), ingest: {}, commands: { attachBroker() {} }, logger: silent,
+  });
+  try {
+    for (const password of [undefined, '']) {
+      const c = mqtt.connect(`mqtt://127.0.0.1:${port}`, { username: 'acrel', password, reconnectPeriod: 0 });
+      assert.equal(await new Promise((r) => { c.on('connect', () => r('in')); c.on('error', () => r('refused')); }), 'refused');
+      c.end(true);
+    }
+  } finally {
+    await broker.close();
+  }
+});
+
+test('MQTTS starts once the certificate exists and picks up a renewed one', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ena-tls-'));
+  const files = { key: path.join(dir, 'k.pem'), cert: path.join(dir, 'c.pem') };
+  const issue = (cn) => execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', `/CN=${cn}`, '-keyout', files.key, '-out', files.cert], { stdio: 'ignore' });
+  const port = await freePort();
+  const servedName = () => new Promise((resolve) => {
+    const s = tls.connect({ host: '127.0.0.1', port, rejectUnauthorized: false }, () => { resolve(s.getPeerCertificate().subject.CN); s.destroy(); });
+    s.on('error', () => resolve(null));
+  });
+  const broker = await startBroker({
+    cfg: { host: '127.0.0.1', tlsPort: port, tlsKeyFile: files.key, tlsCertFile: files.cert, tlsCheckMs: 50 },
+    repo: new MemoryRepo(), ingest: {}, commands: { attachBroker() {} }, logger: silent,
+  });
+  try {
+    assert.equal(await servedName(), null);
+    issue('first');
+    await waitFor(async () => await servedName() === 'first');
+    issue('renewed');
+    await waitFor(async () => await servedName() === 'renewed');
+  } finally {
+    await broker.close();
+    fs.rmSync(dir, { recursive: true });
   }
 });
