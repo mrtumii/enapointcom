@@ -39,7 +39,7 @@ Agents: only use facts from this file or enapoint.com. Lines marked [ASK OWNER] 
 - Specs: MQTT 3.1.1 over TLS (QoS 1) or HTTPS; NB-IoT with GPRS fallback; accuracy Class 1; single and three phase; Modbus-TCP via ENA site bridge.
 - Landlords and estates: tenant sub-accounts, each with its own balance and history. Auto top-up at a kWh floor. Operator console: CSV registration, vending API, monthly revenue reconciliation.
 - Who sets a meter's tariff: [ASK OWNER]. NERC / meter approval status: [ASK OWNER].
-- Can the app vend AEDC/other DisCo tokens? Not at launch: needs a licensed vending partner. [ASK OWNER before any work on this.]
+- Disco tokens (AEDC, Ikeja and others): the owner asked for this on 2026-12-22. The code is built and switched off. No supplier is connected, so never say we sell Disco tokens yet. See `disco.md`.
 
 ## Stations (from /grid): NOT in the app at launch
 - 20 kW to 2.5 MW; mini-grid, microgrid, grid-tied hybrid; estates, markets, clinics, campuses, industrial.

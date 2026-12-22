@@ -3,6 +3,7 @@ import { logEvent, settle, type OrderRow, type TokenRow } from "./payments.mts";
 import { findProduct } from "./shop.mts";
 import { receipt, sendEmail } from "./email.mts";
 import type { PaystackTx } from "./paystack.mts";
+import { settleDisco, supplyOf } from "./disco.mts";
 import { announce, spokenAmount } from "./soundbox.mts";
 
 /*
@@ -121,7 +122,9 @@ async function complete(order: OrderRow, payment: Payment): Promise<Outcome> {
   const details = { customer: who, ...payment.details };
   let won = false;
 
-  if (order.purpose === "meter-topup") {
+  if (order.purpose === "disco-token") {
+    won = await settleDisco(order, details, paymentRef, log);
+  } else if (order.purpose === "meter-topup") {
     won = await settle(order, provider, log, paymentRef);
     if (won) await sql`UPDATE orders SET metadata = metadata || ${JSON.stringify(details)}::jsonb WHERE id = ${order.id}`;
   } else {
@@ -137,6 +140,22 @@ async function complete(order: OrderRow, payment: Payment): Promise<Outcome> {
   if (!won) return "already-paid";
 
   const meta = order.metadata ?? {};
+
+  if (order.purpose === "disco-token") {
+    // The token has its own email. This one is for when it hasn't come yet.
+    const [now] = await sql<OrderRow>`SELECT * FROM orders WHERE id = ${order.id}`;
+    if (supplyOf(now).state !== "delivered") {
+      const { html, text } = receipt("We have your payment", [
+        ["Reference", order.reference], ["Meter", order.meter_number], ["Disco", supplyOf(now).name], ["Paid", money(amountMinor, currency)],
+      ], ["Your token isn't ready yet. We email it as soon as the electricity company sends it. You don't need to pay again."]);
+      await sendEmail(order.email, `Payment received ${order.reference}`, html, text);
+    }
+    await announce(order.id, {
+      text: `Payment received. ${spokenAmount(amountMinor, currency)} for meter ${order.meter_number}.`,
+      kind: "disco-token", amount: amountMinor / 100, currency, amountMinor, meter: order.meter_number, product: null, quantity: null, reference: order.reference,
+    });
+    return "fulfilled";
+  }
 
   if (order.purpose === "meter-topup") {
     const [token] = await sql<TokenRow>`SELECT * FROM vend_tokens WHERE order_id = ${order.id} LIMIT 1`;

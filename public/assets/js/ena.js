@@ -275,89 +275,214 @@
 
   /* ------------------------------------------------------------ top-up form */
 
+  // Meters and orders remembered on this device only. Nothing here is sent anywhere.
+  var PHONEBOOK = "ena-meters";
+  var ORDERS = "ena-orders";
+  function recall(key) {
+    try { var v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+  function keep(key, list) {
+    try { if (list.length) localStorage.setItem(key, JSON.stringify(list)); else localStorage.removeItem(key); } catch (e) {}
+  }
+
   function initTopup() {
     var form = document.querySelector("[data-topup]");
     if (!form) return;
-    var msg = form.querySelector("[data-msg]");
-    var quoteBox = form.querySelector("[data-quote]");
-    var amountInput = form.querySelector('[name="amount"]');
+    var pick = function (s) { return form.querySelector(s); };
+    var msg = pick("[data-msg]");
+    var quoteBox = pick("[data-quote]");
+    var amountInput = pick('[name="amount"]');
+    var meterField = pick('[name="meterNumber"]');
+    var discoField = pick('[name="disco"]');
+    var typeField = pick('[name="type"]');
+    var phoneField = pick('[name="phone"]');
+    var fields = pick("[data-topup-fields]");
+    var review = pick("[data-review]");
+    var submit = pick('[type="submit"]');
+    var off = pick("[data-topup-off]");
+    var other = pick("#tu-other");
+    var saved = pick("[data-saved]");
+    var chips = form.querySelectorAll("[data-amount-chip]");
+    var discos = null;
+    var enaOff = "";
+    var anyAmount = false;
 
-    form.querySelectorAll("[data-amount-chip]").forEach(function (chip) {
-      chip.addEventListener("click", function () {
-        amountInput.value = chip.getAttribute("data-amount-chip");
-        form.querySelectorAll("[data-amount-chip]").forEach(function (c) { c.classList.remove("on"); });
-        chip.classList.add("on");
-        refreshQuote();
-      });
+    function setAmount(value, typed) {
+      amountInput.value = value;
+      chips.forEach(function (c) { c.classList.toggle("on", !typed && c.getAttribute("data-amount-chip") === String(value)); });
+      if (!typed && other) other.value = "";
+      refreshQuote();
+    }
+    chips.forEach(function (chip) {
+      chip.addEventListener("click", function () { setAmount(chip.getAttribute("data-amount-chip")); });
     });
+    other.addEventListener("input", function () { setAmount(other.value.replace(/\D/g, ""), true); });
+
+    function specs(rows) {
+      return rows.map(function (r) {
+        return '<div class="spec-row"><span class="k">' + escapeHtml(r[0]) + '</span><span class="v">' + escapeHtml(r[1]) + "</span></div>";
+      }).join("");
+    }
 
     var timer = null;
     function refreshQuote() {
       clearTimeout(timer);
       timer = setTimeout(function () {
         var amount = Number(amountInput.value);
-        if (!amount || amount < 100) { if (quoteBox) quoteBox.textContent = ""; return; }
-        api("/api/payments/quote", {
-          method: "POST",
-          body: { amountNaira: amount, meterNumber: (form.querySelector('[name="meterNumber"]') || {}).value },
-        })
+        if (!amount || amount < 100) { quoteBox.textContent = ""; return; }
+        if (discoField.value) {
+          quoteBox.innerHTML = specs([[t("Service charge"), naira(discos.feeKobo)], [t("You pay"), naira(amount * 100 + discos.feeKobo)]]);
+          return;
+        }
+        api("/api/payments/quote", { method: "POST", body: { amountNaira: amount, meterNumber: meterField.value } })
           .then(function (q) {
-            if (quoteBox) {
-              quoteBox.innerHTML =
-                '<div class="spec-row"><span class="k">' + t("Units") + '</span><span class="v">' + kwh(q.unitsKwhMilli) + "</span></div>" +
-                '<div class="spec-row"><span class="k">' + t("Service charge") + '</span><span class="v">' + naira(q.serviceChargeKobo) + "</span></div>" +
-                '<div class="spec-row"><span class="k">' + t("Tariff") + '</span><span class="v">' + naira(q.tariffKoboPerKwh) + "/kWh</span></div>";
-            }
+            if (discoField.value) return;
+            quoteBox.innerHTML = specs([[t("Units"), kwh(q.unitsKwhMilli)], [t("Service charge"), naira(q.serviceChargeKobo)], [t("Tariff"), naira(q.tariffKoboPerKwh) + "/kWh"]]);
           })
           .catch(function () {});
       }, 260);
     }
 
-    // Tell the visitor up front when card payment isn't available here.
-    var off = form.querySelector("[data-topup-off]");
-    var submit = form.querySelector('[type="submit"]');
+    // ENA meters and Disco meters can be on or off separately.
+    function supplierChanged() {
+      var disco = Boolean(discoField.value);
+      pick("[data-meter-type]").hidden = !disco;
+      phoneField.required = disco;
+      pick("[data-other-amount]").hidden = !(disco || anyAmount);
+      if (!disco && !anyAmount && other.value) setAmount("5000");
+      off.hidden = disco || !off.textContent;
+      submit.disabled = !disco && Boolean(enaOff);
+      refreshQuote();
+    }
+    discoField.addEventListener("change", supplierChanged);
+
     fetch("/api/shop", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      var via = d && d.topups && d.topups.provider;
-      if (!off || !via || via === "stripe" || via === "paystack") return;
-      off.hidden = false;
+      if (!d) return;
+      var via = d.topups && d.topups.provider;
+      anyAmount = via === "paystack" || via === "simulation";
       if (via === "none") {
+        enaOff = off.textContent = t("Online top-ups aren't switched on yet. Please try again later or email info@enapoint.com.");
         off.className = "msg bad";
-        off.textContent = t("Online top-ups aren't switched on yet. Please try again later or email info@enapoint.com.");
-        submit.disabled = true;
-      } else {
+      } else if (via === "simulation") {
         off.textContent = t("Card payment isn't switched on for this preview. Your order is saved and staff settle it by hand.");
       }
+      if (d.discos) {
+        discos = d.discos;
+        discos.list.forEach(function (c) { discoField.add(new Option(c.name, c.id)); });
+        pick("[data-supplier]").hidden = false;
+        if (enaOff) discoField.value = discos.list[0].id;
+      }
+      supplierChanged();
+      showSaved();
     }).catch(function () {});
 
+    /* Buy again */
+    function showSaved() {
+      var meters = recall(PHONEBOOK).filter(function (m) { return !m.disco || discos; });
+      var orders = recall(ORDERS);
+      saved.hidden = !meters.length && !orders.length;
+      saved.innerHTML =
+        (meters.length ? '<p class="saved-title">' + t("Buy again") + '</p><div class="flex">' + meters.map(function (m, i) {
+          return '<button class="chip" type="button" data-use="' + i + '">' + escapeHtml((m.holder ? m.holder + " · " : "") + "…" + m.meterNumber.slice(-4)) + "</button>";
+        }).join("") + "</div>" : "") +
+        (orders.length ? '<details><summary>' + t("Your orders on this phone") + "</summary><ul>" + orders.map(function (o) {
+          return '<li><a href="/pay/return.html?reference=' + encodeURIComponent(o.reference) + '">' + escapeHtml(naira(o.totalKobo) + " · …" + o.meterNumber.slice(-4) + " · " + when(o.at)) + "</a></li>";
+        }).join("") + "</ul></details>" : "") +
+        '<button class="text-link saved-clear" type="button" data-forget>' + t("Forget everything on this phone") + "</button>";
+      saved.querySelectorAll("[data-use]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var m = meters[Number(b.getAttribute("data-use"))];
+          meterField.value = m.meterNumber;
+          pick('[name="email"]').value = m.email;
+          phoneField.value = m.phone;
+          discoField.value = m.disco || "";
+          typeField.value = m.type || "prepaid";
+          pick("[data-remember]").checked = true;
+          supplierChanged();
+        });
+      });
+      saved.querySelector("[data-forget]").addEventListener("click", function () {
+        keep(PHONEBOOK, []);
+        keep(ORDERS, []);
+        showSaved();
+      });
+    }
+
+    function remember(order, check, result) {
+      if (!pick("[data-remember]").checked) return;
+      var meter = { meterNumber: check.meterNumber, holder: check.holder, email: order.email, phone: order.phone, disco: order.disco || "", type: order.type };
+      keep(PHONEBOOK, [meter].concat(recall(PHONEBOOK).filter(function (m) { return m.meterNumber !== meter.meterNumber; })).slice(0, 5));
+      keep(ORDERS, [{ reference: result.reference, meterNumber: check.meterNumber, totalKobo: check.totalKobo, at: new Date().toISOString() }].concat(recall(ORDERS)).slice(0, 10));
+    }
+
+    function edit() {
+      review.hidden = true;
+      fields.hidden = false;
+      setMessage(msg, "", "");
+    }
+
+    /* Step 2: whose meter it is and what it costs, before any payment page opens. */
+    function showReview(order, check) {
+      var disco = Boolean(order.disco);
+      review.innerHTML =
+        "<h3>" + t("Is this the right meter?") + "</h3>" +
+        specs([
+          [t("Name on the meter"), check.holder || t("Not on record")],
+          [t("Meter number"), check.meterNumber],
+          [t("Supplied by"), check.supplier],
+        ].concat(check.unitsKwhMilli ? [[t("Units"), kwh(check.unitsKwhMilli)]] : [], [
+          [t("Service charge"), naira(check.serviceChargeKobo)],
+          [t("Receipt goes to"), order.email],
+          [t("You pay"), naira(check.totalKobo)],
+        ])) +
+        '<p class="note">' + (disco
+          ? (order.type === "postpaid" ? t("Your payment goes to your electricity company.") : t("Your 20-digit token shows on the next page and goes to your email. It works only on this meter."))
+          : t("You'll see here when your units reach the meter.")) + "</p>" +
+        '<button class="btn" type="button" data-pay style="width:100%">' + t("Pay {0}", naira(check.totalKobo)) + "</button>" +
+        '<button class="btn ghost" type="button" data-change style="width:100%;margin-top:10px">' + t("Change something") + "</button>";
+      fields.hidden = true;
+      review.hidden = false;
+      setMessage(msg, "", "");
+      review.focus({ preventScroll: true });
+      form.scrollIntoView({ block: "start" });
+      review.querySelector("[data-change]").addEventListener("click", edit);
+      var pay = review.querySelector("[data-pay]");
+      pay.addEventListener("click", function () {
+        pay.disabled = true;
+        setMessage(msg, t("Creating the transaction…"), "");
+        api(disco ? "/api/disco/initialize" : "/api/payments/initialize", { method: "POST", body: Object.assign({ purpose: "meter-topup" }, order) })
+          .then(function (result) {
+            remember(order, check, result);
+            setMessage(msg, t("Redirecting to checkout…"), "good");
+            window.location.href = result.authorizationUrl;
+          })
+          .catch(function (err) {
+            pay.disabled = false;
+            setMessage(msg, err.message, "bad");
+          });
+      });
+    }
+
+    // Back from the payment page with the browser's Back button: the form must work again.
+    window.addEventListener("pageshow", function (e) { if (e.persisted) { edit(); showSaved(); } });
+
     amountInput.addEventListener("input", refreshQuote);
-    var meterField = form.querySelector('[name="meterNumber"]');
-    if (meterField) meterField.addEventListener("input", refreshQuote);
+    meterField.addEventListener("input", refreshQuote);
+    showSaved();
     refreshQuote();
 
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      var button = form.querySelector('[type="submit"]');
+      if (fields.hidden) return;
       var data = Object.fromEntries(new FormData(form).entries());
-      button.disabled = true;
-      setMessage(msg, t("Creating the transaction…"), "");
-      api("/api/payments/initialize", {
-        method: "POST",
-        body: {
-          email: data.email,
-          phone: data.phone,
-          meterNumber: data.meterNumber,
-          amountNaira: Number(data.amount),
-          purpose: "meter-topup",
-        },
-      })
-        .then(function (result) {
-          setMessage(msg, t("Redirecting to checkout…"), "good");
-          window.location.href = result.authorizationUrl;
-        })
-        .catch(function (err) {
-          button.disabled = false;
-          setMessage(msg, err.message, "bad");
-        });
+      var order = { email: data.email, phone: data.phone, meterNumber: data.meterNumber, amountNaira: Number(data.amount) };
+      if (data.disco) { order.disco = data.disco; order.type = data.type; }
+      submit.disabled = true;
+      setMessage(msg, t("Checking the meter…"), "");
+      api("/api/meters/check", { method: "POST", body: order })
+        .then(function (check) { showReview(order, check); })
+        .catch(function (err) { setMessage(msg, err.message, "bad"); })
+        .then(function () { submit.disabled = false; });
     });
   }
 
@@ -504,6 +629,32 @@
 
   /* ---------------------------------------------------------- payment pages */
 
+  // "Get help" under a receipt: one box, then a case number.
+  function helpForm(after, reference) {
+    if (document.querySelector("[data-help]")) return;
+    var box = document.createElement("form");
+    box.setAttribute("data-help", "");
+    box.className = "card";
+    box.style.marginTop = "22px";
+    box.innerHTML =
+      '<h3>Something wrong?</h3><p class="small">Tell us here. You get a case number straight away, and we reply by email within one working day.</p>' +
+      '<div class="field"><label for="help-message">What went wrong?</label><textarea id="help-message" name="message" maxlength="2000" required></textarea></div>' +
+      '<button class="btn" type="submit">Get help</button><div data-msg role="status" hidden></div>';
+    after.insertAdjacentElement("afterend", box);
+    box.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var button = box.querySelector("button");
+      var msg = box.querySelector("[data-msg]");
+      button.disabled = true;
+      setMessage(msg, "Sending…", "");
+      api("/api/help", { method: "POST", body: { reference: reference, message: box.elements.message.value } })
+        .then(function (r) {
+          box.innerHTML = "<h3>We have your message</h3><p>Your case number is <b class=\"mono\">" + escapeHtml(r.caseNumber) + '</b>.</p><p class="small">' + escapeHtml(r.reply) + " Order " + escapeHtml(reference) + ".</p>";
+        })
+        .catch(function (err) { button.disabled = false; setMessage(msg, err.message, "bad"); });
+    });
+  }
+
   function initPaymentReturn() {
     var host = document.querySelector("[data-payment-return]");
     if (!host) return;
@@ -513,6 +664,7 @@
     if (!reference) { out.innerHTML = '<p class="small">No payment reference in the link.</p>'; return; }
 
     function render(data) {
+      helpForm(out, reference);
       if (data.status === "failed" || data.status === "expired") {
         out.innerHTML =
           '<p class="tiny">Reference</p><p class="mono">' + escapeHtml(reference) + "</p>" +
@@ -527,6 +679,7 @@
         setTimeout(poll, 4000);
         return;
       }
+      if (data.disco) return renderDisco(data);
       var sent = Boolean(data.token && data.token.status === "delivered");
       // The meter can take a few seconds to accept the units, so look again for a while.
       if (!sent && waits++ < 6) setTimeout(poll, 4000);
@@ -541,6 +694,32 @@
         '<p class="small" style="margin-top:16px">' + (sent
           ? "Keep this reference in case you need help."
           : "Your payment is safe, but the units haven't reached your meter yet. Our team will credit it. For help, email info@enapoint.com with this reference.") + "</p>";
+    }
+
+    // A Disco purchase: the token is the thing the customer came for, so it goes first.
+    function renderDisco(data) {
+      var d = data.disco;
+      var done = d.state === "delivered";
+      if (!done && d.state !== "stuck" && waits++ < 60) setTimeout(poll, 5000);
+      out.innerHTML =
+        '<div class="badge"><span class="dot"></span>Payment confirmed</div>' +
+        (d.token
+          ? '<p class="tiny" style="margin-top:18px">Your token</p><p class="mono token" data-token>' + escapeHtml(d.token) + '</p><button class="btn" type="button" data-copy>Copy the token</button>'
+          : '<p style="margin:18px 0"><b>' + (done ? "Your electricity company has recorded the payment." : d.state === "stuck" ? "Our team is checking this order." : '<span class="spinner"></span> Getting your token…') + "</b></p>") +
+        '<div class="spec-row"><span class="k">Reference</span><span class="v mono">' + escapeHtml(data.order.reference) + "</span></div>" +
+        '<div class="spec-row"><span class="k">Paid</span><span class="v">' + naira(data.order.amountKobo) + "</span></div>" +
+        (d.units ? '<div class="spec-row"><span class="k">Units</span><span class="v">' + escapeHtml(d.units) + " kWh</span></div>" : "") +
+        '<div class="spec-row"><span class="k">Meter</span><span class="v mono">' + escapeHtml(data.order.meterNumber) + "</span></div>" +
+        '<div class="spec-row"><span class="k">Name on the meter</span><span class="v">' + escapeHtml(d.holder) + "</span></div>" +
+        '<div class="spec-row"><span class="k">Supplied by</span><span class="v">' + escapeHtml(d.name) + "</span></div>" +
+        '<p class="small" style="margin-top:16px">' + (d.token
+          ? "Type the 20 digits into your meter, then press Enter. We also sent the token to your email."
+          : done ? "Keep this reference in case you need help."
+          : "Your payment is safe and you don't need to pay again. We email you as soon as this is finished. You can close this page and open it again later.") + "</p>";
+      var copy = out.querySelector("[data-copy]");
+      if (copy) copy.addEventListener("click", function () {
+        navigator.clipboard.writeText(d.token.replace(/\D/g, "")).then(function () { copy.textContent = "Copied"; }).catch(function () { copy.textContent = "Press and hold the token to copy it"; });
+      });
     }
 
     function poll() {
@@ -584,7 +763,7 @@
 
   /* -------------------------------------------------------------- bootstrap */
 
-  window.ENA = { api: api, naira: naira, kwh: kwh, when: when, escapeHtml: escapeHtml, setMessage: setMessage };
+  window.ENA = { api: api, helpForm: helpForm, naira: naira, kwh: kwh, when: when, escapeHtml: escapeHtml, setMessage: setMessage };
 
   document.addEventListener("DOMContentLoaded", function () {
     initTheme();

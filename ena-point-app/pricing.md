@@ -15,6 +15,17 @@ So every checkout top-up must be paid for by the margin inside the tariff (₦28
 
 **Recommendation:** open with checkout and the 1% charge, which is simple and ready. Add virtual accounts next: they break even, and paying by transfer to your own account number is familiar in Nigeria. Don't raise the charge first; fees are complaint 6.
 
+## Disco tokens: what a flat fee leaves
+ENA pays Paystack's checkout fee on the full amount and earns the supplier's commission. Commission rates are the ones in VTpass's sample answers, not a contract: Abuja 1.5%, Ibadan 0.6%. With a ₦100 fee added for the customer:
+
+| Token | Paystack fee | Left, Abuja | Left, Ibadan |
+|---|---|---|---|
+| ₦1,000 | ₦16.50 | ₦98.50 | ₦89.50 |
+| ₦5,000 | ₦176.50 | -₦1.50 | -₦46.50 |
+| ₦10,000 | ₦251.50 | -₦1.50 | -₦91.50 |
+
+So ₦100 about breaks even in Abuja and loses money where commission is low. `[ASK OWNER: what fee?]` Sales stay off until `DISCO_FEE_NAIRA` is set.
+
 ## Products
 Prices are in `netlify/lib/shop.json`. Paystack costs at most ₦2,000 on any of them. Naira orders above ₦9,999,999 are charged in dollars through Stripe.
 
