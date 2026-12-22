@@ -8,3 +8,4 @@
 | 2026-12-22 | builder + tester | opus | Paystack takes naira for units and shop orders. Lesson: "abandoned" means "still paying", not "failed" | this PR |
 | 2026-12-22 | pricing + growth | opus | Paystack fees checked, store page and first hooks drafted. Lesson: the 1% service charge doesn't cover Paystack's checkout fee | this PR |
 | 2026-12-22 | builder + tester | opus | Paid units go to the ENA meter service, which switches the power. Lesson: Acrel's API documents no top-up command, and its login field is `params`, not `parameters` | PR 22 |
+| 2026-12-22 | builder + tester | opus | Website measured on 6 screen sizes; "Check a meter" fixed, "Get help" gives a case number (complaint 3), unproven claims removed. Lesson: a variable named `t` hid the translator, and the catch-all error message hid the bug | this PR |

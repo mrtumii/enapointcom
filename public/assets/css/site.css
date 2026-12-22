@@ -96,9 +96,9 @@ p:last-child { margin-bottom: 0; }
 .site-nav a:hover, .site-nav a[aria-current="page"] { background: rgba(22, 24, 27, 0.07); }
 .header-actions { display: flex; align-items: center; gap: 8px; }
 .header-actions .link { font-size: var(--t-s); font-weight: 500; text-decoration: none; padding: 8px 10px; }
-.nav-toggle { display: none; width: 40px; height: 40px; border: 0; background: transparent; border-radius: var(--r-s); cursor: pointer; position: relative; color: inherit; }
-.nav-toggle span, .nav-toggle span::before, .nav-toggle span::after { position: absolute; left: 11px; width: 18px; height: 1.5px; background: currentColor; content: ""; transition: transform 0.2s; }
-.nav-toggle span { top: 19px; }
+.nav-toggle { display: none; width: 44px; height: 44px; border: 0; background: transparent; border-radius: var(--r-s); cursor: pointer; position: relative; color: inherit; }
+.nav-toggle span, .nav-toggle span::before, .nav-toggle span::after { position: absolute; left: 13px; width: 18px; height: 1.5px; background: currentColor; content: ""; transition: transform 0.2s; }
+.nav-toggle span { top: 21px; }
 .nav-toggle span::before { top: -6px; left: 0; }
 .nav-toggle span::after { top: 6px; left: 0; }
 .nav-open .nav-toggle span { background: transparent; }
@@ -289,7 +289,7 @@ p:last-child { margin-bottom: 0; }
 /* Local section navigation: one row of anchors, sticky under the header. */
 .subnav { position: sticky; top: var(--head); z-index: 30; background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-block: 1px solid var(--line); }
 .subnav .wrap { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-block: 10px; }
-.subnav a { flex: none; font-size: var(--t-s); font-weight: 500; text-decoration: none; padding: 7px 14px; border-radius: 999px; color: var(--steel); }
+.subnav a { flex: none; font-size: var(--t-s); font-weight: 500; text-decoration: none; padding: 11px 14px; border-radius: 999px; color: var(--steel); }
 .subnav a:hover { color: var(--ink); background: var(--paper); }
 
 /* Product rows: picture one side, a short case and the numbers the other. */
@@ -410,7 +410,7 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; color: var(--steel); }
 .hint, .note { font-size: var(--t-xs); color: var(--mist); margin: 8px 0 0; }
 .chip {
-  display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 999px;
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px;
   border: 1px solid #c9cdd2; background: var(--white); color: var(--ink); font: 500 var(--t-s)/1 var(--f); cursor: pointer;
 }
 .chip:hover { border-color: var(--ink); }
@@ -632,9 +632,19 @@ pre.card { white-space: pre; }
 /* Shop (/shop) */
 .shop-card img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-s); background: var(--paper); }
 .shop-card .qty { display: flex; align-items: center; gap: 8px; font-size: var(--t-s); }
-.shop-card .qty select { width: auto; min-height: 44px; padding: 0 10px; font: inherit; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--white); color: var(--ink); }
+.shop-card .qty select { width: auto; min-height: 44px; padding: 0 10px; font: 400 16px/1.4 var(--f); border: 1px solid var(--line); border-radius: var(--r-s); background: var(--white); color: var(--ink); }
 
 /* Delivery details before a naira payment (shop.js) */
 .shop-dialog { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 0; border-radius: var(--r-m); padding: clamp(18px, 5vw, 28px); background: var(--white); color: var(--ink); }
 .shop-dialog::backdrop { background: rgba(22, 24, 27, 0.55); }
 .shop-dialog .field { margin-bottom: 12px; }
+
+/* Room for the catalogue while it loads, so the page below doesn't jump. */
+[data-shop] { min-height: 100vh; }
+form[data-topup] > [data-topup-off] { margin: 0 0 18px; }
+
+/* Finger-sized links in the footer on touch screens. */
+@media (pointer: coarse) {
+  .foot-links ul { gap: 0; }
+  .foot-links li a, .foot-base nav a, .foot-offices address a { display: inline-flex; align-items: center; min-height: 44px; }
+}

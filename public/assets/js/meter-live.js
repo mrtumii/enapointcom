@@ -18,9 +18,9 @@
     return '<div class="spec-row"><span class="k">' + esc(k) + '</span><span class="v">' + v + "</span></div>";
   }
   function ago(iso) {
-    var t = new Date(iso).getTime();
-    if (!isFinite(t)) return "—";
-    var m = Math.round((Date.now() - t) / 60000);
+    var at = new Date(iso).getTime(); // not "t": that is the translator
+    if (!isFinite(at)) return "—";
+    var m = Math.round((Date.now() - at) / 60000);
     if (m < 1) return t("just now");
     if (m < 60) return t("{0} min ago", m);
     var h = Math.round(m / 60);
@@ -40,7 +40,7 @@
       row(t("Load now"), fmt(live.powerKw, 2) + " kW") +
       row(t("Energy used"), fmt(live.energyKwh, 1) + " kWh") +
       "</div>" +
-      '<p class="note">' + (live.online ? t("Reported by the meter over the Acrel network") : t("Offline meters queue any purchase until they reconnect")) + "</p>";
+      '<p class="note">' + (live.online ? t("Reported by the meter over the Acrel network") : t("This meter is offline. This is the last reading it sent")) + "</p>";
     out.querySelector(".bar > i").style.width = pct + "%";
   }
 

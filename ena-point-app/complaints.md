@@ -40,7 +40,7 @@ Next: fees or tariff not clear (33).
 - "u will call and call they will never pick up." (BuyPower, App Store, Aug 2026)
 
 **Fixed means:** from a receipt, tap "Get help", send a message in 30 seconds, and see a case number and a promised reply time.
-**Enapoint today:** a contact form and email, answered within one working day. **Missing:** help from the receipt, a case number, and weekend cover: `[ASK OWNER: support hours and WhatsApp number]`.
+**Enapoint today:** "Get help" on every receipt gives a case number straight away, and we reply within one working day. **Missing:** weekend cover: `[ASK OWNER: support hours and WhatsApp number]`.
 **Checkout line:** "Something wrong? Reply to your receipt." (use only if receipt replies are read) **Store caption:** "Every problem gets a number." (not live) **Video:** "They said: you are the 20th person on the line."
 
 ## 4. My token came hours or days late

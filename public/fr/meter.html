@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/site.css?v=20261222b">
+<link rel="stylesheet" href="/assets/css/site.css?v=20261222e">
 </head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
@@ -58,6 +58,7 @@
     <div>
       <h2 style="font-size:var(--t-xl);margin-bottom:20px">Acheter du crédit</h2>
       <form class="card raised" data-topup>
+        <p class="msg" data-topup-off role="status" hidden></p>
         <div class="field"><label for="tu-meter">Numéro de compteur</label><input id="tu-meter" name="meterNumber" placeholder="4512 8890 231" autocomplete="off" inputmode="numeric" required></div>
         <div class="field-row">
           <div class="field"><label for="tu-email">E-mail pour le reçu</label><input id="tu-email" name="email" type="email" required placeholder="vous@exemple.com"></div>
@@ -75,7 +76,6 @@
           </div>
         </div>
         <div data-quote style="margin:18px 0"></div>
-        <p class="msg" data-topup-off role="status" hidden></p>
         <button class="btn" type="submit" style="width:100%">Passer au paiement</button>
         <div class="msg" data-msg hidden></div>
         <p class="note">Le prix est calculé selon le tarif propre au compteur avant votre paiement.</p>
@@ -106,7 +106,7 @@
     <ol class="steps">
       <li><h3>Vous payez</h3><p>Carte, virement ou USSD au Nigeria, carte aux États-Unis. Le prix dépend du tarif du compteur.</p></li>
       <li><h3>Nous envoyons le crédit</h3><p>Le crédit est envoyé au compteur via sa connexion réseau.</p></li>
-      <li><h3>Le compteur l'applique</h3><p>Le crédit arrive en quelques secondes. Si le compteur est injoignable, notre équipe le crédite dès qu'il se reconnecte.</p></li>
+      <li><h3>Le compteur l'applique</h3><p>Le crédit est ajouté à son solde. Si le compteur est injoignable, notre équipe le crédite dès qu'il se reconnecte.</p></li>
       <li><h3>Un décompte fidèle</h3><p>Le compteur mesure votre consommation et ne coupe l'alimentation qu'une fois le crédit épuisé.</p></li>
     </ol>
   </div>
@@ -140,7 +140,7 @@
     <div class="head"><h2>Conçu pour les gestionnaires de réseau</h2></div>
     <div class="cols">
       <div><h3>Sous-comptes locataires</h3><p>Propriétaires et résidences répartissent un même raccordement en comptes locataires, chacun avec son solde et son historique.</p></div>
-      <div><h3>Recharge automatique</h3><p>Définissez un seuil en kWh et le portefeuille recharge le compteur avant qu'il ne s'épuise.</p></div>
+      <div><h3>Le solde sur tout téléphone</h3><p>Avec le numéro du compteur, chacun peut consulter le crédit restant. Aucun compte requis.</p></div>
       <div><h3>Console exploitant</h3><p>Enregistrement en masse par CSV, API de vente et rapprochement mensuel des recettes. <a class="text-link" href="/dashboard">Ouvrir la console</a></p></div>
     </div>
   </div>
@@ -183,9 +183,9 @@
     </div>
   </div>
 </footer>
-<script src="/assets/js/i18n.js?v=20261222b"></script>
-<script src="/assets/js/ena.js?v=20261222b"></script>
-<script src="/assets/js/site.js?v=20261222b"></script>
-<script src="/assets/js/meter-live.js?v=20261222b"></script>
+<script src="/assets/js/i18n.js?v=20261222e"></script>
+<script src="/assets/js/ena.js?v=20261222e"></script>
+<script src="/assets/js/site.js?v=20261222e"></script>
+<script src="/assets/js/meter-live.js?v=20261222e"></script>
 </body>
 </html>

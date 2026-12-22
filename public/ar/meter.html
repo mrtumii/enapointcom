@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/site.css?v=20261222b">
+<link rel="stylesheet" href="/assets/css/site.css?v=20261222e">
 </head>
 <body>
 <a class="skip" href="#main">انتقل إلى المحتوى</a>
@@ -58,6 +58,7 @@
     <div>
       <h2 style="font-size:var(--t-xl);margin-bottom:20px">اشترِ وحدات</h2>
       <form class="card raised" data-topup>
+        <p class="msg" data-topup-off role="status" hidden></p>
         <div class="field"><label for="tu-meter">رقم العداد</label><input id="tu-meter" name="meterNumber" placeholder="4512 8890 231" autocomplete="off" inputmode="numeric" required></div>
         <div class="field-row">
           <div class="field"><label for="tu-email">البريد الإلكتروني لاستلام الإيصال</label><input id="tu-email" name="email" type="email" required placeholder="you@example.com"></div>
@@ -75,7 +76,6 @@
           </div>
         </div>
         <div data-quote style="margin:18px 0"></div>
-        <p class="msg" data-topup-off role="status" hidden></p>
         <button class="btn" type="submit" style="width:100%">المتابعة إلى الدفع</button>
         <div class="msg" data-msg hidden></div>
         <p class="note">يُحتسب السعر وفق تعرفة العداد نفسه قبل الدفع.</p>
@@ -106,7 +106,7 @@
     <ol class="steps">
       <li><h3>تدفع</h3><p>بالبطاقة أو التحويل أو USSD في نيجيريا، وبالبطاقة في الولايات المتحدة. يُحدَّد السعر وفق تعرفة العداد.</p></li>
       <li><h3>نرسل الوحدات</h3><p>تُرسَل الوحدات إلى العداد عبر اتصاله بالشبكة.</p></li>
-      <li><h3>يطبّقه العداد</h3><p>يُضاف الرصيد خلال ثوانٍ. وإن تعذّر الوصول إلى العداد، يضيف فريقنا الرصيد عند عودة اتصاله.</p></li>
+      <li><h3>يطبّقه العداد</h3><p>يُضاف الرصيد إلى حسابه. وإن تعذّر الوصول إلى العداد، يضيف فريقنا الرصيد عند عودة اتصاله.</p></li>
       <li><h3>استهلاك بشفافية</h3><p>يقيس العداد استهلاكك الفعلي، ولا يفصل التيار إلا عند نفاد الرصيد.</p></li>
     </ol>
   </div>
@@ -140,7 +140,7 @@
     <div class="head"><h2>مصمّم لمن يدير الشبكة</h2></div>
     <div class="cols">
       <div><h3>حسابات فرعية للمستأجرين</h3><p>يقسّم الملّاك والمجمعات السكنية التغذية الواحدة إلى حسابات للمستأجرين، لكلٍّ منها رصيده وسجلّه.</p></div>
-      <div><h3>الشحن التلقائي</h3><p>حدّد حدًا أدنى بالـ kWh، وتتولى المحفظة شحن العداد قبل نفاد رصيده.</p></div>
+      <div><h3>الرصيد من أي هاتف</h3><p>يمكن لأي شخص لديه رقم العداد معرفة الرصيد المتبقي. لا حاجة إلى حساب.</p></div>
       <div><h3>لوحة تحكّم المشغّل</h3><p>تسجيل جماعي من ملفات CSV، وAPI لبيع الوحدات، ومطابقة شهرية للإيرادات. <a class="text-link" href="/dashboard">افتح لوحة التحكّم</a></p></div>
     </div>
   </div>
@@ -183,9 +183,9 @@
     </div>
   </div>
 </footer>
-<script src="/assets/js/i18n.js?v=20261222b"></script>
-<script src="/assets/js/ena.js?v=20261222b"></script>
-<script src="/assets/js/site.js?v=20261222b"></script>
-<script src="/assets/js/meter-live.js?v=20261222b"></script>
+<script src="/assets/js/i18n.js?v=20261222e"></script>
+<script src="/assets/js/ena.js?v=20261222e"></script>
+<script src="/assets/js/site.js?v=20261222e"></script>
+<script src="/assets/js/meter-live.js?v=20261222e"></script>
 </body>
 </html>

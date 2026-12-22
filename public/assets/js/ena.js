@@ -504,6 +504,32 @@
 
   /* ---------------------------------------------------------- payment pages */
 
+  // "Get help" under a receipt: one box, then a case number.
+  function helpForm(after, reference) {
+    if (document.querySelector("[data-help]")) return;
+    var box = document.createElement("form");
+    box.setAttribute("data-help", "");
+    box.className = "card";
+    box.style.marginTop = "22px";
+    box.innerHTML =
+      '<h3>Something wrong?</h3><p class="small">Tell us here. You get a case number straight away, and we reply by email within one working day.</p>' +
+      '<div class="field"><label for="help-message">What went wrong?</label><textarea id="help-message" name="message" maxlength="2000" required></textarea></div>' +
+      '<button class="btn" type="submit">Get help</button><div data-msg role="status" hidden></div>';
+    after.insertAdjacentElement("afterend", box);
+    box.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var button = box.querySelector("button");
+      var msg = box.querySelector("[data-msg]");
+      button.disabled = true;
+      setMessage(msg, "Sending…", "");
+      api("/api/help", { method: "POST", body: { reference: reference, message: box.elements.message.value } })
+        .then(function (r) {
+          box.innerHTML = "<h3>We have your message</h3><p>Your case number is <b class=\"mono\">" + escapeHtml(r.caseNumber) + '</b>.</p><p class="small">' + escapeHtml(r.reply) + " Order " + escapeHtml(reference) + ".</p>";
+        })
+        .catch(function (err) { button.disabled = false; setMessage(msg, err.message, "bad"); });
+    });
+  }
+
   function initPaymentReturn() {
     var host = document.querySelector("[data-payment-return]");
     if (!host) return;
@@ -513,6 +539,7 @@
     if (!reference) { out.innerHTML = '<p class="small">No payment reference in the link.</p>'; return; }
 
     function render(data) {
+      helpForm(out, reference);
       if (data.status === "failed" || data.status === "expired") {
         out.innerHTML =
           '<p class="tiny">Reference</p><p class="mono">' + escapeHtml(reference) + "</p>" +
@@ -584,7 +611,7 @@
 
   /* -------------------------------------------------------------- bootstrap */
 
-  window.ENA = { api: api, naira: naira, kwh: kwh, when: when, escapeHtml: escapeHtml, setMessage: setMessage };
+  window.ENA = { api: api, helpForm: helpForm, naira: naira, kwh: kwh, when: when, escapeHtml: escapeHtml, setMessage: setMessage };
 
   document.addEventListener("DOMContentLoaded", function () {
     initTheme();

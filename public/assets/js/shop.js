@@ -182,6 +182,7 @@
 
   var result = document.querySelector("[data-shop-result]");
   if (result) {
+    var help = function (reference) { if (reference && window.ENA) window.ENA.helpForm(result.querySelector(".actions"), reference); };
     var say = function (title, body) { result.querySelector("h1").textContent = title; result.querySelector(".lead").textContent = body; };
     var query = new URLSearchParams(location.search);
     var id = query.get("session_id"), ref = query.get("reference"); // Stripe sends the first, Paystack the second
@@ -189,6 +190,7 @@
     var unknown = function () { say("We couldn't confirm your payment here", "Check your email for a receipt before paying again, or contact us and we'll look it up."); };
     var checkPaystack = function (tries) {
       fetch("/api/payments/verify/" + encodeURIComponent(ref), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (d) {
+        help(ref);
         if (d.status === "paid") return say("Thank you for your order", fmt(d.order.amountKobo / 100, "NGN") + " paid (order " + ref + "). A receipt is on its way to your email. Our team will contact you with the delivery price and date.");
         if (d.status === "failed") return say("Payment not completed", "Paystack didn't confirm a payment for order " + ref + ". If money left your account, email us that order number and don't pay again.");
         if (tries > 0) { say("Waiting for your bank", "Order " + ref + ". Bank transfers can take a minute or two; this page checks by itself."); return setTimeout(function () { checkPaystack(tries - 1); }, 4000); }
@@ -198,6 +200,7 @@
     if (!id) return checkPaystack(30);
     var check = function (tries) {
       fetch("/api/shop/session/" + encodeURIComponent(id), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (d) {
+        help(d.reference);
         if (d.paid) {
           return say("Thank you for your order", d.quantity + " × " + d.product + ", " + fmt(d.totalMinor / 100, d.currency) + " paid" +
             (d.reference ? " (order " + d.reference + ")" : "") + ". A receipt is on its way to your email. Our team will contact you with the delivery price and date.");

@@ -12,6 +12,7 @@
     <div>
       <h2 style="font-size:var(--t-xl);margin-bottom:20px">Buy units</h2>
       <form class="card raised" data-topup>
+        <p class="msg" data-topup-off role="status" hidden></p>
         <div class="field"><label for="tu-meter">Meter number</label><input id="tu-meter" name="meterNumber" placeholder="4512 8890 231" autocomplete="off" inputmode="numeric" required></div>
         <div class="field-row">
           <div class="field"><label for="tu-email">Email for the receipt</label><input id="tu-email" name="email" type="email" required placeholder="you@example.com"></div>
@@ -29,7 +30,6 @@
           </div>
         </div>
         <div data-quote style="margin:18px 0"></div>
-        <p class="msg" data-topup-off role="status" hidden></p>
         <button class="btn" type="submit" style="width:100%">Continue to payment</button>
         <div class="msg" data-msg hidden></div>
         <p class="note">Your price is quoted against the meter's own tariff before you pay.</p>
@@ -60,7 +60,7 @@
     <ol class="steps">
       <li><h3>You pay</h3><p>Card, transfer or USSD in Nigeria, card in the US. The price is set by the meter's tariff.</p></li>
       <li><h3>We send the units</h3><p>Your units go to the meter over its network connection.</p></li>
-      <li><h3>The meter applies it</h3><p>Credit lands in seconds. If the meter can't be reached, our team credits it once it reconnects.</p></li>
+      <li><h3>The meter applies it</h3><p>The credit is added to its balance. If the meter can't be reached, our team credits it once it reconnects.</p></li>
       <li><h3>It runs down honestly</h3><p>The meter measures what you use and switches off only when the credit is gone.</p></li>
     </ol>
   </div>
@@ -94,7 +94,7 @@
     <div class="head"><h2>Built for whoever runs the network</h2></div>
     <div class="cols">
       <div><h3>Tenant sub-accounts</h3><p>Landlords and estates split one supply into tenant accounts, each with its own balance and history.</p></div>
-      <div><h3>Auto top-up</h3><p>Set a kWh floor and the wallet tops the meter up before it runs out.</p></div>
+      <div><h3>Balance from any phone</h3><p>Anyone with the meter number can check what is left. No account needed.</p></div>
       <div><h3>Operator console</h3><p>Bulk registration from CSV, the vending API and monthly revenue reconciliation. <a class="text-link" href="/dashboard">Open the console</a></p></div>
     </div>
   </div>

@@ -417,7 +417,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--ba
 @media (max-width: 420px) {
   .header-top { gap: 10px; }
   .header-actions { gap: 6px; }
-  .header-actions .icon-btn { width: 36px; height: 36px; }
+  .header-actions .icon-btn { width: 44px; height: 44px; }
   .header-actions .cta { padding: 9px 11px; font-size: 12px; }
   .brand { gap: 8px; }
   .brand span { font-size: 13.5px; letter-spacing: .07em; }
