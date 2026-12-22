@@ -1,0 +1,27 @@
+{
+  "name": "ena-point-ios",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ENA Point for iPhone (Capacitor 8)",
+  "scripts": {
+    "sync": "cap sync ios",
+    "open": "cap sync ios && cap open ios",
+    "preview": "node --no-warnings test/server.mjs",
+    "test": "node --no-warnings --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@capacitor/app": "8.1.2",
+    "@capacitor/browser": "8.0.5",
+    "@capacitor/core": "8.6.2",
+    "@capacitor/ios": "8.6.2",
+    "@capacitor/local-notifications": "^8.0.0",
+    "@capacitor/preferences": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
+    "@capacitor/splash-screen": "8.0.2",
+    "@capacitor/status-bar": "8.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2"
+  }
+}
