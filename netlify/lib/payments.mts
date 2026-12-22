@@ -1,6 +1,7 @@
 import { db } from "./http.mts";
 import { autoVendReady, runCommand } from "./acrel.mts";
 import { creditMeter, meterBackendConfigured, meterReadiness } from "./meter-backend.mts";
+import { isPaystackTestKey, paystackSecret } from "./paystack.mts";
 import { checkoutEnabled, isTestKey, onLiveSite } from "./shop.mts";
 
 /*
@@ -18,21 +19,19 @@ export const MAX_NAIRA = 500000;
 // Fixed top-up amounts offered on /meter (naira). Stripe top-ups must be one of these.
 export const TOPUP_AMOUNTS = [1000, 2000, 5000, 10000, 20000];
 
-export const paystackSecret = () => (process.env.PAYSTACK_SECRET_KEY || "").trim();
-
 /**
- * Who takes the money for a meter top-up: Stripe Checkout when ENA_STRIPE_SECRET_KEY
- * is set, then Paystack. "simulation" (an order staff settle by hand) exists only on
+ * Who takes the money for a meter top-up. Top-ups are priced in naira, so Paystack (card,
+ * bank transfer, USSD) comes first, then Stripe Checkout. "simulation" (an order staff settle by hand) exists only on
  * previews and local dev; the live site never records an unpaid order as payable.
  */
 export type Provider = "stripe" | "paystack" | "simulation" | "none";
 export const provider = (): Provider =>
-  checkoutEnabled() ? "stripe" : paystackSecret() ? "paystack" : onLiveSite() ? "none" : "simulation";
+  paystackSecret() ? "paystack" : checkoutEnabled() ? "stripe" : onLiveSite() ? "none" : "simulation";
 export const simulationAllowed = () => !onLiveSite();
 
 /** Whether a payment through this provider would take real money. */
 const takesRealMoney = (via: Provider) =>
-  via === "stripe" ? !isTestKey() : via === "paystack" && !paystackSecret().startsWith("sk_test_");
+  via === "stripe" ? !isTestKey() : via === "paystack" && !isPaystackTestKey();
 
 /** Units can reach a meter: through ENA's meter service, or Acrel's own top-up command. */
 const canDeliver = () => meterBackendConfigured() || autoVendReady();
@@ -126,12 +125,12 @@ export async function settle(order: OrderRow, source: string, payload: unknown, 
       INSERT INTO vend_tokens (order_id, meter_number, token, units_kwh_milli)
       VALUES (${won.id}, ${won.meter_number}, ${newToken()}, ${won.units_kwh_milli})
       ON CONFLICT (order_id) DO NOTHING`;
-    if (meterBackendConfigured()) {
+    // Test and simulated orders must never put free units on a real meter, so record the delivery only.
+    if (!takesRealMoney(won.provider as Provider)) await deliver(won.meter_number, true);
+    else if (meterBackendConfigured()) {
       await logEvent(won, "meter-backend", "credit-started", {}); // marks the order for retryUnits()
       await sendUnits(won);
     } else if (autoVendReady()) await sendUnits(won);
-    // Test and simulated orders have no real meter behind them, so record the delivery only.
-    else if (!takesRealMoney(won.provider as Provider)) await deliver(won.meter_number, true);
   }
   return true;
 }

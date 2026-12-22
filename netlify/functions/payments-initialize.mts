@@ -1,6 +1,7 @@
 import type { Config } from "@netlify/functions";
 import { db, fail, isEmail, json, readBody, reference, text } from "../lib/http.mts";
-import { MAX_NAIRA, MIN_NAIRA, TOPUP_AMOUNTS, logEvent, normaliseMeter, paystackSecret, price, topupBlock, topupProvider, type OrderRow } from "../lib/payments.mts";
+import { MAX_NAIRA, MIN_NAIRA, TOPUP_AMOUNTS, logEvent, normaliseMeter, price, topupBlock, topupProvider, type OrderRow } from "../lib/payments.mts";
+import { initialize } from "../lib/paystack.mts";
 import { NGN_PER_USD, createSession, type Currency } from "../lib/shop.mts";
 
 export default async (req: Request) => {
@@ -79,22 +80,17 @@ export default async (req: Request) => {
     authorizationUrl = session.data.url;
   } else if (via === "paystack") {
     const origin = new URL(req.url).origin;
-    const res = await fetch("https://api.paystack.co/transaction/initialize", {
-      method: "POST",
-      headers: { authorization: `Bearer ${paystackSecret()}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        email, amount: quote.amountKobo, currency: "NGN", reference: ref,
-        callback_url: `${origin}/pay/return.html?reference=${encodeURIComponent(ref)}`,
-        metadata: { meterNumber, phone, purpose: "meter-topup" },
-      }),
-    }).catch(() => null);
-    const data = res ? await res.json().catch(() => null) : null;
-    if (!res?.ok || !data?.status || !data.data?.authorization_url) {
+    const page = await initialize({
+      email, amountKobo: quote.amountKobo, reference: ref,
+      callbackUrl: `${origin}/pay/return.html?reference=${encodeURIComponent(ref)}`,
+      metadata: { meterNumber, phone, purpose: "meter-topup" },
+    });
+    if (!page.url) {
       await sql`UPDATE orders SET status = 'failed' WHERE id = ${order.id}`;
-      await logEvent(order, "paystack", "initialize-failed", { httpStatus: res?.status ?? 0, message: data?.message ?? "" });
+      await logEvent(order, "paystack", "initialize-failed", { httpStatus: page.status, message: page.message });
       return fail("We couldn't reach the payment provider just now. Please try again in a moment.", 502);
     }
-    authorizationUrl = data.data.authorization_url;
+    authorizationUrl = page.url;
   }
 
   await sql`UPDATE orders SET authorization_url = ${authorizationUrl} WHERE id = ${order.id}`;

@@ -1,6 +1,6 @@
 import type { Config, Context } from "@netlify/functions";
 import { db, fail, json } from "../lib/http.mts";
-import { paystackSecret } from "../lib/payments.mts";
+import { paystackSecret, verifyTransaction } from "../lib/paystack.mts";
 import { settleReservation, stripeSecret, type ReservationRow } from "../lib/founding50.mts";
 
 const load = async (ref: string) =>
@@ -14,12 +14,9 @@ export default async (_req: Request, context: Context) => {
   const expected = Number(r.amount_minor);
 
   if (r.status === "pending" && r.provider === "paystack" && paystackSecret()) {
-    const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(ref)}`, {
-      headers: { authorization: `Bearer ${paystackSecret()}` },
-    }).catch(() => null);
-    const tx = res?.ok ? (await res.json().catch(() => null))?.data : null;
+    // Only a success closes the reservation: "abandoned" and "failed" can still become a payment on the same reference.
+    const tx = await verifyTransaction(ref);
     if (tx?.status === "success" && Number(tx.amount) === expected && tx.currency === "NGN") await settleReservation(r.id, String(tx.id));
-    else if (tx && ["failed", "abandoned", "reversed"].includes(tx.status)) await db().sql`UPDATE founding50_reservations SET status = 'failed' WHERE id = ${r.id} AND status = 'pending'`;
     r = await load(ref);
   } else if (r.status === "pending" && r.provider === "stripe" && r.provider_ref && stripeSecret()) {
     const res = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(r.provider_ref)}`, {

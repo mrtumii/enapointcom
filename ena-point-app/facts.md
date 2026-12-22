@@ -12,7 +12,7 @@ Agents: only use facts from this file or enapoint.com. Lines marked [ASK OWNER] 
 - Site languages: English, French, Arabic. Theme colour: #16181b.
 - WhatsApp number: [ASK OWNER]. Support hours: [ASK OWNER].
 
-## Products (specs from /products; prices not published: [ASK OWNER])
+## Products (specs from /products; current prices are in `netlify/lib/shop.json`)
 - Solar panels: monocrystalline and bifacial, 400 to 700+ Wp.
 - ENA Slates (building-integrated roof); ENA Cladding (façades).
 - ENA Powerwall: LiFePO4, 5 to 25 kWh usable, stackable.
@@ -22,7 +22,7 @@ Agents: only use facts from this file or enapoint.com. Lines marked [ASK OWNER] 
 - POPS portable power station: 300 W to 3 kW output, up to 4 kWh; charges from solar, mains or a vehicle.
 - EV charging: AC, DC, hosted charging bays.
 - Founding 50 home system (same kit for every home): 10 kVA hybrid inverter, 15 kWh LiFePO4, 4.76 kWp solar (8 × 595 W), 2 smart meters with remote monitoring. Runs AC, fridge and freezer, water pump, lights, fans, TV, Wi-Fi, home office. Lease-to-own: 30% deposit, balance over 24 months, written agreement signed before install. Price: [ASK OWNER].
-- Warranty terms for every product: [ASK OWNER].
+- Warranty: batteries 5 years (/shop/terms). Every other product: [ASK OWNER].
 
 ## Selling rules
 - Buy online in naira or US dollars. Prices include Nigerian VAT. Delivery quoted separately and paid by the customer.
@@ -32,8 +32,7 @@ Agents: only use facts from this file or enapoint.com. Lines marked [ASK OWNER] 
 ## Prepaid metering (from /meter and /contact)
 - Customer enters meter number, receipt email, alert phone and an amount in naira. Presets: ₦1,000, ₦2,000, ₦5,000, ₦10,000, ₦20,000. Price is quoted against the meter's own tariff before payment.
 - Pay by card, bank transfer or USSD (Nigeria); card (US).
-- Token pushed to the meter over its network connection; credit applies within seconds. Offline meter: credit queued for up to 14 days.
-- Every purchase has a backup token (receipt page and receipt email).
+- **Delivery to a real meter is not proven yet (2026-12-22).** The live site takes no real money for units until it is. Do not claim credit "in seconds", a 14-day offline queue or a backup token.
 - The meter switches off only when credit runs out. "Check a meter" shows the last reading in kWh.
 - Register a meter at /register (about 2 minutes); operators bulk-register by CSV.
 - Backend: Acrel IoT EMS. Balance, load and energy over HTTPS or MQTT; tamper, reverse-flow and offline alarms; remote on/off, refresh, top-up; 90 days history per meter via API.
