@@ -121,3 +121,45 @@ test("an order paid with test money never gets a real token", async () => {
   await supplyWaiting();
   assert.equal(world.calls.filter((c) => c.url === "https://vtpass.com/api/pay").length, 0);
 });
+
+const { sessionCookie } = await import("../netlify/lib/auth.mts");
+const admin = (await import("../netlify/functions/admin-disco.mts")).default;
+const staff = async (body, signedIn = true) => {
+  process.env.ENA_ADMIN_PASSWORD = "unit";
+  const res = await admin(new Request("https://preview.test/api/admin/disco", {
+    method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: signedIn ? { cookie: sessionCookie().split(";")[0] } : {},
+  }));
+  return { http: res.status, ...(await res.json()) };
+};
+const makeStuck = (ref) => pg.query("UPDATE orders SET metadata = jsonb_set(metadata, '{disco,state}', '\"stuck\"') WHERE reference = $1", [ref]);
+
+test("the staff page needs a sign-in, says what is missing and never shows a key", async () => {
+  assert.equal((await staff(null, false)).http, 401);
+  assert.equal((await staff({ reference: "x" }, false)).http, 401);
+  Object.assign(process.env, { DISCO_FEE_NAIRA: "", VTPASS_API_KEY: "visible-key" });
+  const r = await staff();
+  assert.equal(r.on, false);
+  assert.deepEqual(r.checks.filter((c) => !c.ok).map((c) => c.name), ["Your fee"]);
+  assert.doesNotMatch(JSON.stringify(r), /visible-key/);
+});
+
+test("'Check and try again' finds a token that was already sold instead of buying another", async () => {
+  world.vtpass.answer = "timeout";
+  const { reference } = await post(init, purchase);
+  await pay(reference);
+  await makeStuck(reference);
+  assert.equal((await staff({ reference })).ok, true);
+  assert.equal((await receipt(reference)).disco.state, "delivered");
+  assert.equal(sold(), 1);
+});
+
+test("'Check and try again' buys once more only when nothing was sold", async () => {
+  world.vtpass.answer = "refused";
+  const { reference } = await post(init, purchase);
+  await pay(reference);
+  await makeStuck(reference);
+  world.vtpass.answer = "delivered";
+  await Promise.all([staff({ reference }), staff({ reference })]);
+  assert.equal((await receipt(reference)).disco.state, "delivered");
+  assert.equal(Object.keys(world.vtpass.sold).length, 1);
+});
