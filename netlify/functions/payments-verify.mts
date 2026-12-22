@@ -1,7 +1,8 @@
 import type { Config, Context } from "@netlify/functions";
 import { db, fail, json } from "../lib/http.mts";
-import { paystackSecret, settle, shapeOrder, shapeToken, type OrderRow, type TokenRow } from "../lib/payments.mts";
-import { fulfilSession } from "../lib/fulfil.mts";
+import { shapeOrder, shapeToken, type OrderRow, type TokenRow } from "../lib/payments.mts";
+import { fulfilPaystack, fulfilSession } from "../lib/fulfil.mts";
+import { paystackSecret, verifyTransaction } from "../lib/paystack.mts";
 import { shopKey, stripe } from "../lib/shop.mts";
 
 async function load(ref: string) {
@@ -30,24 +31,22 @@ export default async (_req: Request, context: Context) => {
     }
   }
 
-  // Ask Paystack directly rather than trusting the redirect back to us.
+  // Ask Paystack directly rather than trusting the redirect back to us. Paystack reports "abandoned" while the
+  // customer is still on its page and "failed" after a declined card, and either can still turn into a success on
+  // the same reference, so neither closes the order: a late payment must always find it open.
+  let declined = false;
   if (found.order.status === "pending" && found.order.provider === "paystack" && paystackSecret()) {
-    const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(ref)}`, {
-      headers: { authorization: `Bearer ${paystackSecret()}` },
-    }).catch(() => null);
-    const data = res?.ok ? await res.json().catch(() => null) : null;
-    const tx = data?.data;
-    if (tx?.status === "success" && Number(tx.amount) === found.order.amount_kobo && tx.currency === "NGN") {
-      await settle(found.order, "paystack", { via: "verify", id: tx.id, paidAt: tx.paid_at, channel: tx.channel }, String(tx.id));
+    const tx = await verifyTransaction(ref);
+    if (tx?.status === "success") {
+      await fulfilPaystack(found.order, tx, "verify").catch((e) => console.error("verify fulfil failed:", e instanceof Error ? e.message : e));
       found = (await load(ref))!;
-    } else if (tx && ["failed", "abandoned", "reversed"].includes(tx.status)) {
-      await db().sql`UPDATE orders SET status = 'failed' WHERE id = ${found.order.id} AND status = 'pending'`;
-      found = (await load(ref))!;
+    } else {
+      declined = tx?.status === "failed" || tx?.status === "reversed";
     }
   }
 
   return json({
-    status: found.order.status,
+    status: declined ? "failed" : found.order.status,
     order: shapeOrder(found.order),
     token: found.token ? shapeToken(found.token) : null,
   });

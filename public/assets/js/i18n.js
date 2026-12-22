@@ -10,6 +10,16 @@
 
   var D = {
     fr: {
+      "Where should we deliver?": "Où devons-nous livrer ?",
+      "Full name": "Nom complet",
+      "Email for the receipt": "E-mail pour le reçu",
+      "Phone": "Téléphone",
+      "Delivery address": "Adresse de livraison",
+      "State": "État",
+      "Terms": "Conditions",
+      "Cancel": "Annuler",
+      "Continue to payment": "Continuer vers le paiement",
+      "Naira orders are delivered in Nigeria. Delivery is quoted after you pay. No refunds; faulty items are replaced.": "Les commandes en nairas sont livrées au Nigéria. La livraison est chiffrée après le paiement. Aucun remboursement ; les articles défectueux sont remplacés.",
       "Qty": "Qté",
       "Quantity of {0}": "Quantité de {0}",
       "Buy {0}": "Acheter {0}",
@@ -108,6 +118,16 @@
       "{0} days ago": "il y a {0} jours"
     },
     ar: {
+      "Where should we deliver?": "إلى أين نرسل الطلب؟",
+      "Full name": "الاسم الكامل",
+      "Email for the receipt": "البريد الإلكتروني للإيصال",
+      "Phone": "الهاتف",
+      "Delivery address": "عنوان التسليم",
+      "State": "الولاية",
+      "Terms": "الشروط",
+      "Cancel": "إلغاء",
+      "Continue to payment": "المتابعة إلى الدفع",
+      "Naira orders are delivered in Nigeria. Delivery is quoted after you pay. No refunds; faulty items are replaced.": "تُسلَّم الطلبات بالنايرا داخل نيجيريا. يُحدَّد سعر التوصيل بعد الدفع. لا استرداد للمبالغ؛ وتُستبدل المنتجات المعيبة.",
       "Qty": "الكمية",
       "Quantity of {0}": "كمية {0}",
       "Buy {0}": "شراء {0}",

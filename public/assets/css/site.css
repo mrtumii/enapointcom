@@ -633,3 +633,8 @@ pre.card { white-space: pre; }
 .shop-card img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-s); background: var(--paper); }
 .shop-card .qty { display: flex; align-items: center; gap: 8px; font-size: var(--t-s); }
 .shop-card .qty select { width: auto; min-height: 44px; padding: 0 10px; font: inherit; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--white); color: var(--ink); }
+
+/* Delivery details before a naira payment (shop.js) */
+.shop-dialog { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 0; border-radius: var(--r-m); padding: clamp(18px, 5vw, 28px); background: var(--white); color: var(--ink); }
+.shop-dialog::backdrop { background: rgba(22, 24, 27, 0.55); }
+.shop-dialog .field { margin-bottom: 12px; }

@@ -1,20 +1,18 @@
 import type { Config } from "@netlify/functions";
-import { createHmac } from "node:crypto";
-import { sameSecret } from "../lib/auth.mts";
 import { db, fail, json } from "../lib/http.mts";
-import { logEvent, paystackSecret, settle, type OrderRow } from "../lib/payments.mts";
+import { fulfilPaystack } from "../lib/fulfil.mts";
+import { logEvent, type OrderRow } from "../lib/payments.mts";
+import { paystackSecret, validSignature, verifyTransaction } from "../lib/paystack.mts";
 import { settleReservation, type ReservationRow } from "../lib/founding50.mts";
 
-// Paystack signs the raw body with HMAC-SHA512 using the secret key. Nothing in the
-// body is trusted until that signature checks out.
+// Paystack webhook: https://www.enapoint.com/api/payments/webhook
+// Nothing in the body is trusted until its signature checks out, and the amount is then
+// read back from Paystack's own API before anything is marked paid.
 export default async (req: Request) => {
-  const secret = paystackSecret();
-  if (!secret) return fail("Online payments aren't switched on for this site.", 503);
+  if (!paystackSecret()) return fail("Online payments aren't switched on for this site.", 503);
 
   const raw = await req.text();
-  const signature = req.headers.get("x-paystack-signature") || "";
-  const expected = createHmac("sha512", secret).update(raw).digest("hex");
-  if (!signature || !sameSecret(signature, expected)) return fail("Invalid signature.", 401);
+  if (!validSignature(raw, req.headers)) return fail("Invalid signature.", 401);
 
   let event: { event?: string; data?: Record<string, any> };
   try {
@@ -26,25 +24,25 @@ export default async (req: Request) => {
   const ref = String(data.reference || "").slice(0, 40);
   const [order] = ref ? await db().sql<OrderRow>`SELECT * FROM orders WHERE reference = ${ref} LIMIT 1` : [];
   await logEvent(order ?? null, "paystack", `webhook:${event.event || "unknown"}`, { id: data.id, status: data.status, amount: data.amount });
+  if (event.event !== "charge.success") return json({ received: true });
 
   // Founding 50 reservations use F50- references and live in their own table.
-  if (!order && ref.startsWith("F50-")) {
-    const [r] = await db().sql<ReservationRow>`SELECT * FROM founding50_reservations WHERE reference = ${ref} LIMIT 1`;
-    if (event.event === "charge.success" && r) {
-      if (Number(data.amount) === Number(r.amount_minor) && data.currency === "NGN") await settleReservation(r.id, String(data.id));
-      else await logEvent(null, "paystack", "founding50-amount-mismatch", { reference: ref, expected: Number(r.amount_minor), received: data.amount });
-    }
-    return json({ received: true });
-  }
+  const [reservation] = !order && ref.startsWith("F50-")
+    ? await db().sql<ReservationRow>`SELECT * FROM founding50_reservations WHERE reference = ${ref} LIMIT 1` : [];
+  if (!order && !reservation) return json({ received: true });
 
-  if (event.event === "charge.success" && order) {
-    if (Number(data.amount) === order.amount_kobo && data.currency === "NGN") {
-      await settle(order, "paystack", { via: "webhook", id: data.id, paidAt: data.paid_at, channel: data.channel }, String(data.id));
-    } else {
-      await logEvent(order, "paystack", "amount-mismatch", { expected: order.amount_kobo, received: data.amount, currency: data.currency });
-    }
+  // An error here makes Paystack deliver the event again later.
+  const tx = await verifyTransaction(ref);
+  if (!tx) return fail("Couldn't confirm the payment with Paystack; please retry.", 503);
+  if (tx.status !== "success") return json({ received: true });
+
+  if (order) {
+    await fulfilPaystack(order, tx, "webhook");
+  } else if (Number(tx.amount) === Number(reservation.amount_minor) && tx.currency === "NGN") {
+    await settleReservation(reservation.id, String(tx.id));
+  } else {
+    await logEvent(null, "paystack", "founding50-amount-mismatch", { reference: ref, expected: Number(reservation.amount_minor), received: tx.amount });
   }
-  // Always acknowledge a correctly signed event so the provider stops retrying.
   return json({ received: true });
 };
 
