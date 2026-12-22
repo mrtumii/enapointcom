@@ -1,6 +1,6 @@
 import type { Config, Context } from "@netlify/functions";
 import { json } from "../lib/http.mts";
-import { provider, TOPUP_AMOUNTS } from "../lib/payments.mts";
+import { topupProvider, TOPUP_AMOUNTS } from "../lib/payments.mts";
 import {
   MAX_MINOR, MAX_QUANTITY, NGN_PER_USD, POLICY, canBuy, checkoutEnabled, config as shop, defaultCurrency, isTestKey, products, unitMinor,
 } from "../lib/shop.mts";
@@ -20,7 +20,7 @@ export default async (_req: Request, context: Context) => {
     maxQuantity: MAX_QUANTITY,
     collection: shop.collection,
     policy: POLICY,
-    topups: { provider: provider(), amounts: TOPUP_AMOUNTS },
+    topups: { provider: topupProvider(), amounts: TOPUP_AMOUNTS },
     products: products().map((p) => {
       const { sku: _sku, ...shown } = p;
       return {

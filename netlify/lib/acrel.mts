@@ -123,6 +123,13 @@ export const HISTORY_DAYS = 90;
 
 export const acrelConfigured = () => Boolean(env("ACREL_LOGIN_NAME") && env("ACREL_PASSWORD"));
 
+/**
+ * True when a paid top-up can be sent to a meter without staff doing it by hand:
+ * the Acrel login is set, the tenant's top-up method has been confirmed
+ * (ACREL_VEND_METHOD) and the owner has switched it on (ACREL_AUTO_VEND=true).
+ */
+export const autoVendReady = () => acrelConfigured() && Boolean(env("ACREL_VEND_METHOD")) && env("ACREL_AUTO_VEND") === "true";
+
 const base = () => env("ACREL_API_BASE", "https://iot.acrel-eem.com/basic/prepayment").replace(/\/+$/, "");
 
 /** AES-128-CBC with zero padding, Base64 output (Acrel Appendix 3). */
