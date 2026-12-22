@@ -1,0 +1,18 @@
+# iPhone app 1.0.0, 2026-12-22
+
+Run with `npm test` in `ena-point-app/ios`. The app's real screens ran against the website's real functions, with a fake Paystack, supplier and meter service and a stand-in for the iPhone. Meters, names and orders in the pictures are made up.
+
+| Check | Result |
+|---|---|
+| Buy units: name check, pay, wait, delivered, share, get a case number | Pass |
+| A double tap on Pay makes one order | Pass |
+| Paid, but the meter can't be reached: says waiting, never delivered | Pass |
+| Orders are still there after closing the app | Pass |
+| Units switched off on the server: nothing to buy, and the app says why | Pass |
+| Unknown meter, wrong amount, no signal: explained, no payment page opens | Pass |
+| Disco token shows only once delivered | Pass |
+| Naira product order with delivery details, amount set by the server | Pass |
+| Register a meter, write to us, clear the phone | Pass |
+| 320 px wide: no sideways scroll, controls at least 44 px tall | Pass |
+
+**Not tested:** a real iPhone, the real Paystack or Stripe page inside the app, a real meter, dollar orders inside the app.

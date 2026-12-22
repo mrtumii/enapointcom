@@ -1,6 +1,6 @@
 # AGENTS.md: rules every agent reads first
 
-Project: **Enapoint**, the website and web checkout at www.enapoint.com (this repository), and later **ENA Point**, the iOS app (`ios/`, not started).
+Project: **Enapoint**, the website and web checkout at www.enapoint.com (this repository), and **ENA Point**, the iPhone app (`ios/`).
 Two jobs: (1) buy power units for an ENA prepaid meter, (2) buy Ena Plus products.
 Payments: Paystack for naira, Stripe for US dollars. Source of truth for facts: https://www.enapoint.com and `facts.md`.
 Owner and approver: Yusuf Tumi Abubakar. Agents draft; the owner approves.
@@ -41,7 +41,10 @@ Owner and approver: Yusuf Tumi Abubakar. Agents draft; the owner approves.
 9. Disco tokens: sold only when `discoEnabled()` says so (a supplier, a fee set by the owner, and test or live on both sides). A purchase whose result is unknown is asked about, never sent again. See `disco.md`.
 10. Prices are in naira or US dollars and include Nigerian VAT.
 
-## 4. Apple rules (when the iOS app starts)
+## 4. Apple rules (the iPhone app)
+- The server decides what is on sale (`/api/shop`). The app never offers units or Disco tokens the server hasn't switched on.
+- Only the owner sends a build to TestFlight or submits it. `ios/README.md` has the steps.
+- When the app or site collects something new, change `ios/ios/App/App/PrivacyInfo.xcprivacy`, `site/pages/privacy.html` and the App Store answers together.
 - Power and hardware are used outside the app, so App Store guideline 3.1.3(e) applies: use Paystack, not in-app purchase.
 - Never sell anything used inside the app (premium features, subscriptions) through Paystack.
 - Privacy labels must match exactly what we collect: phone, email, meter number, delivery address, payment status. Nigerian data is handled under the NDPR/NDPA; deletion requests go to info@enapoint.com.
@@ -90,5 +93,6 @@ ena-point-app/
   scripts/                review collector
   taste/                  screenshots the owner likes
   logbook.md              one line per run
-  ios/, backend/          the iOS app, not started
+  ios/                    the iPhone app; its README has the App Store steps
+  backend/                empty
 ```
