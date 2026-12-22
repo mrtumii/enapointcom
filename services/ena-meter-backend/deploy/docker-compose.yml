@@ -1,0 +1,93 @@
+# The meter service on one server: API (https), MQTT broker (TLS), database and nightly backups.
+# Use ./ena to run it. Settings and passwords are in .env, which ./ena setup writes.
+name: ena-meters
+
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
+services:
+  app:
+    build: ..
+    image: ena-meter-backend
+    init: true
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 8080
+      DATABASE_URL: postgres://ena:${POSTGRES_PASSWORD:?run ./ena setup first}@db:5432/ena_meters
+      MQTT_BROKER_PORT: 0
+      MQTTS_PORT: 8883
+      # Caddy gets and renews this certificate; the broker picks up each renewal by itself.
+      MQTT_TLS_CERT_FILE: ${MQTT_CERT_DIR:-/caddy/caddy/certificates/acme-v02.api.letsencrypt.org-directory}/${MQTT_DOMAIN}/${MQTT_DOMAIN}.crt
+      MQTT_TLS_KEY_FILE: ${MQTT_CERT_DIR:-/caddy/caddy/certificates/acme-v02.api.letsencrypt.org-directory}/${MQTT_DOMAIN}/${MQTT_DOMAIN}.key
+    ports: ["8883:8883"]
+    volumes: ["caddy_data:/caddy:ro"]
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [web, data]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+    logging: *logs
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+      MQTT_DOMAIN: ${MQTT_DOMAIN}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [web]
+    logging: *logs
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ena
+      POSTGRES_DB: ena_meters
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["db_data:/var/lib/postgresql/data"]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ena", "-d", "ena_meters"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logs
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ena
+      PGDATABASE: ena_meters
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["./backups:/backups", "./backup.sh:/backup.sh:ro"]
+    entrypoint: ["sh", "/backup.sh", "daily"]
+    init: true
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [data]
+    logging: *logs
+
+networks:
+  web:
+  data:
+    internal: true # the database can't be reached from the internet
+
+volumes:
+  db_data:
+  caddy_data:
+  caddy_config:

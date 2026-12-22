@@ -6,7 +6,7 @@ RS485 (Modbus-RTU) meters work through any RS485-to-Modbus-TCP converter. List e
 
 ## Set up a site
 
-1. **Register the gateway** on enapoint.com (`POST /api/admin/gateways`) and copy the `mqtt_password` it returns.
+1. **Register the gateway** on enapoint.com (`./ena gateway <gatewaySn>` on the server, or `POST /api/admin/gateways`) and copy the `mqtt_password` it returns.
 2. **Register each meter** with `gateway_sn` set to this gateway and `meter_sn` set to the `meterSn` you use in `config.json`.
 3. **Fill in the register map.** Copy `register-maps/acrel-meter.template.json` for your meter model. Then fill each `address`, `type`, `scale` and the `relay` values from that model's **Acrel Modbus communication manual**.
    - The Acrel IoT EMS document does not contain these addresses.

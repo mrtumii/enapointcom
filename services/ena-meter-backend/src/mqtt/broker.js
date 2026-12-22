@@ -54,7 +54,8 @@ export async function startBroker({ cfg, repo, ingest, commands, logger = consol
     (async () => {
       const pass = password ? password.toString('utf8') : '';
       if (cfg.acrelUsername && username === cfg.acrelUsername) {
-        if (!safeEqual(pass, cfg.acrelPassword)) return false;
+        // No password set means the login is off, not open: this login can report readings for every meter.
+        if (!cfg.acrelPassword || !safeEqual(pass, cfg.acrelPassword)) return false;
         client.ena = { role: 'acrel' };
         return true;
       }
@@ -121,14 +122,42 @@ export async function startBroker({ cfg, repo, ingest, commands, logger = consol
     servers.push(s);
     logger.info?.(`[broker] MQTT listening on ${cfg.host}:${s.address().port}`);
   }
+  // The certificate may not exist yet on a new server, and it is replaced every few weeks.
+  // So look for it regularly: start listening once it is there, and use a renewed one
+  // without dropping the gateways that are connected.
+  let tlsTimer = null;
   if (cfg.tlsPort && cfg.tlsKeyFile && cfg.tlsCertFile) {
-    const s = tls.createServer({ key: fs.readFileSync(cfg.tlsKeyFile), cert: fs.readFileSync(cfg.tlsCertFile) }, broker.handle);
-    await new Promise((r) => s.listen(cfg.tlsPort, cfg.host, r));
-    servers.push(s);
-    logger.info?.(`[broker] MQTTS listening on ${cfg.host}:${cfg.tlsPort}`);
-  }
-
-  if (!servers.length) logger.warn?.('[broker] no MQTT listener: set MQTT_TLS_KEY_FILE and MQTT_TLS_CERT_FILE (or MQTT_BROKER_PORT on a private network)');
+    let server = null;
+    let loaded = '';
+    const checkCertificate = async () => {
+      try {
+        const options = { key: fs.readFileSync(cfg.tlsKeyFile), cert: fs.readFileSync(cfg.tlsCertFile) };
+        const found = `${options.key}${options.cert}`;
+        if (found === loaded) return;
+        if (server) {
+          server.setSecureContext(options);
+          logger.info?.('[broker] MQTTS certificate renewed');
+        } else {
+          const s = tls.createServer(options, broker.handle);
+          await new Promise((resolve, reject) => { s.once('error', reject); s.listen(cfg.tlsPort, cfg.host, resolve); });
+          server = s;
+          servers.push(s);
+          logger.info?.(`[broker] MQTTS listening on ${cfg.host}:${s.address().port}`);
+        }
+        loaded = found;
+      } catch (err) {
+        logger.warn?.(`[broker] MQTTS certificate or port not ready, trying again: ${err.message}`);
+      }
+    };
+    await checkCertificate();
+    let checking = false;
+    tlsTimer = setInterval(() => {
+      if (checking) return;
+      checking = true;
+      checkCertificate().finally(() => { checking = false; });
+    }, cfg.tlsCheckMs || 30000);
+    tlsTimer.unref();
+  } else if (!servers.length) logger.warn?.('[broker] no MQTT listener: set MQTT_TLS_KEY_FILE and MQTT_TLS_CERT_FILE (or MQTT_BROKER_PORT on a private network)');
 
   const publish = (gatewaySn, payload) => new Promise((resolve, reject) => {
     broker.publish({ cmd: 'publish', topic: `ena/v1/${gatewaySn}/cmd`, payload: Buffer.from(JSON.stringify(payload)), qos: 1, retain: false, dup: false },
@@ -141,6 +170,7 @@ export async function startBroker({ cfg, repo, ingest, commands, logger = consol
     servers,
     port: servers[0]?.address().port,
     close: async () => {
+      clearInterval(tlsTimer);
       await Promise.all(servers.map((s) => new Promise((r) => s.close(() => r()))));
       await new Promise((r) => broker.close(() => r()));
     },
