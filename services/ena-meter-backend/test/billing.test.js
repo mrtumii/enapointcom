@@ -104,3 +104,31 @@ test('unregistered meters are stored but not billed', async () => {
   assert.equal(out.status, 'unregistered');
   assert.equal(repo.readings.at(-1).meter_id, null);
 });
+
+test('website credit: idempotent, checked, and repeated until the meter confirms power', async () => {
+  const repo = new MemoryRepo();
+  const m = await repo.createMeter({ meter_no: 'G1_1', gateway_sn: 'G1', meter_sn: '1', currency: 'NGN', tariff_per_kwh: 250, low_credit_kwh: 1 });
+  Object.assign(repo.meters[0], { relay_state: 'off', auto_cut: true, last_epi: 10 });
+  let status = 'sent';
+  const sent = [];
+  const commands = { switchMethod: 'FORCESWITCH', setRelay: async (meter, on) => { sent.push(on); return { status, transport: 'mqtt' }; } };
+  const billing = new BillingService({ repo, commands, logger: silent });
+  const order = { reference: 'ENA-ORDER1', kwh: 17.368, amount: 5000, currency: 'NGN' };
+
+  // The gateway never acknowledges: the credit counts once, but the order isn't finished.
+  const first = await billing.creditOrder(m.id, order);
+  assert.deepEqual([first.status, first.applied], ['credited', false]);
+  assert.equal(repo.meters[0].relay_state, 'off');
+  assert.equal(repo.meters[0].auto_cut, true);
+
+  // The website repeats the call and this time the meter confirms.
+  status = 'acked';
+  const second = await billing.creditOrder(m.id, order);
+  assert.deepEqual([second.status, second.applied], ['already_credited', true]);
+  assert.equal(repo.meters[0].relay_state, 'on');
+  assert.equal(repo.meters[0].balance_kwh, 17.368);
+  assert.deepEqual(sent, [true, true]);
+
+  assert.equal((await billing.creditOrder(m.id, { ...order, kwh: 99 })).status, 'reference_conflict');
+  assert.equal(repo.meters[0].balance_kwh, 17.368);
+});

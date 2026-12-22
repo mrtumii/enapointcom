@@ -38,6 +38,20 @@ export class CommandRouter {
   }
 
   /**
+   * Why prepaid credit can't be enforced on this meter yet, or '' when it can: units may
+   * only be sold once the meter reports its energy and its relay can be switched.
+   */
+  async notReady(meter) {
+    if (!meter.active) return 'inactive';
+    if (meter.last_epi === null || meter.last_epi === undefined) return 'no_energy_reading';
+    const gw = await this.repo.getGateway(meter.gateway_sn);
+    const transport = gw?.transport || this.defaultTransport;
+    if (transport === 'acrel_http') return this.acrel?.enabled ? '' : 'relay_control_off';
+    if (!gw || !this.publish) return 'gateway_not_connected';
+    return '';
+  }
+
+  /**
    * Send one command. Resolves { status: 'acked' | 'sent' | 'dry_run', transport }.
    * 'sent' means published over MQTT but not acknowledged within the timeout; a late ack updates the record.
    * Rejects with CommandError when the gateway or Acrel reports a failure.

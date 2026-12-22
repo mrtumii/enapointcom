@@ -27,7 +27,7 @@ export default async (req: Request) => {
   const [meter] = await sql<{ status: string; tariff_kobo_per_kwh: number; acrel_meter_sn: string | null; acrel_gateway_sn: string | null }>`
     SELECT status, tariff_kobo_per_kwh, acrel_meter_sn, acrel_gateway_sn FROM meters WHERE meter_number = ${meterNumber} LIMIT 1`;
   if (!meter) return fail("We couldn't find that meter. Please register it first at enapoint.com/register.", 404);
-  const blocked = topupBlock(meter);
+  const blocked = await topupBlock(meterNumber, meter);
   if (blocked) return fail(blocked, 409);
 
   const quote = price(Math.round(amountNaira * 100), meter.tariff_kobo_per_kwh);

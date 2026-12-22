@@ -203,6 +203,22 @@ export function createApp({ config, repo, ingest, billing, payments, commands, l
     const out = await billing.setRelay(m, action === 'on', 'manual');
     return out.ok ? ok(res, out) : fail(res, 502, '10023', out.error);
   }));
+  // www.enapoint.com sells units: it asks "ready" before taking a payment and posts "credit" after one.
+  admin.get('/meters/:number/ready', wrap(async (req, res) => {
+    const m = await loadMeter(req, res); if (!m) return;
+    const reason = await commands.notReady(m);
+    ok(res, { ready: !reason, reason });
+  }));
+  admin.post('/meters/:number/credit', wrap(async (req, res) => {
+    const m = await loadMeter(req, res); if (!m) return;
+    const { reference, amount, currency } = req.body || {};
+    const kwh = Number(req.body?.kwh);
+    if (!/^[A-Za-z0-9-]{6,64}$/.test(reference || '')) return fail(res, 400, '10017', 'reference is required');
+    if (!(kwh > 0) || kwh > 100000) return fail(res, 400, '10017', 'kwh must be greater than 0');
+    const out = await billing.creditOrder(m.id, { reference, kwh, amount: Number(amount) || null, currency: currency || null });
+    if (out.status === 'reference_conflict') return fail(res, 409, '10003', 'This reference was already used for a different top-up');
+    ok(res, { status: out.status, balance_kwh: out.meter.balance_kwh, applied: out.applied, relay: out.relay });
+  }));
   admin.post('/meters/:number/adjust', wrap(async (req, res) => {
     const m = await loadMeter(req, res); if (!m) return;
     if (!Number.isFinite(Number(req.body.kwh)) || !req.body.note) return fail(res, 400, '10017', 'kwh and note are required');

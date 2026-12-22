@@ -44,7 +44,7 @@ Acrel needs one of these two ways to deliver data to us. HTTP is simpler. Use MQ
 
 ## 2. Questions to settle with Acrel
 
-1. **Credit on the meter.** The document has no recharge or top-up method. Is there one, and if so what are its `method` and `value`? Until there is, we keep the balance on our platform (section 4).
+1. **Credit on the meter.** The document has no recharge or top-up method, so we keep the balance on our platform (section 4). `SaleMoney` appears only as a reading field, with no unit. Ask Acrel to put the meters in a mode where only our relay commands cut the power; otherwise a meter with its own prepaid credit at zero could switch off a customer we have credited.
 2. **Time zone of `createTime`.** It is sent without a zone (`2022-07-08 16:55:00`). Confirm the zone and set `ACREL_TIME_OFFSET`.
 3. **Which relay method our meter models use:** `FORCESWITCH` (commercial prepaid) or `SWITCH` (intelligent micro-break) → `ACREL_SWITCH_METHOD`. Also confirm that `ForceSwitch: 1` closes the relay (power on) and `0` opens it.
 4. **Which fields each model sends.** We bill from `EPI` (positive total active energy, kWh) and read `SwitchSta` (0 on, 1 off) when present.
@@ -104,6 +104,15 @@ All replies use Acrel's envelope: `{"success":"1"|"0","errorCode":"","errorMsg":
 
 **Payment webhooks.** Point Paystack to `https://api.enapoint.com/webhooks/paystack` and Stripe to `https://api.enapoint.com/webhooks/stripe` (event `checkout.session.completed`). Signatures are checked (HMAC-SHA512 for Paystack, `Stripe-Signature` for Stripe), and the amount and currency must match the pending top-up.
 
+### Units sold on www.enapoint.com
+
+The website takes the payment and this service holds the credit. On Netlify set `ENA_METER_BACKEND_URL` (this service's `https://` address) and `ENA_METER_BACKEND_KEY` (its `ADMIN_API_KEY`). Setting both opens top-ups for real money.
+
+1. Register the meter here with `display_number` equal to the meter number on the website, and mark it verified on the website.
+2. Before a payment the website calls `ready`. It is refused until the meter has sent an `EPI` reading and its relay can be switched.
+3. After a payment the website calls `credit` with the order reference. Repeating the call never adds the units twice, so the website retries every two minutes for up to 14 days.
+4. An order counts as delivered once the credit is added and, if the power was off, the meter has confirmed it is back on (Acrel's cloud: once Acrel has accepted the command).
+
 ## 6. Operator API
 
 Send the header `x-api-key: <ADMIN_API_KEY>` with every call.
@@ -118,6 +127,8 @@ Send the header `x-api-key: <ADMIN_API_KEY>` with every call.
 | `GET /api/admin/meters/:number/readings?from&to&limit` | Readings |
 | `GET /api/admin/meters/:number/events` | Alarms |
 | `POST /api/admin/meters/:number/control` | `{action: "on" \| "off" \| "refresh"}` |
+| `GET /api/admin/meters/:number/ready` | Whether units can be sold: `{ready, reason}` |
+| `POST /api/admin/meters/:number/credit` | Add a paid website order `{reference, kwh, amount, currency}`; safe to repeat |
 | `POST /api/admin/meters/:number/adjust` | `{kwh, note}` manual correction |
 
 ## 7. Acrel error codes worth handling

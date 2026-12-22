@@ -82,6 +82,20 @@ test('end to end: register, ingest, top up via Paystack webhook', async () => {
     const adj = await call('POST', '/api/admin/meters/45128890231/adjust', { kwh: -1.5, note: 'meter test' }, ADMIN);
     assert.equal(adj.body.data.balance_kwh, 18.5);
 
+    // www.enapoint.com: ready check before a payment, credit after it.
+    const path = '/api/admin/meters/45128890231';
+    assert.equal((await call('POST', `${path}/credit`, { reference: 'ENA-ORDER1', kwh: 5 })).status, 401);
+    assert.deepEqual((await call('GET', `${path}/ready`, undefined, ADMIN)).body.data, { ready: true, reason: '' });
+    acrel.enabled = false;
+    assert.deepEqual((await call('GET', `${path}/ready`, undefined, ADMIN)).body.data, { ready: false, reason: 'relay_control_off' });
+    acrel.enabled = true;
+    assert.equal((await call('POST', `${path}/credit`, { reference: 'ENA-ORDER1', kwh: -5 }, ADMIN)).status, 400);
+    const order = { reference: 'ENA-ORDER1', kwh: 5, amount: 1250, currency: 'NGN' };
+    assert.equal((await call('POST', `${path}/credit`, order, ADMIN)).body.data.status, 'credited');
+    assert.equal((await call('POST', `${path}/credit`, order, ADMIN)).body.data.status, 'already_credited');
+    assert.equal(repo.meters[0].balance_kwh, 23.5);
+    assert.equal((await call('POST', `${path}/credit`, { ...order, kwh: 6 }, ADMIN)).status, 409);
+
     assert.equal((await call('POST', '/ingest/acrel/s3cret/realtime', '{not json')).status, 400);
   } finally {
     server.close();

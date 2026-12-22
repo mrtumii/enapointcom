@@ -1,6 +1,7 @@
 import type { Config, Context } from "@netlify/functions";
 import { actorName, allows, guard, identify } from "../lib/auth.mts";
 import { db, fail, json, readBody } from "../lib/http.mts";
+import { backendMeter } from "../lib/meter-backend.mts";
 import { ACTIONS, AcrelError, FIELD_META, acrelConfigured, normaliseSn, runCommand, type Action } from "../lib/acrel.mts";
 
 type Snapshot = { meter_sn: string; meter_no: string; gateway_sn: string; state: string; metrics: Record<string, unknown>; read_at: string; updated_at: string | Date };
@@ -87,11 +88,20 @@ export default async (req: Request, context: Context) => {
   if (path.endsWith("/live")) {
     const caller = req.headers.get("authorization") ? await guard(req, "read") : await identify(req);
     if (caller instanceof Response) return caller;
+    // Where the meter service holds the credit, its balance is the one that counts.
+    const held = link ? await backendMeter(link.meter_number) : null;
+    if (!snap && held?.last_seen_at) {
+      const fresh = Date.now() - new Date(held.last_seen_at).getTime() < STALE_MS;
+      return json({ meterNumber: link!.meter_number, live: {
+        meterSn: sn, online: held.comm_state === "ONLINE" && fresh, state: held.comm_state ?? "", readAt: held.last_seen_at, updatedAt: held.last_seen_at,
+        remainingKwh: held.balance_kwh, energyKwh: held.last_epi, powerKw: null,
+      } });
+    }
     if (!snap) {
       return fail(link ? "This meter is registered but hasn't reported any live data yet." : "No live data for that meter number.", 404);
     }
     const full = caller && allows(caller, "read");
-    return json({ meterNumber: link?.meter_number ?? null, live: full ? fullView(snap) : publicView(snap) });
+    return json({ meterNumber: link?.meter_number ?? null, live: { ...(full ? fullView(snap) : publicView(snap)), ...(held ? { remainingKwh: held.balance_kwh } : {}) } });
   }
 
   if (path.endsWith("/readings")) {

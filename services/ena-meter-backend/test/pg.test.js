@@ -44,9 +44,15 @@ test('PostgreSQL repository end to end', { skip: !url && 'set TEST_DATABASE_URL 
     assert.equal(after.relay_state, 'off');
     assert.equal(after.auto_cut, true);
 
+    // Website order: the unique reference holds under simultaneous calls.
+    const order = { reference: 'ENA-WEB001', kwh: 3, amount: 750, currency: 'NGN' };
+    const runs = await Promise.all([1, 2, 3, 4].map(() => billing.creditOrder(m.id, order)));
+    assert.deepEqual(runs.map((x) => x.status).sort(), ['already_credited', 'already_credited', 'already_credited', 'credited']);
+    assert.equal((await repo.findMeter('G1_1')).balance_kwh, 2);
+
     const report = await repo.stationReport(st.id, new Date('2020-01-01'), new Date('2100-01-01'));
-    assert.deepEqual({ ...report }, { meters: 1, kwh_consumed: 5, kwh_sold: 4, revenue: 1000, currencies: 'NGN' });
-    assert.equal((await repo.listLedger(m.id)).length, 3);
+    assert.deepEqual({ ...report }, { meters: 1, kwh_consumed: 5, kwh_sold: 7, revenue: 1000, currencies: 'NGN' });
+    assert.equal((await repo.listLedger(m.id)).length, 4);
     assert.equal((await repo.listReadings(m.id, new Date('2020-01-01'), new Date('2100-01-01'))).length, 3);
   } finally {
     await repo.close();
