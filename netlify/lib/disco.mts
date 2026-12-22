@@ -163,6 +163,29 @@ export async function supplyWaiting(): Promise<number> {
   return orders.length;
 }
 
+/**
+ * Staff's "Check and try again" on an order that needs a person. VTpass is always asked about the last purchase
+ * first, and a new one is sent only when it says that one sold nothing, so this can't buy a token twice.
+ */
+export async function recheck(order: OrderRow): Promise<"delivered" | "trying" | "unknown" | "refused"> {
+  const s = supplyOf(order);
+  if (order.status !== "paid" || !discoEnabled() || Boolean(order.metadata?.live) !== vtpassLive()) return "refused";
+  if (s.state === "delivered") return "delivered";
+  if (s.state !== "stuck") return "trying";
+  const last = await requery(s.requestId!);
+  if (last.state === "unknown" && last.code !== "015") return "unknown";
+  const open = await move(order, "stuck", { state: "buying", checkedAt: now() });
+  if (!open) return "trying";
+  await logEvent(order, "console", "disco-recheck", { requestId: s.requestId, answer: last.state });
+  if (last.state === "delivered") await finish(open, last);
+  else {
+    const again = await move(open, "buying", { state: "queued", refusals: 0 });
+    if (again) await supply(again);
+  }
+  const [after] = await db().sql<OrderRow>`SELECT * FROM orders WHERE id = ${order.id}`;
+  return supplyOf(after).state === "delivered" ? "delivered" : "trying";
+}
+
 /** What the receipt page shows. */
 export function shapeSupply(o: OrderRow) {
   const s = supplyOf(o);

@@ -36,10 +36,11 @@ NERC's May 2025 guidelines let Discos collect only through providers with a CBN 
 **Before selling:** get the supplier to confirm in writing that its licence covers ENA reselling on our own website, in which states, and what ENA must hold itself.
 
 ## Switching it on (owner)
-1. Open a VTpass sandbox account and make API keys.
+1. Open a VTpass sandbox account. In its profile, tick the electricity companies under Product Settings (all are off at first), then make keys under API Keys with the type "API keys". The live account needs the same two steps.
 2. In Netlify, for Deploy Previews only: `VTPASS_API_KEY`, `VTPASS_SECRET_KEY`, `VTPASS_PUBLIC_KEY`, `DISCO_FEE_NAIRA`, with the Paystack test key. We test on a preview.
 3. Get the written confirmation above. Open a VTpass live account, ask its support for API access, and fund the wallet.
 4. For Production: the live keys, `VTPASS_LIVE` = `true`, the fee, and the live Paystack key. Mark the keys secret.
-5. Buy one ₦1,000 token for your own meter before telling anyone.
+5. Open the staff console, Disco tokens. Every line should be ready and it should say "On, real money". The same page shows the wallet and any order that needs a person.
+6. Buy one ₦1,000 token for your own meter before telling anyone.
 
 `[ASK OWNER: what happens to the money when a token can never be supplied: back to the bank, or something else?]`
