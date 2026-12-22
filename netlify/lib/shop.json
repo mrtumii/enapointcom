@@ -1,7 +1,9 @@
 {
-  "_readme": "The shop catalogue. /products, /shop and the Stripe checkout all read this file, so the price shown is the price charged. priceNgn is whole naira INCLUDING Nigerian VAT. The US dollar price is always ROUND(priceNgn / ngnPerUsd); change ngnPerUsd to re-price every product in dollars. mode 'buy' can be paid for online; 'quote' goes to the contact form. westAfricaOnly limits delivery to West African countries. sku links the product to its stock_items row, which is decremented when an order is paid.",
+  "_readme": "The shop catalogue. /products, /shop and the Stripe checkout all read this file, so the price shown is the price charged. priceNgn is whole naira INCLUDING Nigerian VAT. The US dollar price is always ROUND(priceNgn / ngnPerUsd); change ngnPerUsd to re-price every product in dollars. mode 'buy' can be paid for online; 'quote' goes to the contact form. westAfricaOnly limits delivery to West African countries. sku links the product to its stock_items row, which is decremented when an order is paid. stripeProduct adopts a Product that was created by hand in the Stripe Dashboard; the catalogue sync (netlify/lib/stripe-catalogue.mts) creates every other Stripe Product and Price from this file.",
   "ngnPerUsd": 1470,
   "ngnPerUsdNote": "Parallel-market rate of 4 December 2026",
+  "stripeAccount": "acct_1UjqGkLO3aLwlLUr",
+  "stripeAccountNote": "The Stripe account (ENA POINT) the catalogue is synced to. The sync does nothing if ENA_STRIPE_SECRET_KEY belongs to another account.",
   "collection": "Collect from ENA, Eterna Station, Apo Gudu, Abuja",
   "products": [
     {
@@ -14,7 +16,8 @@
       "mode": "buy",
       "description": "Home Essential. 1 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty. Ex-warehouse Abuja; installation quoted separately.",
       "image": "battery",
-      "westAfricaOnly": true
+      "westAfricaOnly": true,
+      "stripeProduct": "prod_VlO5khjDvPpTSO"
     },
     {
       "id": "battery-2-5kwh",
@@ -26,7 +29,8 @@
       "mode": "buy",
       "description": "Home Essential. 2.5 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty. Ex-warehouse Abuja; installation quoted separately.",
       "image": "battery",
-      "westAfricaOnly": true
+      "westAfricaOnly": true,
+      "stripeProduct": "prod_VlO7pxCZdZFpXq"
     },
     {
       "id": "battery-5kwh",
@@ -38,7 +42,8 @@
       "mode": "buy",
       "description": "Home. 5 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty. Ex-warehouse Abuja; installation quoted separately.",
       "image": "battery",
-      "westAfricaOnly": true
+      "westAfricaOnly": true,
+      "stripeProduct": "prod_VlOJivgtkgxJt1"
     },
     {
       "id": "battery-10kwh",
@@ -50,7 +55,8 @@
       "mode": "buy",
       "description": "Home+. 10 kWh LiFePO4 battery with smart BMS. 6,000+ cycles, 95% depth of discharge, 5-year warranty. Ex-warehouse Abuja; installation quoted separately.",
       "image": "battery",
-      "westAfricaOnly": true
+      "westAfricaOnly": true,
+      "stripeProduct": "prod_VlOMjRi72Fah1Y"
     },
     {
       "id": "battery-15kwh",

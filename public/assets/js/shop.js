@@ -1,4 +1,5 @@
-// Catalogue cards with "Buy now" on /products#catalogue and /shop, and the
+// Catalogue cards with "Add to basket" / "Buy now" and the basket on
+// /products#catalogue and /shop, and the
 // payment check on /shop/thank-you. Prices and the charged amount always come from
 // the server; this file only displays them.
 (function () {
@@ -28,7 +29,35 @@
     if (message) error.scrollIntoView({ block: "center" });
   }
 
-  var state = { data: null, currency: "USD" };
+  var state = { data: null, currency: "USD", cart: [] };
+
+  // The basket lives in this browser only: [{ id, qty }]. Prices are looked up from
+  // the catalogue each time, and the server prices the order again at checkout.
+  var CART = "ena_cart";
+  function loadCart() {
+    try { var c = JSON.parse(localStorage.getItem(CART) || "[]"); return Array.isArray(c) ? c : []; } catch (e) { return []; }
+  }
+  function saveCart() { try { localStorage.setItem(CART, JSON.stringify(state.cart)); } catch (e) { /* private mode */ } }
+  function byId(id) { return state.data.products.filter(function (p) { return p.id === id; })[0]; }
+  function cleanCart() {
+    var max = state.data.maxQuantity, seen = {};
+    state.cart = state.cart.filter(function (l) {
+      var p = l && byId(l.id);
+      if (!p || !p.buyable || seen[l.id]) return false;
+      seen[l.id] = true;
+      l.qty = Math.max(1, Math.min(max, parseInt(l.qty, 10) || 1));
+      return true;
+    }).slice(0, state.data.maxCartLines || 15);
+  }
+  function addToCart(id, qty) {
+    var max = state.data.maxQuantity, line = state.cart.filter(function (l) { return l.id === id; })[0];
+    if (line) line.qty = Math.min(max, line.qty + qty); else state.cart.push({ id: id, qty: Math.min(max, qty) });
+    cleanCart(); saveCart();
+  }
+  function cartTotal(c) {
+    return state.cart.reduce(function (n, l) { var p = byId(l.id); return n + (p ? priceOf(p, c) * l.qty : 0); }, 0);
+  }
+  function cartCount() { return state.cart.reduce(function (n, l) { return n + l.qty; }, 0); }
 
   function priceOf(p, c) { return c === "NGN" ? p.priceNgn : p.priceUsd; }
 
@@ -39,7 +68,8 @@
     var action;
     if (p.buyable) {
       action = '<label class="qty">' + t("Qty") + ' <select data-qty aria-label="' + esc(t("Quantity of {0}", p.name)) + '">' + options + "</select></label>" +
-        '<button class="btn" type="button" data-buy="' + esc(p.id) + '" aria-label="' + esc(t("Buy {0}", p.name)) + '">' + t("Buy now") + "</button>";
+        '<span class="shop-buttons"><button class="btn" type="button" data-add="' + esc(p.id) + '" aria-label="' + esc(t("Add {0} to basket", p.name)) + '">' + t("Add to basket") + "</button>" +
+        '<button class="btn ghost" type="button" data-buy="' + esc(p.id) + '" aria-label="' + esc(t("Buy {0}", p.name)) + '">' + t("Buy now") + "</button></span>";
     } else if (priced) {
       action = '<span class="tiny">' + t("Online payment coming soon") + '</span><a class="btn ghost" href="' + prefix + "/contact?topic=sales&product=" + encodeURIComponent(p.name) + '">' + t("Request a quote") + "</a>";
     } else {
@@ -52,7 +82,7 @@
         : t("Orders above {0} units are charged in US dollars.", p.maxNgnQuantity)) + "</p>";
     }
     return '<article class="card product-card shop-card">' +
-      '<img src="/assets/img/shop/' + esc(p.image) + '.webp" alt="" width="800" height="600" loading="lazy">' +
+      '<img src="' + esc(p.imageUrl || "/assets/img/shop/" + p.image + ".webp") + '" alt="" width="800" height="600" loading="lazy" data-fallback="/assets/img/shop/' + esc(p.image) + '.webp">' +
       '<span class="tag">' + esc(t(p.category)) + "</span>" +
       '<h3 style="margin-top:10px">' + esc(p.name) + '</h3><p class="small product-summary">' + esc(p.description) + "</p>" +
       '<div class="between"><b class="product-price">' + (priced ? fmt(priceOf(p, c), c) : t("On request")) + '</b><span class="small">' + esc(priced ? t(p.unit) : t("Custom quote")) + "</span></div>" +
@@ -76,13 +106,57 @@
       '</ul><p class="small" style="margin-top:10px"><a href="/shop/terms">' + t("Full delivery and returns terms") + "</a></p></div>";
   }
 
+  function basket() {
+    if (!state.data.checkout || !state.cart.length) return "";
+    var c = state.currency, max = state.data.maxQuantity;
+    var total = cartTotal(c);
+    var usd = c === "NGN" && cartTotal("NGN") * 100 > state.data.maxNgnMinor;
+    var rows = state.cart.map(function (l) {
+      var p = byId(l.id), opts = "";
+      for (var i = 1; i <= max; i++) opts += "<option" + (i === l.qty ? " selected" : "") + ">" + i + "</option>";
+      return '<li class="basket-line"><span class="basket-name">' + esc(p.name) + '</span>' +
+        '<select data-line-qty="' + esc(p.id) + '" aria-label="' + esc(t("Quantity of {0}", p.name)) + '">' + opts + "</select>" +
+        '<b class="basket-amount">' + fmt(priceOf(p, c) * l.qty, c) + "</b>" +
+        '<button class="basket-remove" type="button" data-remove="' + esc(p.id) + '" aria-label="' + esc(t("Remove {0}", p.name)) + '">×</button></li>';
+    }).join("");
+    return '<aside class="card basket" id="basket" aria-label="' + esc(t("Basket")) + '">' +
+      '<div class="between"><h3>' + t("Basket") + ' <span class="small">(' + t("{0} items", cartCount()) + ")</span></h3>" +
+      '<button class="basket-clear small" type="button" data-clear>' + t("Empty basket") + "</button></div>" +
+      '<ul class="basket-lines">' + rows + "</ul>" +
+      '<div class="between basket-total"><span>' + t("Total, VAT included") + "</span><b>" + fmt(total, c) + "</b></div>" +
+      (usd ? '<p class="tiny">' + t("Naira totals above ₦9,999,999 are charged in US dollars ({0}).", fmt(cartTotal("USD"), "USD")) + "</p>" : "") +
+      '<p class="tiny">' + t("Delivery is quoted per order and paid separately.") + "</p>" +
+      '<button class="btn basket-pay" type="button" data-checkout>' + t("Checkout") + "</button></aside>";
+  }
+
   function render() {
     var d = state.data;
     host.innerHTML =
       (d.checkout ? "" : '<p class="msg" role="status">' + esc(t(d.checkoutMessage)) + "</p>") +
       (d.testMode ? '<p class="msg">' + t("Test mode: no real payments are taken.") + "</p>" : "") +
       toggle() +
-      '<div class="grid g3">' + d.products.map(card).join("") + "</div>" + policy();
+      '<div class="shop-layout' + (d.checkout && state.cart.length ? " has-basket" : "") + '"><div class="grid g3">' + d.products.map(card).join("") + "</div>" + basket() + "</div>" + policy();
+    host.querySelectorAll("img[data-fallback]").forEach(function (img) {
+      img.addEventListener("error", function () { var f = img.getAttribute("data-fallback"); if (img.getAttribute("src") !== f) img.setAttribute("src", f); }, { once: true });
+    });
+  }
+
+  function pay(items, button) {
+    var label = button.textContent;
+    button.disabled = true;
+    button.textContent = t("Opening…");
+    showError("");
+    fetch("/api/shop/checkout", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ items: items, currency: state.currency }),
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.url) throw new Error(d.error || ""); location.href = d.url; });
+    }).catch(function (ex) {
+      showError(ex.message && ex.name === "Error" ? ex.message : t("We couldn't open the payment page. Please try again."));
+      button.disabled = false;
+      button.textContent = label;
+    });
   }
 
   if (host) {
@@ -90,6 +164,8 @@
       state.data = d;
       var s = saved();
       state.currency = s === "NGN" || s === "USD" ? s : d.defaultCurrency;
+      state.cart = loadCart();
+      cleanCart();
       render();
     }).catch(function () {
       host.innerHTML = '<p>' + t("The catalogue couldn't load.") + ' <a href="' + prefix + '/contact?topic=sales">' + t("Contact sales") + "</a></p>";
@@ -103,27 +179,40 @@
         render();
         return;
       }
+      var add = e.target.closest("[data-add]");
+      if (add) {
+        var qty = Number(add.closest("article").querySelector("[data-qty]").value) || 1;
+        addToCart(add.getAttribute("data-add"), qty);
+        render();
+        var again = host.querySelector('[data-add="' + add.getAttribute("data-add") + '"]');
+        if (again) { again.textContent = t("Added ✓"); again.focus(); setTimeout(function () { again.textContent = t("Add to basket"); }, 1600); }
+        return;
+      }
+      var remove = e.target.closest("[data-remove]");
+      if (remove) {
+        var id = remove.getAttribute("data-remove");
+        state.cart = state.cart.filter(function (l) { return l.id !== id; });
+        saveCart(); render();
+        return;
+      }
+      if (e.target.closest("[data-clear]")) { state.cart = []; saveCart(); render(); return; }
+      var checkout = e.target.closest("[data-checkout]");
+      if (checkout && !checkout.disabled) {
+        pay(state.cart.map(function (l) { return { product: l.id, quantity: l.qty }; }), checkout);
+        return;
+      }
       var button = e.target.closest("[data-buy]");
       if (!button || button.disabled) return;
-      var label = button.textContent;
-      button.disabled = true;
-      button.textContent = t("Opening…");
-      showError("");
-      fetch("/api/shop/checkout", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          product: button.getAttribute("data-buy"),
-          quantity: Number(button.closest("article").querySelector("[data-qty]").value),
-          currency: state.currency,
-        }),
-      }).then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.url) throw new Error(d.error || ""); location.href = d.url; });
-      }).catch(function (ex) {
-        showError(ex.message && ex.name === "Error" ? ex.message : t("We couldn't open the payment page. Please try again."));
-        button.disabled = false;
-        button.textContent = label;
-      });
+      pay([{ product: button.getAttribute("data-buy"), quantity: Number(button.closest("article").querySelector("[data-qty]").value) }], button);
+    });
+    host.addEventListener("change", function (e) {
+      var sel = e.target.closest("[data-line-qty]");
+      if (!sel) return;
+      var id = sel.getAttribute("data-line-qty");
+      state.cart.forEach(function (l) { if (l.id === id) l.qty = Number(sel.value) || 1; });
+      cleanCart(); saveCart(); render();
+      var back = host.querySelector('[data-line-qty="' + id + '"]');
+      if (back) back.focus();
     });
     // Coming back from Stripe with the browser's Back button restores the old page state.
     window.addEventListener("pageshow", function (e) { if (e.persisted) location.reload(); });
@@ -138,7 +227,10 @@
     var check = function (tries) {
       fetch("/api/shop/session/" + encodeURIComponent(id), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (d) {
         if (d.paid) {
-          return say("Thank you for your order", d.quantity + " × " + d.product + ", " + fmt(d.totalMinor / 100, d.currency) + " paid" +
+          try { localStorage.removeItem("ena_cart"); } catch (e) { /* private mode */ }
+          var what = (d.items && d.items.length ? d.items : [{ name: d.product, quantity: d.quantity }])
+            .map(function (i) { return i.quantity + " × " + i.name; }).join(", ");
+          return say("Thank you for your order", what + ", " + fmt(d.totalMinor / 100, d.currency) + " paid" +
             (d.reference ? " (order " + d.reference + ")" : "") + ". A receipt is on its way to your email. Our team will contact you with the delivery price and date.");
         }
         if (d.complete) return say("Your payment is processing", "Your bank hasn't confirmed it yet. We'll email you once it clears.");

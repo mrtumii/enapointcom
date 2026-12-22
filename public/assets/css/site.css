@@ -632,3 +632,24 @@ pre.card { white-space: pre; }
 .shop-card img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-s); background: var(--paper); }
 .shop-card .qty { display: flex; align-items: center; gap: 8px; font-size: var(--t-s); }
 .shop-card .qty select { width: auto; min-height: 44px; padding: 0 10px; font: inherit; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--white); color: var(--ink); }
+
+/* Shop basket */
+.shop-card .product-actions { flex-wrap: wrap; }
+.shop-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.shop-layout.has-basket { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+.shop-layout.has-basket .grid.g3 { grid-template-columns: repeat(2, 1fr); }
+.basket { position: sticky; top: 96px; display: flex; flex-direction: column; gap: 12px; }
+.basket h3 { margin: 0; }
+.basket-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.basket-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-size: var(--t-s); }
+.basket-line select { min-height: 36px; padding: 0 6px; font: inherit; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--white); color: var(--ink); }
+.basket-remove, .basket-clear { background: none; border: 0; padding: 4px 6px; color: inherit; cursor: pointer; font: inherit; opacity: .7; }
+.basket-remove { font-size: 1.25rem; line-height: 1; min-width: 32px; min-height: 32px; }
+.basket-remove:hover, .basket-clear:hover { opacity: 1; text-decoration: underline; }
+.basket-total b { font-size: 1.2rem; }
+.basket-pay { width: 100%; justify-content: center; }
+@media (max-width: 1080px) {
+  .shop-layout.has-basket { grid-template-columns: 1fr; }
+  .shop-layout.has-basket .basket { position: static; order: -1; }
+}
+@media (max-width: 860px) { .shop-layout.has-basket .grid.g3 { grid-template-columns: 1fr; } }
