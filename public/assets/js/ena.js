@@ -259,6 +259,20 @@
       .catch(function () { host.innerHTML = '<p class="small">' + t("Updates are unavailable right now.") + '</p>'; });
   }
 
+  /* --------------------------------------------------- "Buy units" on the home page */
+
+  // The hero leads with prepaid units, but only once this site can sell them.
+  function initUnitsCta() {
+    var cta = document.querySelector("[data-units-cta]");
+    if (!cta) return;
+    fetch("/api/shop", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      var via = d && d.topups && d.topups.provider;
+      if (!via || via === "none") return;
+      cta.hidden = false;
+      cta.nextElementSibling.classList.replace("light", "glass");
+    }).catch(function () {});
+  }
+
   /* ------------------------------------------------------------ top-up form */
 
   function initTopup() {
@@ -495,6 +509,7 @@
     if (!host) return;
     var reference = new URLSearchParams(window.location.search).get("reference");
     var out = host.querySelector("[data-result]");
+    var waits = 0;
     if (!reference) { out.innerHTML = '<p class="small">No payment reference in the link.</p>'; return; }
 
     function render(data) {
@@ -512,19 +527,20 @@
         setTimeout(poll, 4000);
         return;
       }
-      var token = data.token;
+      var sent = Boolean(data.token && data.token.status === "delivered");
+      // The meter can take a few seconds to accept the units, so look again for a while.
+      if (!sent && waits++ < 6) setTimeout(poll, 4000);
       out.innerHTML =
         '<div class="badge"><span class="dot"></span>Payment confirmed</div>' +
-        '<div class="readout" style="margin:18px 0 10px"><b>' + kwh(data.order.unitsKwhMilli) + "</b><span>credited</span></div>" +
+        '<div class="readout" style="margin:18px 0 10px"><b>' + kwh(data.order.unitsKwhMilli) + "</b><span>" + (sent ? "credited" : "bought") + '</span></div>' +
         '<div class="spec-row"><span class="k">Reference</span><span class="v mono">' + escapeHtml(data.order.reference) + "</span></div>" +
         '<div class="spec-row"><span class="k">Amount</span><span class="v">' + naira(data.order.amountKobo) + "</span></div>" +
         '<div class="spec-row"><span class="k">Meter</span><span class="v mono">' + escapeHtml(data.order.meterNumber || "—") + "</span></div>" +
-        (token
-          ? '<div class="spec-row"><span class="k">Backup token</span><span class="v mono">' + escapeHtml(token.token) + "</span></div>" +
-            '<div class="spec-row"><span class="k">Delivery</span><span class="v"><span class="tag ' +
-            (token.status === "delivered" ? "ok" : "warn") + '">' + escapeHtml(token.status) + "</span></span></div>"
-          : "") +
-        '<p class="note">Token issued as backup · queues if the meter is offline</p>';
+        '<div class="spec-row"><span class="k">Delivery</span><span class="v"><span class="tag ' +
+        (sent ? "ok" : "warn") + '">' + (sent ? "Sent to your meter" : "Waiting") + "</span></span></div>" +
+        '<p class="small" style="margin-top:16px">' + (sent
+          ? "Keep this reference in case you need help."
+          : "Your payment is safe, but the units haven't reached your meter yet. Our team will credit it. For help, email info@enapoint.com with this reference.") + "</p>";
     }
 
     function poll() {
@@ -577,6 +593,7 @@
     initProducts();
     initSalesEnquiry();
     initUpdates();
+    initUnitsCta();
     initTopup();
     initApiForms();
     initGridEstimator();

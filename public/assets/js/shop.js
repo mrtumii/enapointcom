@@ -62,6 +62,16 @@
       '<div class="product-actions">' + action + "</div></article>";
   }
 
+  // Prepaid meter units come before the hardware, once this site can sell them.
+  function unitsCard() {
+    var topups = state.data.topups || {};
+    if (!topups.provider || topups.provider === "none") return "";
+    return '<article class="card product-card units-card"><div>' +
+      '<span class="tag">' + t("Prepaid metering") + "</span>" +
+      "<h3>" + t("Power units for your ENA meter") + '</h3><p class="small">' + t("Top up a registered ENA prepaid meter online, from {0}.", fmt(topups.amounts[0], "NGN")) + "</p></div>" +
+      '<a class="btn" href="' + prefix + '/meter#topup">' + t("Buy units") + "</a></article>";
+  }
+
   function toggle() {
     return '<div class="flex" role="group" aria-label="' + esc(t("Currency")) + '" style="gap:8px;margin-bottom:18px;align-items:center">' +
       '<span class="small">' + t("Show prices in") + "</span>" +
@@ -81,7 +91,7 @@
     host.innerHTML =
       (d.checkout ? "" : '<p class="msg" role="status">' + esc(t(d.checkoutMessage)) + "</p>") +
       (d.testMode ? '<p class="msg">' + t("Test mode: no real payments are taken.") + "</p>" : "") +
-      toggle() +
+      unitsCard() + toggle() +
       '<div class="grid g3">' + d.products.map(card).join("") + "</div>" + policy();
   }
 

@@ -1,6 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { db, fail, isEmail, json, readBody, reference, text } from "../lib/http.mts";
-import { MAX_NAIRA, MIN_NAIRA, TOPUP_AMOUNTS, logEvent, normaliseMeter, paystackSecret, price, provider, type OrderRow } from "../lib/payments.mts";
+import { MAX_NAIRA, MIN_NAIRA, TOPUP_AMOUNTS, logEvent, normaliseMeter, paystackSecret, price, topupBlock, topupProvider, type OrderRow } from "../lib/payments.mts";
 import { NGN_PER_USD, createSession, type Currency } from "../lib/shop.mts";
 
 export default async (req: Request) => {
@@ -17,19 +17,18 @@ export default async (req: Request) => {
     return fail(`Enter an amount between ₦${MIN_NAIRA.toLocaleString("en-NG")} and ₦${MAX_NAIRA.toLocaleString("en-NG")}.`);
   }
 
-  const via = provider();
+  const via = topupProvider();
   if (via === "none") return fail("Online top-ups aren't switched on for this site yet. Please try again later or email info@enapoint.com.", 503);
   if (via === "stripe" && !TOPUP_AMOUNTS.includes(amountNaira)) {
     return fail(`Choose one of the top-up amounts: ${TOPUP_AMOUNTS.map((n) => "₦" + n.toLocaleString("en-NG")).join(", ")}.`);
   }
 
   const sql = db().sql;
-  const [meter] = await sql<{ status: string; tariff_kobo_per_kwh: number }>`
-    SELECT status, tariff_kobo_per_kwh FROM meters WHERE meter_number = ${meterNumber} LIMIT 1`;
+  const [meter] = await sql<{ status: string; tariff_kobo_per_kwh: number; acrel_meter_sn: string | null; acrel_gateway_sn: string | null }>`
+    SELECT status, tariff_kobo_per_kwh, acrel_meter_sn, acrel_gateway_sn FROM meters WHERE meter_number = ${meterNumber} LIMIT 1`;
   if (!meter) return fail("We couldn't find that meter. Please register it first at enapoint.com/register.", 404);
-  if (meter.status === "rejected") {
-    return fail("This meter couldn't be verified, so we can't sell units to it. Please email signup@enapoint.com.", 409);
-  }
+  const blocked = topupBlock(meter);
+  if (blocked) return fail(blocked, 409);
 
   const quote = price(Math.round(amountNaira * 100), meter.tariff_kobo_per_kwh);
   const ref = reference("ENA", 10);
@@ -54,7 +53,7 @@ export default async (req: Request) => {
       "line_items[0][price_data][unit_amount]": String(currency === "NGN" ? quote.amountKobo : Math.round((amountNaira * 100) / NGN_PER_USD)),
       "line_items[0][price_data][product_data][name]": `Electricity top-up ₦${amountNaira.toLocaleString("en-NG")}`,
       "line_items[0][price_data][product_data][description]": `Prepaid units for meter ${meterNumber}. Includes a 1% service charge.`,
-      "custom_text[submit][message]": "Units are credited to your meter as soon as the payment clears, and a backup token is emailed to you. Top-ups are not refundable.",
+      "custom_text[submit][message]": "Units are sent to your meter once the payment clears, and a receipt is emailed to you. Top-ups are not refundable.",
       "metadata[kind]": "meter-topup",
       "metadata[reference]": ref,
       "metadata[meter_number]": meterNumber,

@@ -3,7 +3,6 @@ import { logEvent, settle, type OrderRow, type TokenRow } from "./payments.mts";
 import { findProduct } from "./shop.mts";
 import { receipt, sendEmail } from "./email.mts";
 import { announce, spokenAmount } from "./soundbox.mts";
-import { acrelConfigured, runCommand } from "./acrel.mts";
 
 /*
  * Turns a paid Stripe Checkout Session into a fulfilled order. Called by the signed
@@ -101,7 +100,6 @@ export async function fulfilSession(session: Session, via: string): Promise<Outc
   const meta = order.metadata ?? {};
 
   if (order.purpose === "meter-topup") {
-    await pushToAcrel(order);
     const [token] = await sql<TokenRow>`SELECT * FROM vend_tokens WHERE order_id = ${order.id} LIMIT 1`;
     const naira = order.amount_kobo / 100;
     const { html, text } = receipt("Your electricity top-up is paid", [
@@ -111,9 +109,10 @@ export async function fulfilSession(session: Session, via: string): Promise<Outc
       ["Charged", money(amountMinor, currency)],
       ["Service charge", `₦${(order.service_charge_kobo / 100).toLocaleString("en-NG")}`],
       ["Units", `${(order.units_kwh_milli / 1000).toFixed(1)} kWh`],
-      ...(token ? ([["Backup token", token.token]] as [string, string][]) : []),
     ], [
-      "Units are pushed to your meter automatically when it is online. If the meter is offline, the credit is queued and the backup token above can be keyed in.",
+      token?.status === "delivered"
+        ? "The units have been sent to your meter."
+        : "Your payment is safe, but the units haven't reached your meter yet. Our team will credit it. If you need help, email info@enapoint.com with the reference above.",
       "Top-ups are not refundable.",
     ]);
     await sendEmail(who.email || order.email, `ENA top-up receipt ${order.reference}`, html, text);
@@ -153,21 +152,4 @@ export async function fulfilSession(session: Session, via: string): Promise<Outc
     kind: "shop", amount: amountMinor / 100, currency, amountMinor, meter: null, product: name, quantity, reference: order.reference,
   });
   return "fulfilled";
-}
-
-/**
- * Optionally credits the meter through Acrel's cloud as well as on enapoint.com.
- * Off unless ACREL_AUTO_VEND=true, because Acrel's top-up method name differs per
- * tenant (ACREL_VEND_METHOD) and must be confirmed before money is pushed to meters.
- */
-async function pushToAcrel(order: OrderRow) {
-  if ((process.env.ACREL_AUTO_VEND || "").trim() !== "true" || !acrelConfigured()) return;
-  const [m] = await db().sql<{ acrel_meter_sn: string | null; acrel_gateway_sn: string | null }>`
-    SELECT acrel_meter_sn, acrel_gateway_sn FROM meters WHERE meter_number = ${order.meter_number} LIMIT 1`;
-  if (!m?.acrel_meter_sn || !m.acrel_gateway_sn) return;
-  try {
-    await runCommand(m.acrel_meter_sn, m.acrel_gateway_sn, "topup", `stripe:${order.reference}`, (order.amount_kobo - order.service_charge_kobo) / 100);
-  } catch (e) {
-    await logEvent(order, "acrel", "auto-vend-failed", { message: e instanceof Error ? e.message : String(e) });
-  }
 }
