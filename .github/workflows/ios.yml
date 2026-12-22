@@ -60,7 +60,7 @@ jobs:
 
   testflight:
     if: github.event_name == 'workflow_dispatch' && inputs.testflight && github.ref == 'refs/heads/main'
-    needs: simulator
+    needs: test # not the simulator job: that would mean waiting for two Macs
     runs-on: xcode-27
     env:
       ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
