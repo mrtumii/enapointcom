@@ -9,6 +9,7 @@ export class MemoryRepo {
     this.commands = [];
     this.stations = [];
   }
+  async ping() {}
   async transaction(fn) { return fn(this); }
   async findMeter(id) { return this.meters.find((m) => m.meter_no === String(id) || m.display_number === String(id)) && { ...this.meters.find((m) => m.meter_no === String(id) || m.display_number === String(id)) }; }
   async lockMeterByNo(no) { const m = this.meters.find((x) => x.meter_no === no); return m && { ...m }; }

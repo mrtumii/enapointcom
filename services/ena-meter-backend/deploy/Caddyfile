@@ -1,0 +1,13 @@
+{
+	# Let's Encrypt only, so the certificate files are always in the folder the MQTT broker reads.
+	cert_issuer acme
+}
+
+{$API_DOMAIN} {
+	reverse_proxy app:8080
+}
+
+# Only here to get the certificate that MQTT uses on port 8883.
+{$MQTT_DOMAIN} {
+	respond 404
+}
