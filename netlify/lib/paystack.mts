@@ -12,8 +12,8 @@ import { onLiveSite } from "./shop.mts";
 const rawKey = () => (process.env.PAYSTACK_SECRET_KEY || "").trim();
 export const isPaystackTestKey = () => rawKey().startsWith("sk_test_");
 
-// As with Stripe, a test key on the live site would hand out goods for free, so it counts as no key there.
-export const paystackSecret = () => (isPaystackTestKey() && onLiveSite() ? "" : rawKey());
+// As with Stripe: a live key works only on the live site, a test key only elsewhere.
+export const paystackSecret = () => (isPaystackTestKey() === onLiveSite() ? "" : rawKey());
 
 export type PaystackTx = {
   id?: number | string; status?: string; reference?: string; amount?: number; currency?: string;
