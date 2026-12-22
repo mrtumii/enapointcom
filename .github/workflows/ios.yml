@@ -8,7 +8,7 @@ on:
     inputs:
       testflight: { description: 'Send this build to TestFlight', type: boolean, default: false }
 permissions: { contents: read }
-concurrency: { group: 'ios-${{ github.ref }}', cancel-in-progress: false }
+concurrency: { group: 'ios-${{ github.ref }}', cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
 defaults: { run: { working-directory: ena-point-app/ios } }
 
 jobs:
@@ -26,7 +26,8 @@ jobs:
 
   simulator:
     needs: test
-    runs-on: xcode-27
+    # Any recent Xcode will do here, and these machines are easier to get than xcode-27. The TestFlight build uses xcode-27.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
