@@ -14,7 +14,7 @@
   var app = document.querySelector("[data-app]");
   if (!gate || !app) return;
 
-  var PANELS = ["overview", "meters", "enquiries", "partners", "products", "updates", "stock", "devices", "apis", "keys"];
+  var PANELS = ["overview", "meters", "enquiries", "discos", "partners", "products", "updates", "stock", "devices", "apis", "keys"];
   var cache = {};
 
   /* --------------------------------------------------------------- session */
@@ -82,6 +82,7 @@
     if (name === "overview") loadOverview();
     if (name === "meters") loadMeters();
     if (name === "enquiries") loadEnquiries();
+    if (name === "discos") loadDiscos();
     if (name === "partners") loadPartners();
     if (name === "products") loadProducts();
     if (name === "updates") loadUpdates();
@@ -494,6 +495,39 @@
         });
       })
       .catch(function (err) { oops("[data-meter-list]", err); });
+  }
+
+  /* ----------------------------------------------------------- Disco tokens */
+
+  function loadDiscos() {
+    busy("[data-disco-setup]");
+    api("/api/admin/disco")
+      .then(function (d) {
+        document.querySelector("[data-disco-setup]").innerHTML =
+          '<p><span class="tag ' + (d.on ? "ok" : "warn") + '">' + (d.on ? (d.live ? "On, real money" : "On, test money") : "Off") + "</span></p>" +
+          d.checks.map(function (c) {
+            return '<div class="spec-row"><span class="k">' + esc(c.name) + '</span><span class="v">' + (c.ok ? "" : '<span class="tag warn">To do</span> ') + esc(c.detail) + "</span></div>";
+          }).join("");
+        var label = { queued: "Trying again", buying: "Waiting for VTpass", delivered: "Delivered", stuck: "Needs a person" };
+        document.querySelector("[data-disco-orders]").innerHTML = d.orders.length
+          ? d.orders.map(function (o) {
+              return "<tr><td>" + when(o.paidAt) + '</td><td><b class="mono">' + esc(o.reference) + '</b><br><span class="small">' + esc(o.email) + '</span></td><td class="mono">' + esc(o.meterNumber) + '<br><span class="small">' + esc(o.disco) + '</span></td><td class="num">' + naira(o.amountKobo) +
+                '</td><td><span class="tag ' + (o.state === "delivered" ? "ok" : "warn") + '">' + esc(label[o.state] || o.state) + "</span></td><td>" +
+                (o.state === "stuck" ? '<button class="btn ghost tiny-btn" type="button" data-recheck="' + esc(o.reference) + '">Check and try again</button>' : "") + "</td></tr>";
+            }).join("")
+          : '<tr><td colspan="6" class="small">No paid Disco orders yet.</td></tr>';
+        document.querySelectorAll("[data-recheck]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            button.disabled = true;
+            var msg = document.querySelector("[data-disco-msg]");
+            setMessage(msg, "Asking VTpass…", "");
+            api("/api/admin/disco", { method: "POST", body: { reference: button.getAttribute("data-recheck") } })
+              .then(function (r) { setMessage(msg, r.reply, r.ok ? "good" : "bad"); load("discos", true); })
+              .catch(function (err) { button.disabled = false; setMessage(msg, err.message, "bad"); });
+          });
+        });
+      })
+      .catch(function (err) { oops("[data-disco-setup]", err); });
   }
 
   /* -------------------------------------------------------------- enquiries */

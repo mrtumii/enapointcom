@@ -24,7 +24,7 @@ ENA pays Paystack's checkout fee on the full amount and earns the supplier's com
 | ₦5,000 | ₦176.50 | -₦1.50 | -₦46.50 |
 | ₦10,000 | ₦251.50 | -₦1.50 | -₦91.50 |
 
-So ₦100 about breaks even in Abuja and loses money where commission is low. `[ASK OWNER: what fee?]` Sales stay off until `DISCO_FEE_NAIRA` is set.
+So ₦100 about breaks even in Abuja and loses money where commission is low. **The owner chose ₦100 on 2026-12-22.** Check VTpass's real commission rates in the live account before launch, and set `DISCO_FEE_NAIRA` to `100`.
 
 ## Products
 Prices are in `netlify/lib/shop.json`. Paystack costs at most ₦2,000 on any of them. Naira orders above ₦9,999,999 are charged in dollars through Stripe.

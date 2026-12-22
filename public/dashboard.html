@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,600;6..72,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/ena.css?v=20261222g">
+<link rel="stylesheet" href="/assets/css/ena.css?v=20261222h">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -83,6 +83,7 @@
               <button type="button" data-tab="overview" aria-selected="true">Overview</button>
               <button type="button" data-tab="meters" aria-selected="false">Meter signups</button>
               <button type="button" data-tab="enquiries" aria-selected="false">Enquiries</button>
+              <button type="button" data-tab="discos" aria-selected="false">Disco tokens</button>
               <button type="button" data-tab="partners" aria-selected="false">Partner requests</button>
               <button type="button" data-tab="products" aria-selected="false">Products</button>
               <button type="button" data-tab="updates" aria-selected="false">Product updates</button>
@@ -123,6 +124,15 @@
                 <h2>Enquiries</h2>
                 <p class="small">Contact-form messages and mini-grid design requests. Each one is also emailed to info@enapoint.com.</p>
                 <div class="table-wrap" style="margin-top:18px"><table><thead><tr><th>Received</th><th>Topic</th><th>From</th><th>Message</th></tr></thead><tbody data-enquiry-list></tbody></table></div>
+              </div>
+
+              <div class="panel" data-panel="discos" hidden>
+                <h2>Disco tokens</h2>
+                <p class="small">Electricity tokens for Disco meters, bought from VTpass after a customer pays.</p>
+                <div class="card" style="margin-top:18px" data-disco-setup></div>
+                <h2 style="margin:34px 0 14px">Orders</h2>
+                <div class="msg" data-disco-msg role="status" hidden></div>
+                <div class="table-wrap"><table><thead><tr><th>Paid</th><th>Order</th><th>Meter</th><th class="num">Amount</th><th>Token</th><th></th></tr></thead><tbody data-disco-orders></tbody></table></div>
               </div>
 
               <div class="panel" data-panel="partners" hidden>
@@ -283,7 +293,7 @@
   </footer>
 
 </div>
-<script src="/assets/js/ena.js?v=20261222g"></script>
-<script src="/assets/js/console.js?v=20260927b"></script>
+<script src="/assets/js/ena.js?v=20261222h"></script>
+<script src="/assets/js/console.js?v=20261222h"></script>
 </body>
 </html>
