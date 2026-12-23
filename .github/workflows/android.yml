@@ -48,6 +48,7 @@ jobs:
           grep -q "targetSdkVersion:'36'" "$RUNNER_TEMP/badging.txt" || { echo "::error::Google Play needs target 36"; exit 1; }
           if grep -qE "EXACT_ALARM|LOCATION|CAMERA|CONTACTS|STORAGE" "$RUNNER_TEMP/badging.txt"; then echo "::error::The app asks for a permission it doesn't use"; exit 1; fi
       - name: Open it on an Android phone and take pictures
+        timeout-minutes: 15
         run: bash scripts/try-on-emulator.sh "${{ matrix.android }}" "$RUNNER_TEMP/shots"
       - uses: actions/upload-artifact@v4
         if: always()

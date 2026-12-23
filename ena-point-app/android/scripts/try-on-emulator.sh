@@ -6,20 +6,24 @@ APP=com.enapoint.app
 APK="$(cd "$(dirname "$0")/.." && pwd)/android/app/build/outputs/apk/debug/app-debug.apk"
 IMAGE="system-images;android-$API;google_apis;x86_64"
 TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"; export PATH="$TOOLS:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+step() { echo "$(date -u +%T) $1"; }
+adb() { timeout 60 "$(type -P adb)" "$@"; } # an emulator that stops answering must fail the check, not hang it
 stop() { echo "::error::$1"; adb logcat -d -t 400 > "$OUT/log.txt" 2>/dev/null; adb exec-out screencap -p > "$OUT/failed.png" 2>/dev/null; exit 1; }
 
 [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm
+step "Downloading Android $API"
 yes | sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null 2>&1
 echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_5 --force > /dev/null || stop "No emulator for Android $API"
 emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > "$OUT/emulator.txt" 2>&1 &
-timeout 300 adb wait-for-device || stop "The emulator did not start"
+step "Starting Android $API"
+timeout 300 "$(type -P adb)" wait-for-device || stop "The emulator did not start"
 for _ in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
 [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || stop "The emulator did not finish starting"
 adb shell settings put global window_animation_scale 0
 
-screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
+screen() { adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1; adb exec-out cat /sdcard/screen.xml 2>/dev/null; }
 # Waits for words on the screen. The page takes a while to reach the website the first time.
-see() { for _ in $(seq 25); do screen > "$OUT/screen.xml"; grep -qiE "$1" "$OUT/screen.xml" && return 0; sleep 3; done; return 1; }
+see() { step "Looking for: $1"; local end=$((SECONDS + 90)); while [ $SECONDS -lt $end ]; do screen > "$OUT/screen.xml"; grep -qiE "$1" "$OUT/screen.xml" && return 0; sleep 3; done; return 1; }
 shot() { sleep 2; adb exec-out screencap -p > "$OUT/$1.png"; }
 # Taps the middle of the last item with exactly these words.
 tap() {
@@ -35,10 +39,11 @@ if at: print(*at)
 P
   )
   [ -n "$XY" ] || stop "Could not find '$1' to tap"
-  adb shell input tap $XY
+  step "Tap $1"; adb shell input tap $XY
 }
 open_now() { adb shell dumpsys activity activities | grep -E "(top|m)?ResumedActivity" | grep -q "$1"; }
 
+step "Installing"
 adb install -r "$APK" > /dev/null || stop "The app could not be installed"
 adb shell am start -W -n "$APP/.MainActivity" | grep TotalTime
 see "Lithium Battery|reach Enapoint" || stop "The first screen is missing"
