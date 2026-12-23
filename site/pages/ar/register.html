@@ -1,4 +1,4 @@
-<!--{"path":"/register","title":"تسجيل عداد | ENA Plus","description":"سجّل عدادك مسبق الدفع لدى ENA مرة واحدة، ثم اشترِ الوحدات من أي مكان. نؤكّد التسجيل عبر البريد الإلكتروني، عادةً خلال يوم عمل واحد.","nav":"meter"}-->
+<!--{"path": "/register", "title": "تسجيل عداد ENA مسبق الدفع | ENA Plus", "description": "سجّل عدادك مسبق الدفع لدى ENA خلال دقيقتين تقريبًا. نتحقّق من البيانات ونؤكّد عبر البريد الإلكتروني، عادةً خلال يوم عمل واحد.", "nav": "meter"}-->
 <section class="page-hero">
   <div class="wrap">
     <p class="kicker">العدادات مسبقة الدفع</p>
@@ -57,13 +57,13 @@
               <p data-register-reply></p>
               <div class="spec-row"><span class="k">الرقم المرجعي</span><span class="v mono" data-register-ref></span></div>
               <div class="spec-row"><span class="k">رقم العداد</span><span class="v mono" data-register-meter></span></div>
-              <div class="flex" style="margin-top:20px"><a class="cta" href="/meter#topup">اشترِ وحدات</a><a class="pill" href="/">العودة إلى الرئيسية</a></div>
+              <div class="flex" style="margin-top:20px"><!--if topup--><a class="cta" href="/meter#topup">اشترِ وحدات</a><!--else--><a class="cta" href="/meter#live">استعلم عن عداد</a><!--endif--><a class="pill" href="/">العودة إلى الرئيسية</a></div>
             </div>
           </div>
           <div>
             <div class="card">
               <h3>الخطوات التالية</h3>
-        <ol class="steps"><li><div><h4>نتحقّق من البيانات</h4><p class="small mb0">نؤكّد رقم عدادك وشركة التوزيع وشريحة التعرفة مع الشبكة.</p></div></li><li><div><h4>تصلك رسالة بريد إلكتروني</h4><p class="small mb0">يُرسَل التأكيد إلى العنوان الذي أدخلته، مع رقمك المرجعي.</p></div></li><li><div><h4>ابدأ شراء الوحدات</h4><p class="small mb0">اشحن عبر الموقع أو من خلال ENA Control. يصل الرصيد مباشرة إلى العداد.</p></div></li></ol>
+        <ol class="steps"><li><div><h4>نتحقّق من البيانات</h4><p class="small mb0">نؤكّد رقم عدادك وشركة التوزيع وشريحة التعرفة مع الشبكة.</p></div></li><li><div><h4>تصلك رسالة بريد إلكتروني</h4><p class="small mb0">يُرسَل التأكيد إلى العنوان الذي أدخلته، مع رقمك المرجعي.</p></div></li><li><div><!--if topup--><h4>ابدأ شراء الوحدات</h4><p class="small mb0">اشحن عبر الموقع أو من خلال ENA Control. يصل الرصيد مباشرة إلى العداد.</p><!--else--><h4>استعلم عنه من هاتفك</h4><p class="small mb0">بعد اتصال العداد، أدخل رقمه لترى آخر قراءة أرسلها.</p><!--endif--></div></li></ol>
             </div>
             <div class="card" style="margin-top:20px">
               <h3>هل تحتاج إلى مساعدة؟</h3>

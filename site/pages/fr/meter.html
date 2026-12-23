@@ -1,9 +1,9 @@
-<!--{"path":"/meter","title":"Comptage prépayé | ENA Plus","description":"Achetez du crédit d'électricité pour tout compteur prépayé ENA, consultez le dernier relevé de votre compteur et découvrez comment les compteurs ENA communiquent via MQTT et Modbus-TCP.","nav":"meter","scripts":["meter-live"]}-->
+<!--{"path": "/meter", "title": "Consulter le solde de votre compteur prépayé ENA | ENA Plus", "description": "Saisissez le numéro de votre compteur prépayé ENA pour voir le crédit restant lors de son dernier relevé. Sans compte. Nouveau compteur ? Enregistrez-le en ligne.", "whenUnits": {"title": "Acheter du crédit pour votre compteur prépayé ENA | ENA Plus", "description": "Rechargez votre compteur prépayé ENA par carte, virement ou USSD, sans compte. Vérifiez le nom, le tarif et le prix avant de payer, et consultez votre solde."}, "whenDisco": {"title": "Acheter du crédit et payer l'électricité au Nigeria | ENA Plus", "description": "Achetez un code de recharge ou payez une facture pour Abuja, Ikeja, Eko, Ibadan et d'autres distributeurs du Nigeria. Sans compte, prix affiché avant paiement."}, "nav": "meter", "scripts": ["meter-live"]}-->
 <section class="page-hero">
   <div class="wrap">
     <p class="kicker">Comptage prépayé</p>
-    <h1>L'électricité prépayée, sans file d'attente</h1>
-    <p class="lead">Achetez du crédit où que vous soyez. Il arrive directement sur votre compteur ENA, et un reçu vous est envoyé par e-mail.</p>
+    <h1><!--if disco-->Achetez du crédit et payez vos factures d'électricité en ligne<!--elif units-->L'électricité prépayée, sans file d'attente<!--else-->Consultez le crédit restant de votre compteur<!--endif--></h1>
+    <p class="lead"><!--if disco-->Choisissez votre distributeur, saisissez le numéro du compteur, puis vérifiez le nom et le prix avant de payer. Sans créer de compte.<!--elif units-->Achetez du crédit où que vous soyez. Il arrive directement sur votre compteur ENA, et un reçu vous est envoyé par e-mail.<!--else-->Saisissez le numéro de votre compteur ENA pour voir son dernier relevé. Sans créer de compte.<!--endif--></p>
   </div>
 </section>
 
@@ -64,6 +64,7 @@
   </div>
 </section>
 
+<!--if units-->
 <section class="section">
   <div class="wrap">
     <div class="head"><h2>Comment un achat parvient au compteur</h2></div>
@@ -75,6 +76,7 @@
     </ol>
   </div>
 </section>
+<!--endif-->
 
 <section class="section dark" id="backend">
   <div class="wrap">

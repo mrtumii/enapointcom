@@ -1,4 +1,4 @@
-<!--{"path":"/platform","title":"ENA Control et API partenaires | ENA Plus","description":"ENA Control affiche en temps réel chaque panneau, batterie, onduleur et compteur d'un compte. Banques, fintechs, distributeurs d'électricité et installateurs se connectent via l'API partenaires ENA et MQTT.","nav":"platform"}-->
+<!--{"path": "/platform", "title": "API pour compteurs prépayés et ENA Control | ENA Plus", "description": "Suivez panneaux, batteries, onduleurs et compteurs avec ENA Control. Banques, fintechs, distributeurs et installateurs se connectent via l'API partenaires ENA et MQTT.", "nav": "platform"}-->
 <section class="page-hero with-media">
   <div class="wrap">
     <div>
@@ -22,7 +22,7 @@
     <dl class="figures" style="margin-top:56px">
       <div><dt>Pilotage</dt><dd>Mode de fonctionnement, plages de charge, limites</dd></div>
       <div><dt>Alertes</dt><dd>Défauts, bridages, actifs hors ligne</dd></div>
-      <div><dt>Achats</dt><dd>Rechargez un compteur avec son numéro, sans créer de compte</dd></div>
+      <div><!--if topup--><dt>Achats</dt><dd>Rechargez un compteur avec son numéro, sans créer de compte</dd><!--else--><dt>Consultation</dt><dd>Voyez le dernier relevé d'un compteur, sans créer de compte</dd><!--endif--></div>
       <div><dt>Accès</dt><dd>Web, un seul identifiant, la même API</dd></div>
     </dl>
   </div>

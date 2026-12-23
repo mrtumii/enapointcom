@@ -1,4 +1,4 @@
-<!--{"path":"/","title":"ENA Plus | L'énergie produite là où vous la consommez","description":"ENA Plus conçoit le solaire, le stockage, la conversion d'énergie et le comptage prépayé comme un système unique, pour les maisons, les entreprises, les résidences et les mini-réseaux. Une entreprise américaine dont le siège est à Quincy, dans le Massachusetts.","nav":"","over":true}-->
+<!--{"path": "/", "title": "Solaire, batteries lithium et compteurs prépayés | ENA Plus", "description": "Batteries lithium, panneaux solaires et énergie portable, prix en nairas ou en dollars, et solde de votre compteur prépayé ENA depuis un téléphone. Abuja, Quincy et Doha.", "whenUnits": {"title": "Crédit pour compteur ENA, solaire et batteries | ENA Plus", "description": "Rechargez votre compteur prépayé ENA en ligne sans compte, et achetez batteries lithium, panneaux solaires et énergie portable en nairas ou en dollars."}, "whenDisco": {"title": "Acheter du crédit d'électricité au Nigeria, solaire et batteries | ENA Plus", "description": "Achetez des codes de recharge et payez vos factures d'électricité au Nigeria, sans compte. Batteries lithium, panneaux solaires et énergie portable aussi."}, "nav": "", "over": true}-->
 <nav class="energy-line" data-energy-line aria-label="Sur cette page">
   <ol>
     <li><a href="#generate">Produire</a><span class="dot"></span></li>
@@ -78,11 +78,12 @@
   <div class="wrap meter-grid">
     <div>
       <p class="kicker">Comptage prépayé</p>
-      <h2>Achetez du crédit sans file d'attente</h2>
-      <p class="lead">Payez en ligne et le crédit arrive directement sur le compteur. Compteur hors ligne ? Notre équipe le crédite dès qu'il se reconnecte.</p>
+      <h2><!--if topup-->Achetez du crédit sans file d'attente<!--else-->Sachez ce qu'il reste sur votre compteur<!--endif--></h2>
+      <p class="lead"><!--if disco-->Payez en ligne pour un compteur prépayé ou une facture. Vérifiez le nom et le prix avant de payer.<!--elif units-->Payez en ligne et le crédit arrive directement sur le compteur. Compteur hors ligne ? Notre équipe le crédite dès qu'il se reconnecte.<!--else-->Saisissez le numéro de votre compteur ENA pour voir son dernier solde transmis. Sans créer de compte.<!--endif--></p>
       <div class="actions">
-        <a class="btn light wide" href="/meter#topup">Acheter du crédit</a>
-        <a class="btn glass wide" href="/meter#live">Consulter un compteur</a>
+        <!--if topup--><a class="btn light wide" href="/meter#topup">Acheter du crédit</a>
+        <a class="btn glass wide" href="/meter#live">Consulter un compteur</a><!--else--><a class="btn light wide" href="/meter#live">Consulter un compteur</a>
+        <a class="btn glass wide" href="/register">Enregistrer un compteur</a><!--endif-->
       </div>
     </div>
     <div class="readout-xl" aria-label="Exemple de relevé de compteur">

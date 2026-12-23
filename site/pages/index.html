@@ -1,4 +1,4 @@
-<!--{"path":"/","title":"ENA Plus | Power made where you use it","description":"ENA Plus designs solar, storage, power conversion and prepaid metering as one system, for homes, businesses, estates and mini-grids. An American company headquartered in Quincy, Massachusetts.","nav":"","over":true}-->
+<!--{"path": "/", "title": "Solar, Lithium Batteries & Prepaid Meters in Nigeria | ENA Plus", "description": "Buy lithium batteries, solar panels and portable power online in naira or dollars, and check your ENA prepaid meter from any phone. Offices in Abuja, Quincy and Doha.", "whenUnits": {"title": "Buy ENA Meter Units, Solar & Batteries Online | ENA Plus", "description": "Top up your ENA prepaid meter online with no account, and buy lithium batteries, solar panels and portable power in naira or dollars."}, "whenDisco": {"title": "Buy Electricity Units Online in Nigeria, Solar & Batteries | ENA Plus", "description": "Buy prepaid electricity tokens and pay postpaid light bills online with no account. Shop lithium batteries, solar panels and portable power too."}, "nav": "", "over": true}-->
 <nav class="energy-line" data-energy-line aria-label="On this page">
   <ol>
     <li><a href="#generate">Generate</a><span class="dot"></span></li>
@@ -78,11 +78,12 @@
   <div class="wrap meter-grid">
     <div>
       <p class="kicker">Prepaid metering</p>
-      <h2>Buy units without the queue</h2>
-      <p class="lead">Pay online and the credit goes straight to the meter. Offline? Our team credits it once the meter reconnects.</p>
+      <h2><!--if topup-->Buy units without the queue<!--else-->Know what's left on your meter<!--endif--></h2>
+      <p class="lead"><!--if disco-->Pay online for your prepaid meter or postpaid bill. Check the name and the price before you pay.<!--elif units-->Pay online and the credit goes straight to the meter. Offline? Our team credits it once the meter reconnects.<!--else-->Enter your ENA meter number to see its last reported balance. No account needed.<!--endif--></p>
       <div class="actions">
-        <a class="btn light wide" href="/meter#topup">Buy units</a>
-        <a class="btn glass wide" href="/meter#live">Check a meter</a>
+        <!--if topup--><a class="btn light wide" href="/meter#topup">Buy units</a>
+        <a class="btn glass wide" href="/meter#live">Check a meter</a><!--else--><a class="btn light wide" href="/meter#live">Check a meter</a>
+        <a class="btn glass wide" href="/register">Register a meter</a><!--endif-->
       </div>
     </div>
     <div class="readout-xl" aria-label="Example meter reading">

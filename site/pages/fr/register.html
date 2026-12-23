@@ -1,4 +1,4 @@
-<!--{"path":"/register","title":"Enregistrer un compteur | ENA Plus","description":"Enregistrez une seule fois votre compteur prépayé auprès d'ENA, puis achetez du crédit où que vous soyez. Nous confirmons par e-mail, généralement sous un jour ouvré.","nav":"meter"}-->
+<!--{"path": "/register", "title": "Enregistrer votre compteur prépayé ENA | ENA Plus", "description": "Enregistrez votre compteur prépayé auprès d'ENA en deux minutes environ. Nous vérifions les informations et confirmons par e-mail, généralement sous un jour ouvré.", "nav": "meter"}-->
 <section class="page-hero">
   <div class="wrap">
     <p class="kicker">Comptage prépayé</p>
@@ -57,13 +57,13 @@
               <p data-register-reply></p>
               <div class="spec-row"><span class="k">Référence</span><span class="v mono" data-register-ref></span></div>
               <div class="spec-row"><span class="k">Numéro de compteur</span><span class="v mono" data-register-meter></span></div>
-              <div class="flex" style="margin-top:20px"><a class="cta" href="/meter#topup">Acheter du crédit</a><a class="pill" href="/">Retour à l'accueil</a></div>
+              <div class="flex" style="margin-top:20px"><!--if topup--><a class="cta" href="/meter#topup">Acheter du crédit</a><!--else--><a class="cta" href="/meter#live">Consulter un compteur</a><!--endif--><a class="pill" href="/">Retour à l'accueil</a></div>
             </div>
           </div>
           <div>
             <div class="card">
               <h3>Prochaines étapes</h3>
-        <ol class="steps"><li><div><h4>Nous vérifions les informations</h4><p class="small mb0">Votre numéro de compteur, votre DisCo et votre tranche tarifaire sont confirmés auprès du réseau.</p></div></li><li><div><h4>Vous recevez un e-mail</h4><p class="small mb0">La confirmation est envoyée à l'adresse saisie, avec votre référence.</p></div></li><li><div><h4>Achetez du crédit</h4><p class="small mb0">Rechargez sur le web ou dans ENA Control. Le crédit arrive directement sur le compteur.</p></div></li></ol>
+        <ol class="steps"><li><div><h4>Nous vérifions les informations</h4><p class="small mb0">Votre numéro de compteur, votre DisCo et votre tranche tarifaire sont confirmés auprès du réseau.</p></div></li><li><div><h4>Vous recevez un e-mail</h4><p class="small mb0">La confirmation est envoyée à l'adresse saisie, avec votre référence.</p></div></li><li><div><!--if topup--><h4>Achetez du crédit</h4><p class="small mb0">Rechargez sur le web ou dans ENA Control. Le crédit arrive directement sur le compteur.</p><!--else--><h4>Consultez-le depuis votre téléphone</h4><p class="small mb0">Une fois le compteur connecté, saisissez son numéro pour voir son dernier relevé.</p><!--endif--></div></li></ol>
             </div>
             <div class="card" style="margin-top:20px">
               <h3>Besoin d'aide ?</h3>
