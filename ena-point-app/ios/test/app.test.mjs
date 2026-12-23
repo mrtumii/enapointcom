@@ -1,0 +1,291 @@
+// Taps through the app like a customer, against the website's real functions. A stand-in for the
+// iPhone bridge records what the app asks the phone to do. Set SHOTS=<folder> to save screenshots.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import { seed, server, shopIs } from "./server.mjs";
+import { world, pg } from "../../../test/support/setup.mjs";
+
+let chromium;
+try { ({ chromium } = createRequire(import.meta.url)("playwright")); } catch { /* not installed here */ }
+const opts = { skip: !chromium && "Playwright isn't installed" };
+const SHOTS = process.env.SHOTS;
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+
+let browser, base;
+test.before(async () => {
+  if (!chromium) return;
+  shopIs({}); await seed();
+  await new Promise((r) => server.listen(0, r));
+  base = `http://localhost:${server.address().port}/`;
+  browser = await chromium.launch();
+});
+test.after(async () => { await browser?.close(); server.close(); server.closeAllConnections(); });
+
+const bridge = () => {
+  const native = (window.__native = { opened: [], reminders: [], shared: [], offline: false, listeners: {} });
+  window.Capacitor = { isNativePlatform: () => true, Plugins: {
+    CapacitorHttp: { request: async ({ url, method, headers, data }) => {
+      if (native.offline) throw new Error("offline");
+      if (!url.startsWith("https://www.enapoint.com/")) throw new Error("wrong host " + url);
+      const r = await fetch(new URL(url).pathname, { method, headers, body: data && JSON.stringify(data) });
+      const text = await r.text();
+      let body = text; try { body = JSON.parse(text); } catch {}
+      return { status: r.status, data: body };
+    } },
+    Browser: { open: async (o) => { native.opened.push(o.url); }, close: async () => { native.closed = true; }, removeAllListeners: async () => {}, addListener: (n, f) => { native.listeners[n] = f; } },
+    Preferences: { get: async ({ key }) => ({ value: localStorage.getItem(key) }), set: async ({ key, value }) => localStorage.setItem(key, value), clear: async () => localStorage.clear() },
+    Share: { share: async (o) => { native.shared.push(o.text); } },
+    LocalNotifications: { requestPermissions: async () => ({ display: native.deny ? "denied" : "granted" }), schedule: async (o) => native.reminders.push(o), cancel: async () => {} },
+    App: { addListener: () => {} },
+  } };
+};
+async function phone(size = { width: 440, height: 956 }) {
+  const context = await browser.newContext({ viewport: size, deviceScaleFactor: SHOTS ? 3 : 1, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  page.errors = [];
+  page.on("pageerror", (e) => page.errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error" && !/status of 4\d\d/.test(m.text())) page.errors.push(m.text()); });
+  await page.addInitScript(bridge);
+  await page.goto(base);
+  page.shot = async (name) => { if (SHOTS) { await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
+  page.tap1 = (name) => page.getByRole("button", { name }).first().click();
+  return page;
+}
+const addMeter = async (page, number, label) => {
+  await page.tap1("Add a meter");
+  await page.getByLabel("Meter number").fill(number);
+  await page.getByLabel(/Name it/).fill(label);
+  await page.locator("form").getByRole("button", { name: "Add meter" }).click();
+};
+const noSideScroll = async (page) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the page scrolls sideways");
+const paid = (ref) => { world.transactions[ref].status = "success"; };
+
+test("buying units: check the name, pay, wait, and see them reach the meter", opts, async () => {
+  shopIs({ units: true });
+  const page = await phone();
+  await addMeter(page, "4512 8890 23", "Home");
+  await addMeter(page, "4512889977", "Mum's house");
+  await page.getByText("84.6").waitFor();
+  await page.getByText(/Running low/).waitFor();
+  await page.shot("1-meters");
+  await page.tap1(/Home/);
+  await page.tap1("Buy units for this meter");
+  assert.equal(await page.getByLabel("Meter number").inputValue(), "4512 8890 23");
+  await page.getByLabel("Email for the receipt").fill("buyer@example.com");
+  await page.getByLabel("Phone").fill("08030000000");
+  await page.shot("2-buy");
+  await page.tap1("Continue");
+  await page.getByText("Mu••• Be•••").waitFor();
+  await page.shot("3-review");
+  world.metersDown = false;
+  const before = await pg.query("SELECT count(*)::int AS n FROM orders");
+  await page.getByRole("button", { name: "Pay ₦5,000" }).dblclick(); // a double tap must make one order
+  await page.getByText("Waiting for your payment").waitFor();
+  const after = await pg.query("SELECT count(*)::int AS n FROM orders");
+  assert.equal(after.rows[0].n - before.rows[0].n, 1);
+  const [url] = await page.evaluate(() => window.__native.opened);
+  assert.match(url, /^https:\/\/checkout\.paystack\.com\/ENA-/);
+  const ref = url.split("/").pop();
+  world.metersDown = true;
+  paid(ref);
+  await page.getByText("Paid. Waiting for your meter").waitFor({ timeout: 15000 });
+  assert.equal(await page.evaluate(() => window.__native.closed), true);
+  assert.equal(await page.getByRole("button", { name: "Open the payment page" }).count(), 0);
+  world.metersDown = false;
+  const { retryUnits } = await import("../../../netlify/lib/payments.mts");
+  await retryUnits();
+  await page.getByText("Your units were sent to your meter").waitFor({ timeout: 15000 });
+  await page.shot("4-sent");
+  assert.equal(world.credits[ref], 17.368);
+  await page.tap1("Share");
+  const [shared] = await page.evaluate(() => window.__native.shared);
+  assert.match(shared, /Sent to your meter/);
+  await page.tap1("Get help with this order");
+  await page.getByLabel("What went wrong?").fill("The light is still off");
+  await page.tap1("Send");
+  await page.getByText(/^HELP-/).waitFor();
+  await page.shot("5-help");
+  await page.reload();
+  await page.tap1("Orders");
+  await page.getByText(/Sent to your meter/).waitFor(); // orders survive closing the app
+  assert.deepEqual(page.errors, []);
+});
+
+test("while units are off, the app opens on the shop and never offers or promises units", opts, async () => {
+  shopIs({ units: false });
+  const page = await phone();
+  await page.getByRole("heading", { name: "Shop" }).waitFor();
+  assert.deepEqual(await page.locator("#tabs button").allTextContents(), ["Shop", "Meters", "Orders", "Help"]);
+  await page.shot("off-1-shop");
+  await page.locator("#tabs").getByRole("button", { name: "Meters" }).click();
+  assert.equal(await page.getByRole("button", { name: /Buy units/ }).count(), 0);
+  await addMeter(page, "4512889023", "Home");
+  await page.getByText("84.6").waitFor();
+  assert.doesNotMatch(await page.locator("body").innerText(), /buy units|coming soon|top-up/i);
+  await page.shot("off-2-meters");
+  await page.tap1(/Home/);
+  assert.equal(await page.getByRole("button", { name: /Buy units/ }).count(), 0);
+  await page.getByRole("switch").click();
+  await page.waitForFunction(() => window.__native.reminders.length === 1);
+  assert.deepEqual(page.errors, []);
+});
+
+test("wrong meter, wrong amount and no signal are explained, and nothing is charged", opts, async () => {
+  shopIs({ units: true });
+  const page = await phone();
+  await page.tap1("Buy units");
+  await page.getByLabel("Meter number").fill("99999999");
+  await page.getByLabel("Email for the receipt").fill("buyer@example.com");
+  await page.tap1("Continue");
+  await page.getByText(/couldn't find that meter/).waitFor();
+  await page.getByLabel(/another amount/).fill("50");
+  await page.tap1("Continue");
+  await page.getByText(/Enter an amount between/).waitFor();
+  await page.getByLabel(/another amount/).fill("7,500");
+  await page.getByLabel("Meter number").fill("4512889023");
+  await page.evaluate(() => { window.__native.offline = true; });
+  await page.tap1("Continue");
+  await page.getByText(/can't reach Enapoint/).waitFor();
+  await page.evaluate(() => { window.__native.offline = false; });
+  await page.tap1("Continue");
+  await page.getByRole("button", { name: "Pay ₦7,500" }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__native.opened), []);
+  assert.deepEqual(page.errors, []);
+});
+
+test("starting with no signal: a clear message and a way to try again", opts, async () => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 667 } });
+  const page = await context.newPage();
+  await page.addInitScript(bridge);
+  await page.addInitScript(() => { window.__native.offline = true; });
+  await page.goto(base);
+  await page.getByText(/can't reach Enapoint/).waitFor();
+  await page.evaluate(() => { window.__native.offline = false; });
+  await page.getByRole("button", { name: "Try again" }).click();
+  await page.getByText(/can't reach Enapoint/).waitFor({ state: "hidden" });
+});
+
+test("a Disco token is shown once it is delivered", opts, async () => {
+  shopIs({ units: true, disco: true });
+  const page = await phone();
+  await page.tap1("Buy units");
+  await page.getByLabel(/Who supplies/).selectOption("abuja-electric");
+  await page.getByLabel("Meter number").fill("1111111111111");
+  await page.getByLabel("Email for the receipt").fill("buyer@example.com");
+  await page.getByLabel("Phone").fill("08030000000");
+  await page.tap1("Continue");
+  await page.getByText("AD••• OK•••").waitFor();
+  await page.tap1("Pay ₦5,100");
+  await page.getByText("Waiting for your payment").waitFor();
+  paid((await page.evaluate(() => window.__native.opened))[0].split("/").pop());
+  await page.getByText("2636 2054 4059 8275 7802").waitFor({ timeout: 15000 });
+  assert.deepEqual(page.errors, []);
+});
+
+test("buying a product: naira through Paystack, with delivery details", opts, async () => {
+  shopIs({ units: false });
+  const page = await phone();
+  await page.tap1("Shop");
+  await page.getByText("ENA Lithium Battery 1 kWh").waitFor();
+  await page.shot("6-shop");
+  await page.getByText("ENA Lithium Battery 1 kWh").click();
+  await page.tap1("One more");
+  await page.shot("7-product");
+  await page.tap1("Continue");
+  await page.getByRole("button", { name: "Pay ₦1,540,000" }).click();
+  await page.getByText(/fill in your name/).waitFor();
+  for (const [k, v] of [["Full name", "Ada Okafor"], ["Email for the receipt", "buyer@example.com"], ["Phone", "08030000000"], ["Delivery address", "1 Test Street"], ["State", "FCT"]]) await page.getByLabel(k, { exact: true }).fill(v);
+  await page.getByRole("button", { name: "Pay ₦1,540,000" }).click();
+  await page.getByText("Waiting for your payment").waitFor();
+  const ref = (await page.evaluate(() => window.__native.opened))[0].split("/").pop();
+  assert.equal(world.transactions[ref].amount, 154000000);
+  paid(ref);
+  await page.getByText("Thank you for your order").waitFor({ timeout: 15000 });
+  assert.deepEqual(page.errors, []);
+});
+
+test("buying a product through Stripe, in naira and in dollars, as the live site does today", opts, async () => {
+  shopIs({ units: false, paystack: false });
+  // Stripe's side: remembers each checkout and says it is paid once the test pays.
+  const sessions = {}, real = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const m = /^https:\/\/api\.stripe\.com\/v1\/checkout\/sessions(?:\/(\w+))?$/.exec(String(url));
+    if (!m) return real(url, init);
+    if (m[1]) return Response.json(sessions[m[1]]);
+    const p = new URLSearchParams(String(init.body)), id = `cs_live_abcdefghij${Object.keys(sessions).length}`;
+    sessions[id] = { id, url: `https://checkout.stripe.com/c/pay/${id}`, status: "open", payment_status: "unpaid", client_reference_id: p.get("client_reference_id"),
+      currency: p.get("line_items[0][price_data][currency]"), amount_total: Number(p.get("line_items[0][price_data][unit_amount]")) * Number(p.get("line_items[0][quantity]")), metadata: { product: p.get("metadata[product]"), quantity: p.get("metadata[quantity]") } };
+    return Response.json(sessions[id]);
+  };
+  try {
+    const page = await phone();
+    for (const [currency, label, price, minor] of [["₦ Naira", "ngn", "₦770,000", 77000000], ["$ Dollars", "usd", "$524", 52400]]) {
+      await page.locator("#tabs").getByRole("button", { name: "Shop" }).click();
+      await page.tap1(currency);
+      await page.getByText("ENA Lithium Battery 1 kWh").click();
+      await page.shot(`off-3-product-${label}`);
+      await page.getByRole("button", { name: `Pay ${price}` }).dblclick();
+      await page.getByText("Waiting for your payment").waitFor();
+      const s = Object.values(sessions).at(-1);
+      assert.equal(s.currency, label);
+      assert.equal(s.amount_total, minor);
+      assert.equal((await page.evaluate(() => window.__native.opened)).at(-1), s.url);
+      Object.assign(s, { status: "complete", payment_status: "paid" });
+      await page.getByText("Thank you for your order").waitFor({ timeout: 15000 });
+      await page.shot("off-4-paid");
+    }
+    assert.equal(Object.keys(sessions).length, 2);
+    assert.deepEqual(page.errors, []);
+  } finally { globalThis.fetch = real; }
+});
+
+test("version 1.0 doesn't sell units even when the website does", opts, async () => {
+  assert.match(fs.readFileSync(new URL("../web/js/version.js", import.meta.url), "utf8"), /SELLS_UNITS = false/); // change on purpose, with a new version
+  shopIs({ units: true, disco: true, app: false });
+  const page = await phone();
+  await page.getByRole("heading", { name: "Shop" }).waitFor();
+  await page.locator("#tabs").getByRole("button", { name: "Meters" }).click();
+  assert.equal(await page.getByRole("button", { name: /Buy units/ }).count(), 0);
+  assert.deepEqual(page.errors, []);
+});
+
+test("registering a meter, writing to us, and clearing the phone", opts, async () => {
+  shopIs({ units: false });
+  const page = await phone();
+  await page.locator("#tabs").getByRole("button", { name: "Meters" }).click();
+  await page.tap1(/Register a new ENA meter/);
+  for (const [k, v] of [["Meter number", "700800900"], ["Name on the meter account", "Ada <b>Okafor</b>"], ["Email", "ada@example.com"], ["Phone", "08030000000"]]) await page.getByLabel(k, { exact: true }).fill(v);
+  await page.locator("form").getByRole("button", { name: "Register meter" }).click();
+  await page.getByText("Meter registered").first().waitFor();
+  await page.tap1("Done");
+  await page.getByText("7008 0090 0").waitFor();
+  await page.tap1("Help");
+  await page.tap1(/Write to us/);
+  assert.equal(await page.getByLabel("Your name").inputValue(), "Ada <b>Okafor</b>");
+  await page.getByLabel("Message").fill("Hello");
+  await page.tap1("Send");
+  await page.getByText(/reply within one working day/i).waitFor();
+  await page.tap1("Help");
+  await page.tap1(/Clear everything/);
+  await page.tap1(/Tap again/);
+  await page.locator("#tabs").getByRole("button", { name: "Meters" }).click();
+  await page.getByText("See what's left before it runs out").waitFor();
+  assert.equal(await page.evaluate(() => localStorage.length), 0);
+  assert.deepEqual(page.errors, []);
+});
+
+test("no screen scrolls sideways on the smallest iPhone, and every control is easy to tap", opts, async () => {
+  shopIs({ units: true, disco: true });
+  const page = await phone({ width: 320, height: 568 });
+  await addMeter(page, "45128890230000000000", "A very long name for a meter 12");
+  const small = () => page.evaluate(() => [...document.querySelectorAll("button, a, input, select, summary")]
+    .filter((e) => e.offsetParent && !e.matches(".inline, [type=radio], [type=checkbox]") && e.getBoundingClientRect().height < 44).map((e) => e.textContent || e.name));
+  const check = async () => { await noSideScroll(page); assert.deepEqual(await small(), []); };
+  await check();
+  await page.tap1("Buy units"); await check();
+  for (const t of ["Shop", "Orders", "Help"]) { await page.locator("#tabs").getByRole("button", { name: t }).click(); await check(); }
+  await page.locator("#tabs").getByRole("button", { name: "Shop" }).click();
+  await page.getByText("ENA Lithium Battery 1 kWh").click(); await check();
+});

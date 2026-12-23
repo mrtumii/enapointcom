@@ -1,21 +1,63 @@
-# App Store and Google Play page (draft)
+# App Store page (draft)
 
-**Do not submit yet.** There is no ENA Point app to submit, and captions 1 and 4 must be true on a real meter first.
+The owner decided on 2026-12-22 to launch the app now and add units later. So version 1.0 is a **shop and meter checker**, and this page must not promise units. The wording for later is at the end.
 
-- **Name (28 of 30):** ENA Point: Buy Power & Solar
-- **Subtitle (28 of 30):** Units straight to your meter
-- **Keywords (iOS, 100 characters at most):** `electricity,prepaid,meter,token,units,nepa,light,recharge,estate,battery,inverter,topup`
-- **Category:** Utilities
-- **Payment:** Paystack. Apple requires a method other than in-app purchase for goods and services used outside the app ([guideline 3.1.3(e)](https://developer.apple.com/app-store/review/guidelines/)).
+## Fields to paste for 1.0
+- **Name (28 of 30):** ENA Point: Solar & Batteries
+- **Subtitle (29 of 30):** Shop power. Check your meter.
+- **Category:** Shopping. Second: Utilities
+- **Keywords (100 at most):** `inverter,lithium,battery,lifepo4,panel,backup,power station,prepaid,energy,electricity,kwh,nigeria`
+- **Privacy policy:** https://www.enapoint.com/privacy
+- **Support:** https://www.enapoint.com/contact
+- **Marketing (optional):** https://www.enapoint.com
+- **Price:** Free. **Countries:** Nigeria first
+- **Copyright:** `[ASK OWNER: legal company name on the Apple account]`
 
-| Screenshot | Caption | Answers | True today? |
+**Description:**
+
+> Shop ENA batteries, portable power stations and solar, with the full price shown before you pay.
+>
+> • Prices in naira or US dollars, with Nigerian VAT included
+> • Pay on a secure payment page. We never see your card details
+> • No account and no password
+> • Every payment keeps its order number, even if your connection drops
+> • Get help from any order and receive a case number straight away
+>
+> Have an ENA prepaid meter? Register it in the app. If it is connected to our network, save it to see its last reported balance and set a weekly reminder to check it.
+>
+> Delivery is quoted separately after you order. Lithium batteries are delivered within West Africa only. No refunds on products; faulty items are replaced.
+
+## Pictures, in order
+Take them in the app once it shows real screens. Size 1320 x 2868. `proof/ios-app/` has test pictures with made-up meters: use them as a guide, not in the store.
+
+| # | Screen | Caption | Complaint |
 |---|---|---|---|
-| Receipt showing "Sent to your meter" | See your units reach the meter | 1 | Not proven on a real meter |
-| Buy screen with only a meter number | No password. No code. Just your meter number | 2 | Yes, on the website |
-| Amount and units before paying | Pay for units, not a wallet | 5 | Yes, on the website |
-| Help on the receipt | Every problem gets a number | 3 | No, needs building |
-| Meter reading | See what's left before it runs out | - | Only for connected meters |
+| 1 | Shop | Batteries and solar, with the full price | - |
+| 2 | Product | See the price before you pay | 5 |
+| 3 | Checkout | No account. No password | 2 |
+| 4 | Order | Every payment keeps its order number | 1 |
+| 5 | Case number | Every problem gets a number | 3 |
 
-**Description, first lines:** Buy units for your ENA prepaid meter. See the units and the price before you pay. Pay by card, bank transfer or USSD. Follow them until they reach your meter.
+## App privacy answers
+Tracking: **No**. Collected, linked to the person, used for **App Functionality** only:
+name, email address, phone number, physical address, purchase history, customer support, other data (meter number).
+Not collected: payment info (typed on Paystack's or Stripe's page), location, contacts, photos, usage data, diagnostics.
 
-For ENA meters only. It does not sell AEDC, IBEDC or other DisCo tokens: say so in the description, or the first reviews will be one star from people who expected them.
+## Age rating and export
+Answer **None** or **No** to every content question. Encryption: already declared in the app as standard HTTPS only.
+
+## Notes for the reviewer
+> ENA Point sells physical energy products (batteries, portable power stations, solar). They are used outside the app, so payments use Stripe or Paystack under guideline 3.1.3(e). Nothing digital is sold.
+>
+> There are no accounts, so no login is needed.
+>
+> To see a purchase: Shop > any product > Pay. The payment page opens in the app. Orders are real, so please stop there.
+>
+> Meters: owners of ENA prepaid meters can register a meter and see its last report. Only meters connected to our network show a reading. This version does not sell electricity.
+
+## Later, when units are on sale
+Only after a real top-up has reached a real meter. Version 1.0 can't sell units, even after the website does. Set `SELLS_UNITS` in `ios/web/js/version.js`, raise the version, and submit it with new notes: Apple's [guideline 2.3.1](https://developer.apple.com/app-store/review/guidelines/) forbids features the reviewer wasn't told about.
+- **Name:** ENA Point: Buy Power & Solar. **Subtitle:** Units straight to your meter. **Category:** Utilities
+- **First lines:** Buy units for your ENA prepaid meter, and see what's left before it runs out. Enter your meter number. Check the name and the price. Pay by card, bank transfer or USSD. Then follow your units until they are sent to your meter.
+- **Pictures:** meters, order "sent to your meter", buy units, check before you pay, case number, shop.
+- Say "For ENA prepaid meters only", unless Disco tokens are on too (`disco.md`).

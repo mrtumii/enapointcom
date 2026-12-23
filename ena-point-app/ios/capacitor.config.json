@@ -1,0 +1,10 @@
+{
+  "appId": "com.enapoint.app",
+  "appName": "ENA Point",
+  "webDir": "web",
+  "ios": { "contentInset": "never", "scheme": "App" },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#ffffff", "showSpinner": false },
+    "StatusBar": { "style": "LIGHT", "overlaysWebView": true }
+  }
+}

@@ -47,4 +47,4 @@ Agents: only use facts from this file or enapoint.com. Lines marked [ASK OWNER] 
 - Station ownership / "Join the grid": the site says it is information only, not an offer of securities, returns not guaranteed. The app must not promote or sell it until the owner confirms regulatory clearance.
 
 ## Data and privacy
-- Nigerian meter and payment data processed under the NDPR. Access or deletion requests: info@enapoint.com.
+- Nigerian meter and payment data processed under the NDPR. Access or deletion requests: info@enapoint.com. Policy: /privacy.
