@@ -29,19 +29,21 @@ timeout 180 "$(type -P adb)" wait-for-device || stop "The emulator did not start
 for _ in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
 [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || stop "The emulator did not finish starting"
 adb shell settings put global window_animation_scale 0
+adb shell settings put secure show_ime_with_hard_keyboard 1 # show the keyboard a customer would see
 
 screen() { adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1; adb exec-out cat /sdcard/screen.xml 2>/dev/null; }
 # Waits for words on the screen. The page takes a while to reach the website the first time.
 see() { step "Looking for: $1"; local end=$((SECONDS + 90)); while [ $SECONDS -lt $end ]; do screen > "$OUT/screen.xml"; grep -qiE "$1" "$OUT/screen.xml" && return 0; sleep 3; done; return 1; }
 shot() { sleep 2; adb exec-out screencap -p > "$OUT/$1.png"; }
-# Taps the middle of the last item with exactly these words.
+# Taps the middle of the last item with exactly these words, or of the last box to type in.
 tap() {
   screen > "$OUT/screen.xml"
   XY=$(python3 - "$OUT/screen.xml" "$1" <<'P'
 import re, sys
 at = None
 for node in re.findall(r"<node [^>]*>", open(sys.argv[1]).read()):
-    if re.search(r'(text|content-desc)="%s"' % re.escape(sys.argv[2]), node):
+    wanted = 'class="android.widget.EditText"' if sys.argv[2] == "the last box" else r'(text|content-desc)="%s"' % re.escape(sys.argv[2])
+    if re.search(wanted, node):
         a = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups()))
         at = (a[0] + a[2]) // 2, (a[1] + a[3]) // 2
 if at: print(*at)
@@ -60,7 +62,7 @@ grep -qi "reach Enapoint" "$OUT/screen.xml" && stop "The app could not reach www
 shot 1-shop
 tap Help; see "Write to us" || stop "The Help tab did not open"; shot 2-help
 tap "Write to us We reply by email within one working day"; see "Your name" || stop "The message form did not open"
-tap Message; adb shell input text hello; sleep 2; shot 3-typing
+tap "the last box"; sleep 2; adb shell input text hello; sleep 2; shot 3-typing
 adb shell input keyevent BACK; sleep 1 # closes the keyboard
 adb shell input keyevent BACK; see "Common questions" || stop "Back did not return to Help"
 adb shell input keyevent BACK; see "Lithium Battery" || stop "Back did not return to the shop"
