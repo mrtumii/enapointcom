@@ -1,6 +1,6 @@
 # AGENTS.md: rules every agent reads first
 
-Project: **Enapoint**, the website and web checkout at www.enapoint.com (this repository), and **ENA Point**, the iPhone app (`ios/`).
+Project: **Enapoint**, the website and web checkout at www.enapoint.com (this repository), and **ENA Point**, the iPhone app (`ios/`) and Android app (`android/`, same screens).
 Two jobs: (1) buy power units for an ENA prepaid meter, (2) buy Ena Plus products.
 Payments: Paystack for naira, Stripe for US dollars. Source of truth for facts: https://www.enapoint.com and `facts.md`.
 Owner and approver: Yusuf Tumi Abubakar. Agents draft; the owner approves.
@@ -44,7 +44,7 @@ Owner and approver: Yusuf Tumi Abubakar. Agents draft; the owner approves.
 ## 4. Apple rules (the iPhone app)
 - The server decides what is on sale (`/api/shop`). The app never offers units or Disco tokens the server hasn't switched on, and version 1.0 doesn't sell them at all (`ios/web/js/version.js`): Apple must review that first.
 - Only the owner sends a build to TestFlight or submits it. `ios/README.md` has the steps.
-- When the app or site collects something new, change `ios/ios/App/App/PrivacyInfo.xcprivacy`, `site/pages/privacy.html` and the App Store answers together.
+- When the app or site collects something new, change `ios/ios/App/App/PrivacyInfo.xcprivacy`, `site/pages/privacy.html` and the App Store and Google Play answers (`growth/`) together.
 - Power and hardware are used outside the app, so App Store guideline 3.1.3(e) applies: use Paystack, not in-app purchase.
 - Never sell anything used inside the app (premium features, subscriptions) through Paystack.
 - Privacy labels must match exactly what we collect: phone, email, meter number, delivery address, payment status. Nigerian data is handled under the NDPR/NDPA; deletion requests go to info@enapoint.com.
@@ -93,6 +93,7 @@ ena-point-app/
   scripts/                review collector
   taste/                  screenshots the owner likes
   logbook.md              one line per run
-  ios/                    the iPhone app; its README has the App Store steps
+  ios/                    the iPhone app and the screens of both apps; its README has the App Store steps
+  android/                the Android app; its README has the Google Play steps
   backend/                empty
 ```

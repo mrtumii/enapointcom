@@ -1,0 +1,61 @@
+#!/bin/bash
+# Opens the built app on an Android emulator, reads its screens and saves pictures. Usage: try-on-emulator.sh <android version> <folder>
+set -uo pipefail
+API="$1"; OUT="$2"; mkdir -p "$OUT"
+APP=com.enapoint.app
+APK="$(cd "$(dirname "$0")/.." && pwd)/android/app/build/outputs/apk/debug/app-debug.apk"
+IMAGE="system-images;android-$API;google_apis;x86_64"
+TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"; export PATH="$TOOLS:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+stop() { echo "::error::$1"; adb logcat -d -t 400 > "$OUT/log.txt" 2>/dev/null; adb exec-out screencap -p > "$OUT/failed.png" 2>/dev/null; exit 1; }
+
+[ -w /dev/kvm ] || sudo chmod 666 /dev/kvm
+yes | sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null 2>&1
+echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_5 --force > /dev/null || stop "No emulator for Android $API"
+emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > "$OUT/emulator.txt" 2>&1 &
+timeout 300 adb wait-for-device || stop "The emulator did not start"
+for _ in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
+[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || stop "The emulator did not finish starting"
+adb shell settings put global window_animation_scale 0
+
+screen() { adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
+# Waits for words on the screen. The page takes a while to reach the website the first time.
+see() { for _ in $(seq 25); do screen > "$OUT/screen.xml"; grep -qiE "$1" "$OUT/screen.xml" && return 0; sleep 3; done; return 1; }
+shot() { sleep 2; adb exec-out screencap -p > "$OUT/$1.png"; }
+# Taps the middle of the last item with exactly these words.
+tap() {
+  screen > "$OUT/screen.xml"
+  XY=$(python3 - "$OUT/screen.xml" "$1" <<'P'
+import re, sys
+at = None
+for node in re.findall(r"<node [^>]*>", open(sys.argv[1]).read()):
+    if re.search(r'(text|content-desc)="%s"' % re.escape(sys.argv[2]), node):
+        a = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups()))
+        at = (a[0] + a[2]) // 2, (a[1] + a[3]) // 2
+if at: print(*at)
+P
+  )
+  [ -n "$XY" ] || stop "Could not find '$1' to tap"
+  adb shell input tap $XY
+}
+open_now() { adb shell dumpsys activity activities | grep -E "(top|m)?ResumedActivity" | grep -q "$1"; }
+
+adb install -r "$APK" > /dev/null || stop "The app could not be installed"
+adb shell am start -W -n "$APP/.MainActivity" | grep TotalTime
+see "Lithium Battery|reach Enapoint" || stop "The first screen is missing"
+grep -qi "reach Enapoint" "$OUT/screen.xml" && stop "The app could not reach www.enapoint.com"
+shot 1-shop
+tap Help; see "Write to us" || stop "The Help tab did not open"; shot 2-help
+tap "Write to us We reply by email within one working day"; see "Your name" || stop "The message form did not open"
+tap Message; adb shell input text hello; sleep 2; shot 3-typing
+adb shell input keyevent BACK; sleep 1 # closes the keyboard
+adb shell input keyevent BACK; see "Common questions" || stop "Back did not return to Help"
+adb shell input keyevent BACK; see "Lithium Battery" || stop "Back did not return to the shop"
+open_now "$APP" || stop "Back closed the app too early"
+adb shell input keyevent BACK; sleep 3
+open_now "$APP" && stop "Back on the first screen did not leave the app"
+adb shell am start -n "$APP/.MainActivity" > /dev/null; see "Lithium Battery" || stop "The app did not come back"
+tap Meters; see "Add a meter" || stop "The Meters tab did not open"; shot 4-meters
+adb logcat -d | grep -E "FATAL EXCEPTION|Capacitor/Console.*(Error|error)" > "$OUT/errors.txt"
+[ -s "$OUT/errors.txt" ] && { cat "$OUT/errors.txt"; stop "The app reported an error"; }
+echo "Android $API: every step worked"
+adb emu kill > /dev/null 2>&1; exit 0

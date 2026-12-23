@@ -1,4 +1,4 @@
-import { SITE, ApiError, api, clearReminders, closePage, isNative, onResume, openPage, payUrl, setReminder, shareText, store } from "./native.js";
+import { PHONE, SITE, ApiError, api, clearReminders, closePage, isNative, onBack, onKeyboard, onResume, openPage, payUrl, setReminder, shareText, store } from "./native.js";
 import { SELLS_UNITS } from "./version.js";
 import { LOW_KWH, ago, cleanMeter, esc, groupMeter, kwh, money, orderState, sales, validEmail, validMeter } from "./logic.js";
 
@@ -456,7 +456,7 @@ document.addEventListener("change", async (e) => {
   if (el.dataset.remind) {
     const m = state.meters.find((x) => x.number === el.dataset.remind);
     const ok = await setReminder(m.id, m.label || "your meter", el.checked);
-    if (!ok) { el.checked = false; fail(view, "Notifications are off for ENA Point. Turn them on in the iPhone's Settings."); }
+    if (!ok) { el.checked = false; fail(view, `Notifications are off for ENA Point. Turn them on in the ${PHONE === "Android" ? "phone" : "iPhone"}'s Settings.`); }
     m.remind = el.checked;
     await saveMeters();
   }
@@ -519,7 +519,7 @@ const FORMS = {
   },
   async write(f) {
     const l = LETTERS[now().kind];
-    const r = await api("/api/contact", { topic: l.topic, name: f.name, email: f.email, message: `${f.message}\n\nSent from the ENA Point iPhone app.` });
+    const r = await api("/api/contact", { topic: l.topic, name: f.name, email: f.email, message: `${f.message}\n\nSent from the ENA Point ${PHONE} app.` });
     await rememberMe(f);
     go("done", { title: "Message sent", text: r.reply });
   },
@@ -541,6 +541,13 @@ document.addEventListener("submit", (e) => {
 [state.meters, state.orders, state.me, state.currency] = await Promise.all([
   store.get("meters", []), store.get("orders", []), store.get("me", {}), store.get("currency", null),
 ]);
+onBack(() => {
+  if (state.stack.length > 1) back();
+  else if (state.tab !== homeTab()) tab(homeTab());
+  else return false;
+  return true;
+});
+onKeyboard((open) => document.documentElement.classList.toggle("typing", open));
 const first = homeTab();
 tab(first);
 await loadShop();

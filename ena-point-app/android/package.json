@@ -1,0 +1,23 @@
+{
+  "name": "ena-point-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ENA Point for Android (Capacitor 8). The screens are the iPhone app's, in ../ios/web",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap sync android && cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.2",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/browser": "8.0.5",
+    "@capacitor/core": "8.6.2",
+    "@capacitor/local-notifications": "^8.0.0",
+    "@capacitor/preferences": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
+    "@capacitor/splash-screen": "8.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2"
+  }
+}

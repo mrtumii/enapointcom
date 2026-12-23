@@ -1,0 +1,84 @@
+name: android
+# Pull requests: test the app, build it, and open it on an Android phone emulator. No secrets are used.
+# Google Play: only when the owner presses "Run workflow" on main and ticks the box. That makes a signed file
+# for the owner to upload. Nothing here sends anything to Google.
+on:
+  pull_request:
+    paths: ['ena-point-app/android/**', 'ena-point-app/ios/web/**', 'ena-point-app/ios/test/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+    inputs:
+      play: { description: 'Make the signed file for Google Play', type: boolean, default: false }
+permissions: { contents: read }
+concurrency: { group: 'android-${{ github.ref }}', cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
+defaults: { run: { shell: bash, working-directory: ena-point-app/android } }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: npm ci && npm install --no-save playwright && npx playwright install --with-deps chromium
+        working-directory: .
+      - run: npm test
+        working-directory: ena-point-app/ios
+      - name: No secret in the app
+        run: "! grep -rnE 'sk_(live|test)_|whsec_|BEGIN (EC |RSA )?PRIVATE KEY' ../ios/web android"
+
+  phone:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { android: ['31', '36'] } # an older phone, where the page can't go under the status bar, and a current one
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - run: npm ci && npx cap sync android
+      - name: Build
+        working-directory: ena-point-app/android/android
+        run: ./gradlew --no-daemon assembleDebug lintVitalRelease
+      - name: What the app asks the phone for
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2" dump badging "$APK" | grep -E "^package|targetSdk|uses-permission" | tee "$RUNNER_TEMP/badging.txt"
+          grep -q "targetSdkVersion:'36'" "$RUNNER_TEMP/badging.txt" || { echo "::error::Google Play needs target 36"; exit 1; }
+          if grep -qE "EXACT_ALARM|LOCATION|CAMERA|CONTACTS|STORAGE" "$RUNNER_TEMP/badging.txt"; then echo "::error::The app asks for a permission it doesn't use"; exit 1; fi
+      - name: Open it on an Android phone and take pictures
+        run: bash scripts/try-on-emulator.sh "${{ matrix.android }}" "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'android-${{ matrix.android }}', path: '${{ runner.temp }}/shots' }
+      - uses: actions/upload-artifact@v4
+        if: matrix.android == '36'
+        with: { name: ena-point-test-apk, path: ena-point-app/android/android/app/build/outputs/apk/debug/app-debug.apk }
+
+  google-play:
+    if: github.event_name == 'workflow_dispatch' && inputs.play && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Is the upload key there?
+        env: { ENA_ANDROID_UPLOAD_KEY: '${{ secrets.ENA_ANDROID_UPLOAD_KEY }}' }
+        run: bash scripts/upload-key.sh "$RUNNER_TEMP/upload.p12"
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - run: npm ci && npx cap sync android
+      - name: Build and sign
+        working-directory: ena-point-app/android/android
+        run: |
+          ./gradlew --no-daemon bundleRelease
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$AAB" | grep -q "jar verified" || { echo "::error::The file is not signed"; exit 1; }
+          cp "$AAB" "$RUNNER_TEMP/ena-point-$GITHUB_RUN_NUMBER.aab"
+      - name: Delete the key from this machine
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.p12"
+      - uses: actions/upload-artifact@v4
+        with: { name: ena-point-for-google-play, path: '${{ runner.temp }}/*.aab' }
