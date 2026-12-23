@@ -6,7 +6,7 @@ App ID `com.enapoint.app`, version 1.0.0, iPhone only, iOS 15 or later.
 
 ## Get it onto the App Store (owner)
 
-**1. Choose the Apple account.** The App Store shows the account's company as the seller. Apple can reject an app when the seller isn't the company behind the brand, so use an account in the name of the company that runs Enapoint. If that is the company on Howfar's account, use that one.
+**1. The Apple account.** Use the company account that Howfar is on: the owner confirmed on 2026-12-23 that the same company runs Enapoint. Only the account is shared. ENA Point has its own app ID, app record, API key and secrets.
 
 **2. Create the app at Apple.**
 1. [Identifiers](https://developer.apple.com/account/resources/identifiers/list): press +, choose App IDs, then App. Description `ENA Point`, Bundle ID explicit, `com.enapoint.app`. No capabilities needed.
@@ -19,7 +19,7 @@ App ID `com.enapoint.app`, version 1.0.0, iPhone only, iOS 15 or later.
 | `APPLE_TEAM_ID` | [Membership details](https://developer.apple.com/account#MembershipDetailsCard), Team ID |
 | `ASC_ISSUER_ID` | App Store Connect, Users and Access, Integrations, App Store Connect API |
 | `ASC_KEY_ID` | The same page, next to the key |
-| `ASC_PRIVATE_KEY` | The text of the key's `.p8` file. Apple lets you download it once; if Howfar's file is gone, make a new key with **Admin** access |
+| `ASC_PRIVATE_KEY` | The text of the key's `.p8` file. Make a new key just for this app, named `ENA Point`, with **Admin** access. Apple lets you download it once. Don't reuse Howfar's key: each app is kept separate |
 
 **4. Send a build to TestFlight.** GitHub, [Actions, ios](https://github.com/mrtumii/enapointcom/actions/workflows/ios.yml), Run workflow, branch `main`, tick **Send this build to TestFlight**. Later it appears in App Store Connect under TestFlight. Add yourself as an internal tester and open it with the TestFlight app.
 
