@@ -9,7 +9,7 @@ on:
       testflight: { description: 'Send this build to TestFlight', type: boolean, default: false }
 permissions: { contents: read }
 concurrency: { group: 'ios-${{ github.ref }}', cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
-defaults: { run: { working-directory: ena-point-app/ios } }
+defaults: { run: { shell: bash, working-directory: ena-point-app/ios } } # naming bash also makes a failed build stop the job when its output is piped
 
 jobs:
   test:
@@ -34,6 +34,8 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
       - run: npm ci && npx cap sync ios
+      - name: Download Capacitor
+        run: bash scripts/get-packages.sh -derivedDataPath "$RUNNER_TEMP/dd"
       - name: Build
         working-directory: ena-point-app/ios/ios/App
         run: |
@@ -83,6 +85,8 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
       - run: npm ci && npx cap sync ios
+      - name: Download Capacitor
+        run: bash scripts/get-packages.sh
       - name: Archive, sign and send to TestFlight
         working-directory: ena-point-app/ios/ios/App
         run: |
