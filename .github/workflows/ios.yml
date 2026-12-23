@@ -9,7 +9,7 @@ on:
       testflight: { description: 'Send this build to TestFlight', type: boolean, default: false }
 permissions: { contents: read }
 concurrency: { group: 'ios-${{ github.ref }}', cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
-defaults: { run: { working-directory: ena-point-app/ios } }
+defaults: { run: { shell: bash, working-directory: ena-point-app/ios } } # naming bash also makes a failed build stop the job when its output is piped
 
 jobs:
   test:
@@ -26,6 +26,7 @@ jobs:
 
   simulator:
     needs: test
+    if: ${{ !inputs.testflight }} # a TestFlight run only needs one Mac
     # Any recent Xcode will do here, and these machines are easier to get than xcode-27. The TestFlight build uses xcode-27.
     runs-on: macos-26
     steps:
@@ -33,6 +34,8 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
       - run: npm ci && npx cap sync ios
+      - name: Download Capacitor
+        run: bash scripts/get-packages.sh -derivedDataPath "$RUNNER_TEMP/dd"
       - name: Build
         working-directory: ena-point-app/ios/ios/App
         run: |
@@ -58,10 +61,10 @@ jobs:
         if: always()
         with: { name: simulator, path: '${{ runner.temp }}/launch.png' }
 
-  testflight:
+  # Runs before a Mac is asked for, so a wrong key shows up in seconds.
+  apple-key:
     if: github.event_name == 'workflow_dispatch' && inputs.testflight && github.ref == 'refs/heads/main'
-    needs: test # not the simulator job: that would mean waiting for two Macs
-    runs-on: xcode-27
+    runs-on: ubuntu-latest
     env:
       ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -76,9 +79,30 @@ jobs:
           done
           [ -z "$missing" ]
       - uses: actions/checkout@v5
+      - name: Is each secret in its right place?
+        # Says which one is wrong without printing any of it: this repository's logs are public.
+        run: bash scripts/check-secrets.sh
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: Does Apple accept the key?
+        run: node scripts/check-apple-key.mjs
+
+  testflight:
+    if: github.event_name == 'workflow_dispatch' && inputs.testflight && github.ref == 'refs/heads/main'
+    needs: [test, apple-key] # not the simulator job: that would mean waiting for two Macs
+    runs-on: xcode-27
+    env:
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
       - run: npm ci && npx cap sync ios
+      - name: Download Capacitor
+        run: bash scripts/get-packages.sh
       - name: Archive, sign and send to TestFlight
         working-directory: ena-point-app/ios/ios/App
         run: |
