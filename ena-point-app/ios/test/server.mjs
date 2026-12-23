@@ -10,7 +10,7 @@ import { pg, world } from "../../../test/support/setup.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 const web = path.resolve(import.meta.dirname, "../web");
-const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", webp: "image/webp", woff2: "font/woff2" };
+const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", webp: "image/webp", svg: "image/svg+xml", woff2: "font/woff2" };
 const fake = (kind) => ["sk", kind, "unit"].join("_"); // made up, only shaped like a key
 
 let sellsUnits = true;

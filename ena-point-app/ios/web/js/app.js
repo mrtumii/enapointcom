@@ -19,13 +19,26 @@ const ICONS = {
   help: '<path d="M4 5h16v11H11l-4.5 4V16H4z"/>',
   back: '<path d="m14.5 5-7 7 7 7"/>',
   next: '<path d="m9.5 6 6 6-6 6"/>',
+  ok: '<path d="m5.5 12.5 4.5 4.5 8.5-10"/>',
+  wait: '<path d="M12 6.5V12l3.5 2.5"/><circle cx="12" cy="12" r="8.5"/>',
+  bad: '<path d="M12 6v7.5M12 17.6v.1"/>',
+  mail: '<path d="M3.5 6h17v12h-17zM4 6.5l8 6.5 8-6.5"/>',
+  call: '<path d="M5 4h4l1.6 4.4L8.4 10a12 12 0 0 0 5.6 5.6l1.6-2.2L20 15v4a1.5 1.5 0 0 1-1.6 1.5A15 15 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z"/>',
+  lock: '<path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
+  truck: '<path d="M3 6.5h11v10H3zM14 10h4l3 3.2v3.3h-7"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+  bin: '<path d="M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7"/>',
+  plus: '<path d="M12 5.5v13M5.5 12h13"/>',
 };
 const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
-const head = (title, back) => `<header class="top">${back ? `<button class="back" data-act="back" aria-label="Back">${icon("back")}</button>` : ""}<h1>${esc(title)}</h1></header>`;
+/** The four tabs carry the ENA name; pages opened from them carry a back button and their own title. */
+const brand = (extra = "") => `<header class="bar"><img src="img/mark.svg" alt="" width="30" height="31"><p class="word"><b>ENA</b> Point</p>${extra}</header>`;
+const head = (title, back) => back
+  ? `<header class="bar"><button class="back" data-act="back" aria-label="Back">${icon("back")}</button><h1>${esc(title)}</h1></header>`
+  : `${brand()}<h1 class="big">${esc(title)}</h1>`;
 const row = (k, v) => `<div class="row"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`;
 const field = (name, label, attrs = "", value = "") =>
   `<label class="field"><span>${esc(label)}</span><input name="${name}" value="${esc(value)}" ${attrs}></label>`;
-const link = (act, label, sub = "") => `<button class="item" data-act="${act}"><span><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${icon("next")}</button>`;
+const link = (act, label, sub = "", sign = "") => `<button class="item" data-act="${act}">${sign ? `<i class="sign">${icon(sign)}</i>` : ""}<span><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${icon("next")}</button>`;
 const errorBox = '<p class="error" role="alert" hidden></p>';
 const spin = (text) => `<p class="spin" role="status"><i></i>${esc(text)}</p>`;
 
@@ -68,7 +81,7 @@ function draw(moved) {
   state.polling++; // any older polling stops here
   const page = now();
   view.innerHTML = PAGES[page.name](page);
-  view.className = `page-${page.name}`;
+  view.className = `page-${page.name}${moved ? " in" : ""}`;
   $("#tabs").innerHTML = tabs()
     .map(([id, label]) => `<button data-act="tab:${id}"${state.tab === id ? ' aria-current="page"' : ""}>${icon(id)}<span>${label}</span></button>`).join("");
   if (moved) { scrollTo(0, 0); view.focus({ preventScroll: true }); }
@@ -113,14 +126,20 @@ function meterCard(m) {
     <span class="kwh"><b>${known ? kwh(live.remainingKwh) : "—"}</b> kWh left</span><small>${esc(note)}</small></span></button>`;
 }
 
+/** An ENA meter, drawn: a white case with a dark display and the energy line. */
+const METER = `<svg class="art" viewBox="0 0 200 150" aria-hidden="true"><defs><linearGradient id="e" gradientUnits="userSpaceOnUse" x1="69" x2="100"><stop stop-color="#f7931e"/><stop offset=".5" stop-color="#f26b1d"/><stop offset="1" stop-color="#e3262e"/></linearGradient></defs>
+  <rect x="48" y="8" width="104" height="134" rx="12" fill="#fff" stroke="#d5d9dd" stroke-width="1.5"/><path d="M140 9a11 11 0 0 1 11 11v110a11 11 0 0 1-11 11z" fill="#eceef0" stroke="none"/>
+  <rect x="60" y="22" width="68" height="42" rx="6" fill="#16181b" stroke="none"/><path d="M69 52h50" stroke="#3a4047" stroke-width="5"/><path d="M69 52h31" stroke="url(#e)" stroke-width="5"/><path d="M69 34h12M87 34h12M105 34h12" stroke="#fff" stroke-width="4"/>
+  <g fill="#e3e5e8" stroke="none">${[0, 1, 2].map((y) => [0, 1, 2].map((x) => `<rect x="${64 + x * 21}" y="${76 + y * 17}" width="17" height="12" rx="3"/>`).join("")).join("")}</g></svg>`;
+
 function power() {
   const s = sales(SELLS_UNITS && state.shop);
   const main = s.any ? '<button class="btn" data-act="buy">Buy units</button>' : "";
-  return `<header class="top home"><img src="img/mark.webp" alt="" width="34" height="35"><h1>${s.any ? "Power" : "Meters"}</h1></header>
+  return `${head(s.any ? "Power" : "Meters")}
     ${state.meters.map(meterCard).join("")}
-    ${state.meters.length ? main : `<section class="empty"><h2>See what's left before it runs out</h2><p>Add your ENA meter to see its balance here. No account and no password.</p></section>${main}`}
-    <button class="btn ghost" data-act="add">Add a meter</button>
-    <div class="list">${link("register", "Register a new ENA meter", "For a meter that has just been installed")}</div>`;
+    ${state.meters.length ? main : `<section class="empty">${METER}<h2>See what's left before it runs out</h2><p>Add your ENA meter to see its balance here. No account and no password.</p></section>${main}`}
+    <button class="btn${s.any || state.meters.length ? " ghost" : ""}" data-act="add">Add a meter</button>
+    <div class="list">${link("register", "Register a new ENA meter", "For a meter that has just been installed", "plus")}</div>`;
 }
 
 function buy() {
@@ -186,7 +205,7 @@ function register() {
 }
 
 function done({ title, text }) {
-  return `${head(title, true)}<p class="lead">${esc(text)}</p><button class="btn" data-act="home">Done</button>`;
+  return `${head("All set", true)}<section class="status ok"><i class="sign">${icon("ok")}</i><h2>${esc(title)}</h2><p>${esc(text)}</p></section><button class="btn" data-act="home">Done</button>`;
 }
 
 /* ---------------------------------------------------------------- Shop */
@@ -196,28 +215,69 @@ const product = (id) => state.shop?.products.find((p) => p.id === id);
 const currencies = () => ["NGN", "USD"].filter((c) => state.shop?.providers?.[c] !== null);
 const toggle = () => currencies().length < 2 ? "" : `<div class="seg" role="group" aria-label="Currency">${["NGN", "USD"].map((c) => `<button data-act="currency:${c}" aria-pressed="${state.currency === c}">${c === "NGN" ? "₦ Naira" : "$ Dollars"}</button>`).join("")}</div>`;
 
+/** Products that differ only in size, such as "ENA Lithium Battery 5 kWh", share one card with a size picker. */
+const sized = (p) => /^(.+) ([\d.]+) kWh$/.exec(p.name);
+function sizesOf(p) {
+  const base = sized(p)?.[1];
+  const all = base ? state.shop.products.filter((x) => sized(x)?.[1] === base && x.image === p.image) : [];
+  return all.length > 2 ? all : [];
+}
+const sizes = (list, id) => `<div class="sizes" role="group" aria-label="Size in kWh">${list.map((p) =>
+  `<button data-act="size:${esc(p.id)}" aria-pressed="${p.id === id}" aria-label="${esc(sized(p)[2])} kWh">${esc(sized(p)[2])}</button>`).join("")}</div>`;
+const nameOf = (p) => esc(p.name.replace(" kWh", "\u00a0kWh")); // keeps the size on one line
+const priceOf = (p) => (unit(p) ? money(unit(p), state.currency) : "Price on request");
+
+function card(p) {
+  const list = sizesOf(p);
+  if (!list.length) {
+    return `<button class="card good" data-act="product:${esc(p.id)}"><img src="img/${esc(p.image)}.webp" alt="" loading="lazy"><span><b>${esc(p.name)}</b><small>${priceOf(p)}</small></span></button>`;
+  }
+  const picked = list.find((x) => x.id === state.pick) ?? list[0];
+  return `<section class="card family"><button class="show" data-act="product:${esc(picked.id)}"><img src="img/${esc(picked.image)}.webp" alt=""><b>${nameOf(picked)}</b></button>
+    <p class="ask">Choose a size <small>in kWh</small></p>${sizes(list, picked.id)}
+    <div class="end"><p class="price">${priceOf(picked)}</p><button class="btn" data-act="product:${esc(picked.id)}">See details</button></div></section>`;
+}
+
 function shop() {
-  if (!state.shop) return `${head("Shop")}${state.shopError ? "" : spin("Loading the shop…")}`;
+  const coins = !state.shop || currencies().length < 2 ? "" : `<div class="seg dark" role="group" aria-label="Currency">${[["NGN", "₦", "Naira"], ["USD", "$", "Dollars"]].map(([c, sign, name]) => `<button data-act="currency:${c}" aria-pressed="${state.currency === c}" aria-label="${sign} ${name}">${sign}</button>`).join("")}</div>`;
+  const top = `${brand(coins)}<section class="hero"><h1>Power made where you use it</h1><img src="img/hero.webp" alt="An ENA portable power station between solar panels at sunset"></section>`;
+  if (!state.shop) return `${top}${state.shopError ? "" : spin("Loading the shop…")}`;
   const groups = [...new Set(state.shop.products.map((p) => p.category))];
-  return `${head("Shop")}${toggle()}${groups.map((g) => `<h2>${esc(g)}</h2><div class="list goods">${state.shop.products.filter((p) => p.category === g).map((p) =>
-    `<button class="item" data-act="product:${esc(p.id)}"><img src="img/${esc(p.image)}.webp" alt="" loading="lazy"><span><b>${esc(p.name)}</b><small>${unit(p) ? `${money(unit(p), state.currency)} · ${esc(p.unit)}` : "Price on request"}</small></span>${icon("next")}</button>`).join("")}</div>`).join("")}`;
+  return `${top}${groups.map((g) => {
+    const list = state.shop.products.filter((p) => p.category === g && (sizesOf(p)[0] ?? p) === p); // one card for each family
+    return `<h2>${esc(g)}</h2><div class="goods${list.length > 1 ? " two" : ""}">${list.map(card).join("")}</div>`;
+  }).join("")}`;
+}
+
+/** Splits the figures out of a description such as "6,000+ cycles, 95% depth of discharge, 5-year warranty". */
+function facts(text) {
+  const parts = text.split(/\. (?=[A-Z\d])/);
+  const at = parts.findIndex((t) => /cycles/.test(t) && /depth of discharge/.test(t) && /year warranty/.test(t));
+  const m = at < 0 ? null : /^([\d,]+\+?) cycles, (\d+%) depth of discharge, (\d+)-year warranty$/.exec(parts[at].replace(/\.$/, ""));
+  if (!m) return { text, tiles: [] };
+  const rest = parts.filter((_, i) => i !== at).join(". ");
+  return { text: /\.$/.test(rest) ? rest : `${rest}.`, tiles: [[m[1], "charge cycles"], [m[2], "depth of discharge"], [`${m[3]} years`, "warranty"]] };
 }
 
 function productPage({ id, quantity }) {
   const p = product(id);
   if (!p) return shop();
   const overNaira = state.currency === "NGN" && quantity > p.maxNgnQuantity;
-  return `${head(p.name, true)}<img class="hero" src="img/${esc(p.image)}.webp" alt="${esc(p.name)}">
-    <p class="price">${unit(p) ? `${money(unit(p), state.currency)} <small>${esc(p.unit)}, VAT included</small>` : "Price on request"}</p>
-    <p>${esc(p.description)}</p>
-    ${p.buyable ? `${toggle()}<div class="qty"><span>Quantity</span><button data-act="qty:-1" aria-label="One less"${quantity <= 1 ? " disabled" : ""}>−</button><b aria-live="polite">${quantity}</b><button data-act="qty:1" aria-label="One more"${quantity >= state.shop.maxQuantity ? " disabled" : ""}>+</button></div>
-      ${overNaira ? '<p class="fine">An order this large is charged in US dollars.</p>' : ""}
-      ${state.currency === "NGN" && state.shop.providers?.NGN === "paystack" && !overNaira
-        ? '<button class="btn" data-act="deliver">Continue</button>'
-        : `<form data-form="checkout">${errorBox}<button class="btn" type="submit">Pay ${overNaira ? "in US dollars" : money(unit(p) * quantity, state.currency)}</button></form>`}`
-      : '<button class="btn" data-act="quote">Ask for a price</button>'}
-    <ul class="policy">${state.shop.policy.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
-    <button class="plain" data-act="open:/shop/terms">Delivery and returns</button>`;
+  const list = sizesOf(p), about = facts(p.description);
+  const viaPaystack = state.currency === "NGN" && state.shop.providers?.NGN === "paystack" && !overNaira;
+  return `<header class="bar"><button class="back" data-act="back" aria-label="Back">${icon("back")}</button><p class="title">Shop</p></header>
+    <img class="photo" src="img/${esc(p.image)}.webp" alt="${esc(p.name)}">
+    <div class="name"><h1 class="big">${nameOf(p)}</h1><p class="price">${unit(p) ? `${money(unit(p), state.currency)} <small>${esc(p.unit)}, VAT included</small>` : "Price on request"}</p></div>
+    ${p.buyable ? toggle() : ""}
+    ${list.length ? `<div><p class="ask">Size <small>in kWh</small></p>${sizes(list, p.id)}</div>` : ""}
+    ${about.tiles.length ? `<dl class="tiles">${about.tiles.map(([n, t]) => `<div><dd>${esc(n)}</dd><dt>${esc(t)}</dt></div>`).join("")}</dl>` : ""}
+    <p>${esc(about.text)}</p>
+    <section class="card policy"><h2>Before you buy</h2><ul>${state.shop.policy.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+    <button class="inline" data-act="open:/shop/terms">Delivery and returns in full</button></section>
+    <div class="buybar">${!p.buyable ? '<button class="btn" data-act="quote">Ask for a price</button>'
+      : `${overNaira ? '<p class="fine">An order this large is charged in US dollars.</p>' : ""}<div class="qty" role="group" aria-label="Quantity"><button data-act="qty:-1" aria-label="One less"${quantity <= 1 ? " disabled" : ""}>−</button><b aria-live="polite">${quantity}</b><button data-act="qty:1" aria-label="One more"${quantity >= state.shop.maxQuantity ? " disabled" : ""}>+</button></div>
+      ${viaPaystack ? '<button class="btn" data-act="deliver">Continue</button>'
+        : `<form data-form="checkout">${errorBox}<button class="btn" type="submit">Pay ${overNaira ? "in US dollars" : money(unit(p) * quantity, state.currency)}</button></form>`}`}</div>`;
 }
 
 function deliver({ id, quantity }) {
@@ -235,15 +295,15 @@ function deliver({ id, quantity }) {
 
 /* ---------------------------------------------------------------- Orders */
 function orders() {
-  return `${head("Orders")}${state.orders.length ? `<div class="list">${state.orders.map((o) =>
+  return `${head("Orders")}${state.orders.length ? `<div class="list tall">${state.orders.map((o) =>
     `<button class="item" data-act="order:${esc(o.ref)}"><span><b>${esc(o.title)}</b><small>${money(o.amount, o.currency)} · ${esc(new Date(o.at).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }))}</small></span><em class="${o.tone}">${esc(o.label)}</em></button>`).join("")}</div>`
-    : '<section class="empty"><h2>No orders yet</h2><p>Every payment you start in this app is kept here with its order number, even if the connection drops.</p></section>'}`;
+    : `<section class="empty"><i class="sign">${icon("orders")}</i><h2>No orders yet</h2><p>Every payment you start in this app is kept here with its order number, even if the connection drops.</p></section><button class="btn" data-act="tab:shop">Go to the shop</button>`}`;
 }
 
 function order({ ref }) {
   const o = state.orders.find((x) => x.ref === ref);
   if (!o) return orders();
-  return `${head("Order", true)}<section class="status ${o.tone}"><h2>${esc(o.heading)}</h2><p>${esc(o.text)}</p>${o.poll ? spin("Checking…") : ""}</section>
+  return `${head("Order", true)}<section class="status ${o.tone}"><i class="sign">${icon(o.tone)}</i><h2>${esc(o.heading)}</h2><p>${esc(o.text)}</p>${o.poll ? spin("Checking…") : ""}</section>
     ${o.token ? `<p class="token" aria-label="Token">${esc(groupMeter(o.token))}</p>` : ""}
     <dl class="sheet">${row("Order number", o.ref)}${row("For", o.title)}${o.meter ? row("Meter", groupMeter(o.meter)) : ""}${o.units ? row("Units", `${o.units} kWh`) : ""}${row(o.paid ? "Paid" : "Amount", money(o.amount, o.currency))}</dl>
     ${o.canPay && o.url ? `<button class="btn" data-act="payagain:${esc(ref)}">Open the payment page</button>` : ""}
@@ -299,15 +359,15 @@ async function startOrder(o, url) {
 
 /* ---------------------------------------------------------------- Help */
 function help() {
-  return `${head("Help")}<div class="list">${link("write:support", "Write to us", "We reply by email within one working day")}
-    <a class="item" href="tel:+2348179189600"><span><b>Call Enapoint</b><small>+234 817 918 9600</small></span>${icon("next")}</a>
-    <a class="item" href="mailto:info@enapoint.com"><span><b>Email</b><small>info@enapoint.com</small></span>${icon("next")}</a></div>
-    <h2>Common questions</h2>
+  return `${head("Help")}<div class="list">${link("write:support", "Write to us", "We reply by email within one working day", "help")}
+    <a class="item" href="tel:+2348179189600"><i class="sign">${icon("call")}</i><span><b>Call Enapoint</b><small>+234 817 918 9600</small></span>${icon("next")}</a>
+    <a class="item" href="mailto:info@enapoint.com"><i class="sign">${icon("mail")}</i><span><b>Email</b><small>info@enapoint.com</small></span>${icon("next")}</a></div>
+    <h2>Common questions</h2><div class="list">
     <details><summary>I paid and nothing happened</summary><p>Open Orders and tap the payment. If it says Waiting, your payment is safe and you don't need to pay again. Tap Get help and we'll trace it with the order number.</p></details>
     <details><summary>Which meters work here?</summary><p>${unitsOn() ? "ENA prepaid meters." : "You can save and check ENA prepaid meters that are connected to our network. This app doesn't sell electricity units."}${sales(SELLS_UNITS && state.shop).discos ? " You can also buy tokens for the electricity companies listed when you buy." : unitsOn() ? " This app can't sell tokens for other companies' meters." : ""}</p></details>
     <details><summary>Do I need an account?</summary><p>No. Your meters, details and orders are kept on this phone only.</p></details>
-    <details><summary>Can I get a refund on a product?</summary><p>No refunds, but faulty, damaged or wrong items are replaced.</p></details>
-    <h2>Your data</h2><div class="list">${link("open:/privacy", "Privacy policy")}${link("open:/shop/terms", "Delivery and returns")}${link("write:delete", "Ask us to delete my data", "For details we hold about you")}</div>
+    <details><summary>Can I get a refund on a product?</summary><p>No refunds, but faulty, damaged or wrong items are replaced.</p></details></div>
+    <h2>Your data</h2><div class="list">${link("open:/privacy", "Privacy policy", "", "lock")}${link("open:/shop/terms", "Delivery and returns", "", "truck")}${link("write:delete", "Ask us to delete my data", "For details we hold about you", "bin")}</div>
     <button class="plain" data-act="wipe">Clear everything saved on this phone</button>`;
 }
 
@@ -355,6 +415,7 @@ const ACTIONS = {
   retry: async () => { await loadShop(); state.live = {}; draw(); },
   currency: async (c) => { state.currency = c; await store.set("currency", c); draw(); },
   product: (id) => go("product", { id, quantity: 1 }),
+  size: (id) => { state.pick = id; if (now().name === "product") now().id = id; draw(); },
   qty: (d) => { now().quantity = Math.min(state.shop.maxQuantity, Math.max(1, now().quantity + Number(d))); draw(); },
   deliver: () => go("deliver", { id: now().id, quantity: now().quantity }),
   quote: () => go("write", { kind: "sales", about: product(now().id).name }),
