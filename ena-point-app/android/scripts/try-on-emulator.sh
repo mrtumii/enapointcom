@@ -76,7 +76,11 @@ open_now "$APP" && stop "Back on the first screen did not leave the app"
 adb shell am start -n "$APP/.MainActivity" > /dev/null; see "Lithium Battery" || stop "The app did not come back"
 tap Meters; see "Add a meter" || stop "The Meters tab did not open"; shot 4-meters
 # Capacitor measures the screen edges once before the page exists, reports that, and measures again. The pages don't use those values.
-adb logcat -d | grep -E "FATAL EXCEPTION|Capacitor/Console.*(Error|error)" | grep -v "Error injecting safe area CSS" > "$OUT/errors.txt"
+adb logcat -d > "$OUT/log.txt"
+grep -E "Capacitor/Console.*(Error|error)" "$OUT/log.txt" | grep -v "Error injecting safe area CSS" > "$OUT/errors.txt"
+# A crash names its app on the next line. Only ours, or the web view that shows our pages, fails the check; the phone's own are printed.
+grep -A12 "FATAL EXCEPTION" "$OUT/log.txt" > "$OUT/crashes.txt" && { echo "Crashes on this phone:"; cut -c1-200 "$OUT/crashes.txt"; }
+grep -E "AndroidRuntime: Process: ($APP|com\.(google\.)?android\.webview)" "$OUT/crashes.txt" >> "$OUT/errors.txt"
 [ -s "$OUT/errors.txt" ] && { cat "$OUT/errors.txt"; stop "The app reported an error"; }
 pictures
 echo "Android $API: every step worked"
