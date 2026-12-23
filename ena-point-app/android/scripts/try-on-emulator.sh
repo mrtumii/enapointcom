@@ -71,7 +71,8 @@ adb shell input keyevent BACK; sleep 3
 open_now "$APP" && stop "Back on the first screen did not leave the app"
 adb shell am start -n "$APP/.MainActivity" > /dev/null; see "Lithium Battery" || stop "The app did not come back"
 tap Meters; see "Add a meter" || stop "The Meters tab did not open"; shot 4-meters
-adb logcat -d | grep -E "FATAL EXCEPTION|Capacitor/Console.*(Error|error)" > "$OUT/errors.txt"
+# Capacitor measures the screen edges once before the page exists, reports that, and measures again. The pages don't use those values.
+adb logcat -d | grep -E "FATAL EXCEPTION|Capacitor/Console.*(Error|error)" | grep -v "Error injecting safe area CSS" > "$OUT/errors.txt"
 [ -s "$OUT/errors.txt" ] && { cat "$OUT/errors.txt"; stop "The app reported an error"; }
 pictures
 echo "Android $API: every step worked"
