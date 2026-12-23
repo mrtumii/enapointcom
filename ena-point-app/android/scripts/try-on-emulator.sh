@@ -2,13 +2,21 @@
 # Opens the built app on an Android emulator, reads its screens and saves pictures. Usage: try-on-emulator.sh <android version> <folder>
 set -uo pipefail
 API="$1"; OUT="$2"; mkdir -p "$OUT"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 APP=com.enapoint.app
-APK="$(cd "$(dirname "$0")/.." && pwd)/android/app/build/outputs/apk/debug/app-debug.apk"
+APK="$HERE/../android/app/build/outputs/apk/debug/app-debug.apk"
 IMAGE="system-images;android-$API;google_apis;x86_64"
 TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"; export PATH="$TOOLS:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME" # or the emulator looks in one folder and avdmanager writes in another
 step() { echo "$(date -u +%T) $1"; }
 adb() { timeout 60 "$(type -P adb)" "$@"; } # an emulator that stops answering must fail the check, not hang it
-stop() { echo "::error::$1"; adb logcat -d -t 400 > "$OUT/log.txt" 2>/dev/null; adb exec-out screencap -p > "$OUT/failed.png" 2>/dev/null; exit 1; }
+pictures() { python3 -c "import PIL" 2>/dev/null || pip install -q --break-system-packages pillow > /dev/null 2>&1; python3 "$HERE/pictures-to-log.py" "$OUT"; }
+stop() {
+  echo "::error::$1"
+  [ -s "$OUT/emulator.txt" ] && tail -15 "$OUT/emulator.txt"
+  adb logcat -d -t 400 > "$OUT/log.txt" 2>/dev/null; adb exec-out screencap -p > "$OUT/failed.png" 2>/dev/null
+  pictures; exit 1
+}
 
 [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm
 step "Downloading Android $API"
@@ -16,7 +24,8 @@ yes | sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null 2>&1
 echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_5 --force > /dev/null || stop "No emulator for Android $API"
 emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > "$OUT/emulator.txt" 2>&1 &
 step "Starting Android $API"
-timeout 300 "$(type -P adb)" wait-for-device || stop "The emulator did not start"
+sleep 5; kill -0 $! 2>/dev/null || stop "The emulator closed as soon as it opened"
+timeout 180 "$(type -P adb)" wait-for-device || stop "The emulator did not start"
 for _ in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
 [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || stop "The emulator did not finish starting"
 adb shell settings put global window_animation_scale 0
@@ -62,5 +71,6 @@ adb shell am start -n "$APP/.MainActivity" > /dev/null; see "Lithium Battery" ||
 tap Meters; see "Add a meter" || stop "The Meters tab did not open"; shot 4-meters
 adb logcat -d | grep -E "FATAL EXCEPTION|Capacitor/Console.*(Error|error)" > "$OUT/errors.txt"
 [ -s "$OUT/errors.txt" ] && { cat "$OUT/errors.txt"; stop "The app reported an error"; }
+pictures
 echo "Android $API: every step worked"
 adb emu kill > /dev/null 2>&1; exit 0
