@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pagesDir = path.join(root, "site", "pages");
 const out = path.join(root, "public");
-const V = "20261222h";
+const V = "20261222j";
 
 // Languages. English lives at the root; French and Arabic get a path prefix.
 // Translated page bodies live in site/pages/<lang>/ with the same file names.
@@ -162,7 +162,7 @@ function footer(meta, lang, t) {
     <div class="foot-base">
       <span>&copy; 2026 Ena Plus. ${t.copy}</span>
       <nav class="foot-langs" aria-label="${esc(t.language)}">${langLinks}</nav>
-      <nav aria-label="${esc(t.legal)}"><a href="${L("/contact#privacy")}">${t.privacy}</a><a href="/partners/reference">${t.api}</a><a href="/dashboard">${t.staff}</a></nav>
+      <nav aria-label="${esc(t.legal)}"><a href="${lang.prefix ? L("/contact#privacy") : "/privacy"}">${t.privacy}</a><a href="/partners/reference">${t.api}</a><a href="/dashboard">${t.staff}</a></nav>
     </div>
   </div>
 </footer>`;

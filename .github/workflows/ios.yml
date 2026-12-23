@@ -1,0 +1,123 @@
+name: ios
+# Pull requests: test the app, then build and open it on an iPhone simulator. No secrets are used.
+# TestFlight: only when the owner presses "Run workflow" on main and ticks the box. Nothing here submits to App Review.
+on:
+  pull_request:
+    paths: ['ena-point-app/ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+    inputs:
+      testflight: { description: 'Send this build to TestFlight', type: boolean, default: false }
+permissions: { contents: read }
+concurrency: { group: 'ios-${{ github.ref }}', cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
+defaults: { run: { shell: bash, working-directory: ena-point-app/ios } } # naming bash also makes a failed build stop the job when its output is piped
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: npm ci && npm install --no-save playwright && npx playwright install --with-deps chromium
+        working-directory: .
+      - run: npm test
+      - name: No secret in the app
+        run: "! grep -rnE 'sk_(live|test)_|whsec_|BEGIN (EC )?PRIVATE KEY' web ios"
+
+  simulator:
+    needs: test
+    if: ${{ !inputs.testflight }} # a TestFlight run only needs one Mac
+    # Any recent Xcode will do here, and these machines are easier to get than xcode-27. The TestFlight build uses xcode-27.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: npm ci && npx cap sync ios
+      - name: Download Capacitor
+        run: bash scripts/get-packages.sh -derivedDataPath "$RUNNER_TEMP/dd"
+      - name: Build
+        working-directory: ena-point-app/ios/ios/App
+        run: |
+          xcodebuild -version
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build | tail -5
+      - name: Open it on an iPhone and take a picture
+        run: |
+          APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=[x for r,v in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in v if 'iPhone' in x['name']]; m=[x for x in d if 'Pro Max' in x['name']] or d; print(m[-1]['udid'])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" >/dev/null
+          xcrun simctl install "$ID" "$APP"
+          xcrun simctl launch "$ID" com.enapoint.app
+          sleep 25
+          xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/launch.png"
+          xcrun simctl spawn "$ID" launchctl list | grep com.enapoint.app || { echo "::error::The app closed after opening"; exit 1; }
+      - name: Did it draw its first screen, and reach the website?
+        run: |
+          swift scripts/read-screen.swift "$RUNNER_TEMP/launch.png" | tee "$RUNNER_TEMP/text.txt"
+          grep -qiE "Lithium Battery|Add a meter" "$RUNNER_TEMP/text.txt" || { echo "::error::The first screen is missing"; exit 1; }
+          if grep -qi "reach Enapoint" "$RUNNER_TEMP/text.txt"; then echo "::error::The app could not reach www.enapoint.com"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: simulator, path: '${{ runner.temp }}/launch.png' }
+
+  # Runs before a Mac is asked for, so a wrong key shows up in seconds.
+  apple-key:
+    if: github.event_name == 'workflow_dispatch' && inputs.testflight && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - name: Are the four Apple secrets there?
+        working-directory: .
+        run: |
+          for n in ASC_PRIVATE_KEY ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID; do
+            [ -n "${!n}" ] || { echo "::error::Add the repository secret $n (see ena-point-app/ios/README.md)"; missing=1; }
+          done
+          [ -z "$missing" ]
+      - uses: actions/checkout@v5
+      - name: Is each secret in its right place?
+        # Says which one is wrong without printing any of it: this repository's logs are public.
+        run: bash scripts/check-secrets.sh
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: Does Apple accept the key?
+        run: node scripts/check-apple-key.mjs
+
+  testflight:
+    if: github.event_name == 'workflow_dispatch' && inputs.testflight && github.ref == 'refs/heads/main'
+    needs: [test, apple-key] # not the simulator job: that would mean waiting for two Macs
+    runs-on: xcode-27
+    env:
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: npm ci && npx cap sync ios
+      - name: Download Capacitor
+        run: bash scripts/get-packages.sh
+      - name: Archive, sign and send to TestFlight
+        working-directory: ena-point-app/ios/ios/App
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$KEY"' EXIT
+          # Accept the key however it was pasted: whole file, one line, or without its BEGIN and END lines.
+          BODY=$(printf '%s' "$ASC_PRIVATE_KEY" | sed 's/\\n/ /g' | LC_ALL=C tr -cd 'A-Za-z0-9+/=' | sed -e 's/BEGINPRIVATEKEY//; s/ENDPRIVATEKEY//')
+          { echo '-----BEGIN PRIVATE KEY-----'; echo "$BODY" | fold -w 64; echo '-----END PRIVATE KEY-----'; } > "$KEY"
+          clean() { printf '%s' "$1" | tr -d ' \t\r\n"'; }
+          TEAM=$(clean "$APPLE_TEAM_ID")
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$(clean "$ASC_KEY_ID")" -authenticationKeyIssuerID "$(clean "$ASC_ISSUER_ID")")
+          # Archived unsigned, then signed on export by Apple's cloud signing, so no certificate file is needed.
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/ENA.xcarchive" "${AUTH[@]}" DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive | tail -20
+          sed "s/TEAM_ID/$TEAM/" ../../ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/ENA.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/out" "${AUTH[@]}"
