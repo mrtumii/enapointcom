@@ -9,8 +9,32 @@ import { fileURLToPath } from "node:url";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pagesDir = path.join(root, "site", "pages");
-const out = path.join(root, "public");
-const V = "20261222j";
+const out = process.env.ENA_SITE_OUT || path.join(root, "public");
+const V = "20261223a";
+const SITE = "https://www.enapoint.com";
+
+// What the pages may promise today: see site/settings.json. ENA_SITE_SETTINGS and
+// ENA_SITE_OUT let the tests build other settings into another folder.
+const settings = JSON.parse(process.env.ENA_SITE_SETTINGS || fs.readFileSync(path.join(root, "site", "settings.json"), "utf8"));
+const FLAGS = {
+  units: settings.sellsUnits === true,
+  disco: settings.sellsDisco === true,
+  topup: settings.sellsUnits === true || settings.sellsDisco === true,
+  app: /^https:\/\/apps\.apple\.com\/.*id\d+/.test(settings.appStoreUrl || ""),
+};
+// <!--if units-->...<!--elif disco-->...<!--else-->...<!--endif--> in a page body. No nesting.
+function choose(html) {
+  const done = html.replace(/<!--if (\w+)-->([\s\S]*?)<!--endif-->/g, (_, first, rest) => {
+    const parts = rest.split(/<!--(?:elif (\w+)|(else))-->/);
+    if (!(first in FLAGS)) throw new Error(`Unknown setting in a page: ${first}`);
+    if (FLAGS[first]) return parts[0];
+    for (let i = 1; i < parts.length; i += 3) if (parts[i + 1] || FLAGS[parts[i]]) return parts[i + 2];
+    return "";
+  });
+  if (/<!--(if|elif|else|endif)\b/.test(done)) throw new Error("Unclosed <!--if--> in a page");
+  return done.replaceAll("{{appStoreUrl}}", settings.appStoreUrl || "");
+}
+const wording = (meta) => ({ ...meta, ...(FLAGS.disco && meta.whenDisco ? meta.whenDisco : FLAGS.units && meta.whenUnits ? meta.whenUnits : {}) });
 
 // Languages. English lives at the root; French and Arabic get a path prefix.
 // Translated page bodies live in site/pages/<lang>/ with the same file names.
@@ -32,6 +56,7 @@ const T = {
     contact: "Contact", help: "Help",
     hq: "Headquarters · United States", ng: "Franchise · Nigeria", qa: "Franchise · Qatar", doha: "Doha, Qatar",
     copy: "A US brand headquartered in Quincy, Massachusetts. Nigeria and Doha operate as franchises.",
+    app: "ENA Point app", meterHelp: "Prepaid meter help", appTitle: "ENA Point, the iPhone app", appSoon: "Shop, keep your orders and check your ENA meter from your phone. Coming to the App Store.", appOut: "Shop, keep your orders and check your ENA meter from your phone.", appSee: "See the app", appGet: "Download on the App Store",
     legal: "Legal", privacy: "Privacy", api: "API", staff: "Staff console",
   },
   fr: {
@@ -44,6 +69,7 @@ const T = {
     contact: "Contact", help: "Aide",
     hq: "Siège · États-Unis", ng: "Franchise · Nigeria", qa: "Franchise · Qatar", doha: "Doha, Qatar",
     copy: "Une marque américaine dont le siège est à Quincy, Massachusetts. Le Nigeria et Doha sont exploités en franchise.",
+    app: "Application ENA Point", meterHelp: "Aide compteur (anglais)", appTitle: "ENA Point, l’application iPhone", appSoon: "Achetez, gardez vos commandes et consultez votre compteur ENA depuis votre téléphone. Bientôt sur l’App Store.", appOut: "Achetez, gardez vos commandes et consultez votre compteur ENA depuis votre téléphone.", appSee: "Voir l’application", appGet: "Télécharger dans l’App Store",
     legal: "Mentions légales", privacy: "Confidentialité", api: "API", staff: "Console équipe",
   },
   ar: {
@@ -56,6 +82,7 @@ const T = {
     contact: "اتصل بنا", help: "المساعدة",
     hq: "المقر الرئيسي · الولايات المتحدة", ng: "امتياز · نيجيريا", qa: "امتياز · قطر", doha: "الدوحة، قطر",
     copy: "علامة أمريكية مقرها كوينسي، ماساتشوستس. تعمل نيجيريا والدوحة بنظام الامتياز.",
+    app: "تطبيق ENA Point", meterHelp: "مساعدة العدادات (بالإنجليزية)", appTitle: "تطبيق ENA Point لهواتف iPhone", appSoon: "تسوّق واحتفظ بطلباتك واستعلم عن عداد ENA من هاتفك. قريبًا على App Store.", appOut: "تسوّق واحتفظ بطلباتك واستعلم عن عداد ENA من هاتفك.", appSee: "تعرّف على التطبيق", appGet: "التنزيل من App Store",
     legal: "قانوني", privacy: "الخصوصية", api: "API", staff: "لوحة الموظفين",
   },
 };
@@ -110,14 +137,16 @@ function switcher(meta, lang, t) {
 
 function header(meta, lang, t) {
   const L = (h) => localize(h, lang);
+  // Offer "Buy units" only while customers can really buy them.
+  const [meterLink, meterText] = FLAGS.topup ? ["/meter#topup", t.buy] : ["/meter#live", t.check];
   const links = NAV.map(([k, href]) => `<a href="${L(href)}"${k === meta.nav ? ' aria-current="page"' : ""}>${t.nav[k]}</a>`).join("");
   return `<header class="site-header">
   <div class="wrap bar-in">
     <a class="brand" href="${L("/")}" aria-label="${esc(t.home)}"><img src="/assets/img/brand/ena-mark-sm.webp" alt="" width="26" height="27"><span>ENA <b>Plus</b></span></a>
-    <nav class="site-nav" id="site-nav" aria-label="${esc(t.main)}">${links}<a class="nav-extra" href="${L("/meter#topup")}">${t.buy}</a><a class="nav-extra" href="${L("/contact?topic=sales")}">${t.quote}</a></nav>
+    <nav class="site-nav" id="site-nav" aria-label="${esc(t.main)}">${links}<a class="nav-extra" href="${L(meterLink)}">${meterText}</a><a class="nav-extra" href="${L("/contact?topic=sales")}">${t.quote}</a></nav>
     <div class="header-actions">
       ${switcher(meta, lang, t)}
-      <a class="link buy" href="${L("/meter#topup")}">${t.buy}</a>
+      <a class="link buy" href="${L(meterLink)}">${meterText}</a>
       <a class="link" href="${L("/contact?topic=sales")}">${t.quote}</a>
       <a class="btn join" href="${L("/join")}"${meta.nav === "join" ? ' aria-current="page"' : ""}>${t.join}</a>
       <button class="nav-toggle" data-nav-toggle type="button" aria-expanded="false" aria-controls="site-nav" aria-label="${esc(t.menu)}"><span aria-hidden="true"></span></button>
@@ -142,12 +171,13 @@ function footer(meta, lang, t) {
           <li><a href="${L("/products#conversion")}">${t.inverters}</a></li><li><a href="${L("/products#portable")}">${t.portable}</a></li>
           <li><a href="${L("/products#ev")}">${t.ev}</a></li></ul></div>
         <div><h4>${t.fMeter}</h4><ul>
-          <li><a href="${L("/meter#topup")}">${t.buy}</a></li><li><a href="${L("/meter#live")}">${t.check}</a></li>
+          ${FLAGS.topup ? `<li><a href="${L("/meter#topup")}">${t.buy}</a></li>` : ""}<li><a href="${L("/meter#live")}">${t.check}</a></li>
           <li><a href="${L("/register")}">${t.register}</a></li><li><a href="${L("/meter#backend")}">${t.backend}</a></li>
+          <li><a href="/prepaid-meter-help">${t.meterHelp}</a></li>
           <li><a href="/founding50">${t.f50}</a></li></ul></div>
         <div><h4>${t.fCompany}</h4><ul>
           <li><a href="${L("/grid")}">${t.stationsLink}</a></li><li><a href="${L("/join")}">${t.fJoin}</a></li><li><a href="${L("/platform")}">${t.control}</a></li>
-          <li><a href="${L("/about")}">${t.about}</a></li><li><a href="${L("/contact")}">${t.contact}</a></li>
+          <li><a href="/app">${t.app}</a></li><li><a href="${L("/about")}">${t.about}</a></li><li><a href="${L("/contact")}">${t.contact}</a></li>
           <li><a href="${L("/contact#help")}">${t.help}</a></li></ul></div>
       </div>
     </div>
@@ -168,10 +198,56 @@ function footer(meta, lang, t) {
 </footer>`;
 }
 
+// The iPhone app, on every page that people read (not the app's own page or order pages).
+function appStrip(meta, t) {
+  if (meta.noPromo || meta.noindex) return "";
+  return `<aside class="app-strip" aria-label="${esc(t.app)}">
+  <div class="wrap">
+    <img src="/assets/img/app/1-shop.webp" alt="" width="660" height="1434" loading="lazy">
+    <div><h2>${t.appTitle}</h2><p>${FLAGS.app ? t.appOut : t.appSoon}</p>
+      <div class="actions">${FLAGS.app ? `<a class="btn light" href="${esc(settings.appStoreUrl)}">${t.appGet}</a>` : ""}<a class="btn ${FLAGS.app ? "glass" : "light"}" href="/app">${t.appSee}</a></div></div>
+  </div>
+</aside>
+`;
+}
+
+// Facts for search engines (schema.org). Only what the page itself also says.
+const ORG = {
+  "@type": "Organization", "@id": `${SITE}/#organization`, name: "ENA Plus", alternateName: ["Ena Plus", "Enapoint", "ENA Point"],
+  url: `${SITE}/`, logo: `${SITE}/icon-512.png`, email: "info@enapoint.com", telephone: "+1 515 723 9517",
+  address: { "@type": "PostalAddress", streetAddress: "1354 Hancock St, Suite 304", addressLocality: "Quincy", addressRegion: "MA", postalCode: "02169", addressCountry: "US" },
+};
+const ABUJA = {
+  "@type": "LocalBusiness", "@id": `${SITE}/#abuja`, name: "Enapoint Nigeria", parentOrganization: { "@id": `${SITE}/#organization` },
+  url: `${SITE}/contact`, image: `${SITE}/assets/img/brand/share.jpg`, telephone: "+234 817 918 9600", email: "info@enapoint.com",
+  address: { "@type": "PostalAddress", streetAddress: "No. 641 Samuel Jereton Mariere Rd, Apo–Gudu", addressLocality: "Abuja", addressRegion: "FCT", addressCountry: "NG" },
+};
+const shop = JSON.parse(fs.readFileSync(path.join(root, "netlify", "lib", "shop.json"), "utf8"));
+const productData = (p) => ({
+  "@type": "Product", name: p.name, description: p.description, sku: p.sku, category: p.category,
+  image: `${SITE}/assets/img/shop/${p.image}.webp`, brand: { "@type": "Brand", name: "ENA" },
+  offers: { "@type": "Offer", price: p.priceNgn, priceCurrency: "NGN", url: `${SITE}/shop`, seller: { "@id": `${SITE}/#organization` } },
+});
+function structured(meta) {
+  const graph = {
+    "/": () => [ORG, ABUJA, { "@type": "WebSite", "@id": `${SITE}/#website`, name: "ENA Plus", alternateName: "Enapoint", url: `${SITE}/`, publisher: { "@id": ORG["@id"] } }],
+    "/contact": () => [ORG, ABUJA],
+    "/shop": () => [ORG, { "@type": "ItemList", itemListElement: shop.products.filter((p) => p.mode === "buy").map((p, i) => ({ "@type": "ListItem", position: i + 1, item: productData(p) })) }],
+    "/app": () => (FLAGS.app ? [ORG, { "@type": "MobileApplication", name: "ENA Point", operatingSystem: "iOS", applicationCategory: "ShoppingApplication", url: settings.appStoreUrl, offers: { "@type": "Offer", price: 0, priceCurrency: "USD" }, publisher: { "@id": ORG["@id"] } }] : []),
+  }[meta.path]?.() || [];
+  if (!graph.length) return "";
+  return `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c")}</script>\n`;
+}
+
+// The catalogue as plain HTML, so it can be read before (or without) shop.js, which replaces it.
+const shopList = () => shop.products.map((p) =>
+  `<article class="card product-card shop-card"><img src="/assets/img/shop/${p.image}.webp" alt="" width="800" height="600" loading="lazy"><h3 style="margin-top:10px">${esc(p.name)}</h3><p class="small product-summary">${esc(p.description)}</p><b class="product-price">${typeof p.priceNgn === "number" ? `₦${p.priceNgn.toLocaleString("en-US")}` : "On request"}</b></article>`).join("");
+
 // Kept for any tooling that imports the English footer.
 export const FOOTER = footer({ path: "/" }, LANGS[0], T.en);
 
-function layout(meta, body, lang) {
+function layout(rawMeta, body, lang) {
+  const meta = wording(rawMeta);
   const t = T[lang.code];
   const url = `https://www.enapoint.com${pageUrl(meta.path, lang)}`;
   const scripts = ["i18n", "ena", "site", ...(meta.scripts || [])].map((s) => `<script src="/assets/js/${s}.js?v=${V}"></script>`).join("\n");
@@ -196,7 +272,10 @@ function layout(meta, body, lang) {
 <meta property="og:type" content="website">
 <meta property="og:locale" content="${lang.og}">
 <meta property="og:url" content="${url}">
-<meta property="og:image" content="https://www.enapoint.com/assets/img/product/portable-hero.webp">
+<meta property="og:image" content="${SITE}/assets/img/brand/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="${url}">
 ${alternates}<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/icon-512.png" sizes="512x512" type="image/png">
@@ -205,14 +284,14 @@ ${alternates}<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/p
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?${fonts}&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/css/site.css?v=${V}">
-${meta.noindex ? '<meta name="robots" content="noindex">\n' : ""}</head>
+${meta.noindex ? '<meta name="robots" content="noindex">\n' : ""}${FLAGS.app ? `<meta name="apple-itunes-app" content="app-id=${settings.appStoreUrl.match(/id(\d+)/)[1]}">\n` : ""}${structured(meta)}</head>
 <body${meta.over ? ' class="over"' : ""}>
 <a class="skip" href="#main">${t.skip}</a>
 ${header(meta, lang, t)}
 <main id="main">
-${localizeHtml(body.trim(), lang)}
+${localizeHtml(choose(body).trim(), lang).replace("{{shopList}}", shopList)}
 </main>
-${footer(meta, lang, t)}
+${appStrip(meta, t)}${footer(meta, lang, t)}
 ${scripts}
 </body>
 </html>
@@ -220,6 +299,12 @@ ${scripts}
 }
 
 const built = [];
+// A page's sitemap date moves only when the page itself changes, because search engines
+// stop trusting dates that change on every build. File versions (?v=) don't count.
+const sitemapFile = path.join(out, "sitemap.xml");
+const oldDates = Object.fromEntries([...(fs.existsSync(sitemapFile) ? fs.readFileSync(sitemapFile, "utf8") : "").matchAll(/<loc>([^<]+)<\/loc>[\s\S]*?<lastmod>([^<]+)</g)].map((m) => [m[1], m[2]]));
+const changed = new Set();
+const same = (a, b) => a.replace(/\?v=\w+/g, "") === b.replace(/\?v=\w+/g, "");
 for (const lang of LANGS) {
   const dir = lang.prefix ? path.join(pagesDir, lang.code) : pagesDir;
   for (const file of PAGE_FILES) {
@@ -230,25 +315,28 @@ for (const lang of LANGS) {
     const name = meta.file || (meta.path === "/" ? "index.html" : `${meta.path.slice(1)}.html`);
     const target = path.join(out, lang.prefix.slice(1), name);
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, layout(meta, body, lang));
+    const html = layout(meta, body, lang);
+    if (!fs.existsSync(target) || !same(fs.readFileSync(target, "utf8"), html)) changed.add(SITE + pageUrl(meta.path, lang));
+    fs.writeFileSync(target, html);
     built.push(path.relative(root, target));
   }
 }
 
 // Sitemap with hreflang alternates for every language version.
 const PRIORITY = { "/": "1.0", "/products": "0.9", "/meter": "0.9", "/grid": "0.8", "/platform": "0.8", "/platform/mqtt": "0.6", "/register": "0.8", "/join": "0.9" };
-const EXTRA = [["/shop", "0.9"], ["/shop/terms", "0.4"], ["/founding50", "0.8"], ["/partners/setup", "0.6"], ["/partners/reference", "0.5"]];
+const EXTRA = [["/shop", "0.9"], ["/app", "0.8"], ["/prepaid-meter-help", "0.8"], ["/shop/terms", "0.4"], ["/privacy", "0.3"], ["/founding50", "0.8"], ["/partners/setup", "0.6"], ["/partners/reference", "0.5"]];
 const today = new Date().toISOString().slice(0, 10);
+const dated = (url) => (changed.has(url) ? today : oldDates[url] || today);
 const entries = [];
 for (const p of [...TRANSLATED]) {
   const alt = LANGS.map((l) => `    <xhtml:link rel="alternate" hreflang="${l.code}" href="https://www.enapoint.com${pageUrl(p, l)}"/>`).join("\n");
   for (const l of LANGS) {
-    entries.push(`  <url>\n    <loc>https://www.enapoint.com${pageUrl(p, l)}</loc>\n${alt}\n    <lastmod>${today}</lastmod>\n    <priority>${PRIORITY[p] || "0.7"}</priority>\n  </url>`);
+    entries.push(`  <url>\n    <loc>https://www.enapoint.com${pageUrl(p, l)}</loc>\n${alt}\n    <lastmod>${dated(SITE + pageUrl(p, l))}</lastmod>\n    <priority>${PRIORITY[p] || "0.7"}</priority>\n  </url>`);
   }
 }
 for (const [p, pr] of EXTRA) {
-  if (fs.existsSync(path.join(out, `${p.slice(1)}.html`))) entries.push(`  <url>\n    <loc>https://www.enapoint.com${p}</loc>\n    <lastmod>${today}</lastmod>\n    <priority>${pr}</priority>\n  </url>`);
+  if (fs.existsSync(path.join(out, `${p.slice(1)}.html`))) entries.push(`  <url>\n    <loc>https://www.enapoint.com${p}</loc>\n    <lastmod>${dated(SITE + p)}</lastmod>\n    <priority>${pr}</priority>\n  </url>`);
 }
-fs.writeFileSync(path.join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join("\n")}\n</urlset>\n`);
+fs.writeFileSync(sitemapFile, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join("\n")}\n</urlset>\n`);
 
 console.log(`Built ${built.length} pages:\n  ${built.join("\n  ")}`);

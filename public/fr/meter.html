@@ -3,16 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Comptage prépayé | ENA Plus</title>
-<meta name="description" content="Achetez du crédit d'électricité pour tout compteur prépayé ENA, consultez le dernier relevé de votre compteur et découvrez comment les compteurs ENA communiquent via MQTT et Modbus-TCP.">
+<title>Consulter le solde de votre compteur prépayé ENA | ENA Plus</title>
+<meta name="description" content="Saisissez le numéro de votre compteur prépayé ENA pour voir le crédit restant lors de son dernier relevé. Sans compte. Nouveau compteur ? Enregistrez-le en ligne.">
 <meta name="theme-color" content="#16181b">
 <meta property="og:site_name" content="ENA Plus">
-<meta property="og:title" content="Comptage prépayé | ENA Plus">
-<meta property="og:description" content="Achetez du crédit d'électricité pour tout compteur prépayé ENA, consultez le dernier relevé de votre compteur et découvrez comment les compteurs ENA communiquent via MQTT et Modbus-TCP.">
+<meta property="og:title" content="Consulter le solde de votre compteur prépayé ENA | ENA Plus">
+<meta property="og:description" content="Saisissez le numéro de votre compteur prépayé ENA pour voir le crédit restant lors de son dernier relevé. Sans compte. Nouveau compteur ? Enregistrez-le en ligne.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:url" content="https://www.enapoint.com/fr/meter">
-<meta property="og:image" content="https://www.enapoint.com/assets/img/product/portable-hero.webp">
+<meta property="og:image" content="https://www.enapoint.com/assets/img/brand/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://www.enapoint.com/fr/meter">
 <link rel="alternate" hreflang="en" href="https://www.enapoint.com/meter">
 <link rel="alternate" hreflang="fr" href="https://www.enapoint.com/fr/meter">
@@ -24,20 +27,20 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/site.css?v=20261222j">
+<link rel="stylesheet" href="/assets/css/site.css?v=20261223a">
 </head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
 <header class="site-header">
   <div class="wrap bar-in">
     <a class="brand" href="/fr/" aria-label="Accueil ENA Plus"><img src="/assets/img/brand/ena-mark-sm.webp" alt="" width="26" height="27"><span>ENA <b>Plus</b></span></a>
-    <nav class="site-nav" id="site-nav" aria-label="Principal"><a href="/fr/products">Énergie</a><a href="/fr/meter" aria-current="page">Compteurs</a><a href="/fr/grid">Centrales</a><a href="/fr/platform">Plateforme</a><a href="/fr/about">Entreprise</a><a class="nav-extra" href="/fr/meter#topup">Acheter du crédit</a><a class="nav-extra" href="/fr/contact?topic=sales">Demander un devis</a></nav>
+    <nav class="site-nav" id="site-nav" aria-label="Principal"><a href="/fr/products">Énergie</a><a href="/fr/meter" aria-current="page">Compteurs</a><a href="/fr/grid">Centrales</a><a href="/fr/platform">Plateforme</a><a href="/fr/about">Entreprise</a><a class="nav-extra" href="/fr/meter#live">Consulter un compteur</a><a class="nav-extra" href="/fr/contact?topic=sales">Demander un devis</a></nav>
     <div class="header-actions">
       <details class="lang-switch" data-lang-switch>
         <summary aria-label="Langue"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg><span>FR</span></summary>
         <div class="lang-menu"><a href="/meter" hreflang="en" lang="en" data-set-lang="en">English</a><a href="/fr/meter" hreflang="fr" lang="fr" data-set-lang="fr" aria-current="true">Français</a><a href="/ar/meter" hreflang="ar" lang="ar" data-set-lang="ar">العربية</a></div>
       </details>
-      <a class="link buy" href="/fr/meter#topup">Acheter du crédit</a>
+      <a class="link buy" href="/fr/meter#live">Consulter un compteur</a>
       <a class="link" href="/fr/contact?topic=sales">Demander un devis</a>
       <a class="btn join" href="/fr/join">Rejoindre le réseau</a>
       <button class="nav-toggle" data-nav-toggle type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Ouvrir le menu"><span aria-hidden="true"></span></button>
@@ -48,8 +51,8 @@
 <section class="page-hero">
   <div class="wrap">
     <p class="kicker">Comptage prépayé</p>
-    <h1>L'électricité prépayée, sans file d'attente</h1>
-    <p class="lead">Achetez du crédit où que vous soyez. Il arrive directement sur votre compteur ENA, et un reçu vous est envoyé par e-mail.</p>
+    <h1>Consultez le crédit restant de votre compteur</h1>
+    <p class="lead">Saisissez le numéro de votre compteur ENA pour voir son dernier relevé. Sans créer de compte.</p>
   </div>
 </section>
 
@@ -110,17 +113,7 @@
   </div>
 </section>
 
-<section class="section">
-  <div class="wrap">
-    <div class="head"><h2>Comment un achat parvient au compteur</h2></div>
-    <ol class="steps">
-      <li><h3>Vous payez</h3><p>Carte, virement ou USSD au Nigeria, carte aux États-Unis. Le prix dépend du tarif du compteur.</p></li>
-      <li><h3>Nous envoyons le crédit</h3><p>Le crédit est envoyé au compteur via sa connexion réseau.</p></li>
-      <li><h3>Le compteur l'applique</h3><p>Le crédit est ajouté à son solde. Si le compteur est injoignable, notre équipe le crédite dès qu'il se reconnecte.</p></li>
-      <li><h3>Un décompte fidèle</h3><p>Le compteur mesure votre consommation et ne coupe l'alimentation qu'une fois le crédit épuisé.</p></li>
-    </ol>
-  </div>
-</section>
+
 
 <section class="section dark" id="backend">
   <div class="wrap">
@@ -156,6 +149,13 @@
   </div>
 </section>
 </main>
+<aside class="app-strip" aria-label="Application ENA Point">
+  <div class="wrap">
+    <img src="/assets/img/app/1-shop.webp" alt="" width="660" height="1434" loading="lazy">
+    <div><h2>ENA Point, l’application iPhone</h2><p>Achetez, gardez vos commandes et consultez votre compteur ENA depuis votre téléphone. Bientôt sur l’App Store.</p>
+      <div class="actions"><a class="btn light" href="/app">Voir l’application</a></div></div>
+  </div>
+</aside>
 <footer class="site-footer">
   <div class="wrap">
     <div class="foot-top">
@@ -169,12 +169,13 @@
           <li><a href="/fr/products#conversion">Onduleurs</a></li><li><a href="/fr/products#portable">Énergie portable</a></li>
           <li><a href="/fr/products#ev">Recharge VE</a></li></ul></div>
         <div><h4>Compteurs</h4><ul>
-          <li><a href="/fr/meter#topup">Acheter du crédit</a></li><li><a href="/fr/meter#live">Consulter un compteur</a></li>
+          <li><a href="/fr/meter#live">Consulter un compteur</a></li>
           <li><a href="/fr/register">Enregistrer un compteur</a></li><li><a href="/fr/meter#backend">Plateforme compteurs</a></li>
+          <li><a href="/prepaid-meter-help">Aide compteur (anglais)</a></li>
           <li><a href="/founding50">Founding 50</a></li></ul></div>
         <div><h4>Entreprise</h4><ul>
           <li><a href="/fr/grid">Centrales et mini-réseaux</a></li><li><a href="/fr/join">Liste d’attente du réseau</a></li><li><a href="/fr/platform">ENA Control et API</a></li>
-          <li><a href="/fr/about">À propos d’Ena Plus</a></li><li><a href="/fr/contact">Contact</a></li>
+          <li><a href="/app">Application ENA Point</a></li><li><a href="/fr/about">À propos d’Ena Plus</a></li><li><a href="/fr/contact">Contact</a></li>
           <li><a href="/fr/contact#help">Aide</a></li></ul></div>
       </div>
     </div>
@@ -193,9 +194,9 @@
     </div>
   </div>
 </footer>
-<script src="/assets/js/i18n.js?v=20261222j"></script>
-<script src="/assets/js/ena.js?v=20261222j"></script>
-<script src="/assets/js/site.js?v=20261222j"></script>
-<script src="/assets/js/meter-live.js?v=20261222j"></script>
+<script src="/assets/js/i18n.js?v=20261223a"></script>
+<script src="/assets/js/ena.js?v=20261223a"></script>
+<script src="/assets/js/site.js?v=20261223a"></script>
+<script src="/assets/js/meter-live.js?v=20261223a"></script>
 </body>
 </html>

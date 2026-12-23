@@ -1,0 +1,6 @@
+{
+  "_readme": "What the public pages may promise. Change a value here, run `node site/build.mjs` and publish. sellsUnits: customers can pay for units for ENA meters (/api/shop says topups.provider is not 'none'). sellsDisco: customers can pay for Disco tokens and bills (/api/shop has 'discos'). These only change titles, search descriptions and wording; Netlify settings decide what is really on sale, so turn them on after the first real purchase has worked. appStoreUrl: the public App Store link, for example https://apps.apple.com/app/id1234567890. While it is empty, no page shows a download button.",
+  "sellsUnits": false,
+  "sellsDisco": false,
+  "appStoreUrl": ""
+}
