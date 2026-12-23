@@ -167,11 +167,6 @@
   status = 301
 
 [[redirects]]
-  from = "/app"
-  to = "/platform"
-  status = 301
-
-[[redirects]]
   from = "/developers"
   to = "/platform#partners"
   status = 301
