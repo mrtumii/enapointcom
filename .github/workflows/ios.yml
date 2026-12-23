@@ -26,6 +26,7 @@ jobs:
 
   simulator:
     needs: test
+    if: ${{ !inputs.testflight }} # a TestFlight run only needs one Mac
     # Any recent Xcode will do here, and these machines are easier to get than xcode-27. The TestFlight build uses xcode-27.
     runs-on: macos-26
     steps:
@@ -76,6 +77,9 @@ jobs:
           done
           [ -z "$missing" ]
       - uses: actions/checkout@v5
+      - name: Is each secret in its right place?
+        # Says which one is wrong without printing any of it: this repository's logs are public.
+        run: bash scripts/check-secrets.sh
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
       - run: npm ci && npx cap sync ios
