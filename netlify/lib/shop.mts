@@ -27,9 +27,10 @@ export const deployContext = (): string =>
   (globalThis as any).Netlify?.context?.deploy?.context || process.env.CONTEXT || "dev";
 export const onLiveSite = () => deployContext() === "production";
 
-// On the live site a test key would let people place orders without paying, so it
-// counts as no key there. Test keys work everywhere else (previews, local).
-export const shopKey = () => (isTestKey() && onLiveSite() ? "" : rawKey());
+// Real money only on the live site, test money only elsewhere. A test key on the live
+// site would hand out goods for free, and a live key on a preview would charge a real
+// card for a test, so a key in the wrong place counts as no key.
+export const shopKey = () => (isTestKey() === onLiveSite() ? "" : rawKey());
 export const checkoutEnabled = () => Boolean(shopKey());
 export const CHECKOUT_OFF_MESSAGE = "Online payment isn't switched on for this site yet. Please request a quote and our sales team will send payment details.";
 

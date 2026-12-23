@@ -144,3 +144,12 @@ test("live site: a test key counts as no key, and a live key can't sell units un
   const d = await (await shop(new Request("https://x.test/"), {})).json();
   assert.deepEqual([d.providers, d.testMode], [{ NGN: "paystack", USD: null }, false]);
 });
+
+test("a live key on a test copy of the site takes no real money", async () => {
+  const providers = async () => (await (await shop(new Request("https://preview.test/api/shop"), { geo: {} })).json()).providers;
+  Object.assign(process.env, { CONTEXT: "deploy-preview", PAYSTACK_SECRET_KEY: LIVE_KEY, ENA_STRIPE_SECRET_KEY: LIVE_KEY });
+  assert.deepEqual(await providers(), { NGN: null, USD: null });
+  process.env.CONTEXT = "production";
+  assert.deepEqual(await providers(), { NGN: "paystack", USD: "stripe" });
+  delete process.env.ENA_STRIPE_SECRET_KEY;
+});

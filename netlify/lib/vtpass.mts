@@ -3,13 +3,13 @@ import { onLiveSite } from "./shop.mts";
 /*
  * VTpass, the supplier of Disco prepaid tokens. https://vtpass.com/documentation/
  *   VTPASS_API_KEY, VTPASS_SECRET_KEY, VTPASS_PUBLIC_KEY   from the VTpass profile, API Keys tab
- *   VTPASS_LIVE    "true" for a live account; anything else uses the VTpass sandbox, whose tokens aren't real
+ *   VTPASS_LIVE    "true" for a live account, on the live site only; anything else uses the VTpass sandbox, whose tokens aren't real
  */
 
 const env = (name: string) => (process.env[name] || "").trim();
 export const vtpassLive = () => env("VTPASS_LIVE") === "true";
 export const vtpassConfigured = () =>
-  Boolean(env("VTPASS_API_KEY") && env("VTPASS_SECRET_KEY") && env("VTPASS_PUBLIC_KEY")) && (vtpassLive() || !onLiveSite());
+  Boolean(env("VTPASS_API_KEY") && env("VTPASS_SECRET_KEY") && env("VTPASS_PUBLIC_KEY")) && vtpassLive() === onLiveSite();
 
 type Reply = Record<string, any>;
 
