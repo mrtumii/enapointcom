@@ -31,14 +31,14 @@ for _ in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | 
 adb shell settings put global window_animation_scale 0
 adb shell settings put secure show_ime_with_hard_keyboard 1 # show the keyboard a customer would see
 
-screen() { adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1; adb exec-out cat /sdcard/screen.xml 2>/dev/null; }
+screen() { adb shell rm -f /sdcard/screen.xml; adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1; adb exec-out cat /sdcard/screen.xml 2>/dev/null; }
 # Waits for words on the screen. The page takes a while to reach the website the first time.
 see() { step "Looking for: $1"; local end=$((SECONDS + 90)); while [ $SECONDS -lt $end ]; do screen > "$OUT/screen.xml"; grep -qiE "$1" "$OUT/screen.xml" && return 0; sleep 3; done; return 1; }
 shot() { sleep 2; adb exec-out screencap -p > "$OUT/$1.png"; }
-# Taps the middle of the last item with exactly these words, or of the last box to type in.
-tap() {
+# The middle of the last item with exactly these words, or of the last box to type in.
+find_item() {
   screen > "$OUT/screen.xml"
-  XY=$(python3 - "$OUT/screen.xml" "$1" <<'P'
+  python3 - "$OUT/screen.xml" "$1" <<'P'
 import re, sys
 at = None
 for node in re.findall(r"<node [^>]*>", open(sys.argv[1]).read()):
@@ -48,7 +48,11 @@ for node in re.findall(r"<node [^>]*>", open(sys.argv[1]).read()):
         at = (a[0] + a[2]) // 2, (a[1] + a[3]) // 2
 if at: print(*at)
 P
-  )
+}
+# A slow emulator sometimes can't be read the first time, so this looks for up to 30 seconds.
+tap() {
+  local end=$((SECONDS + 30)) XY=""
+  while [ -z "$XY" ] && [ $SECONDS -lt $end ]; do XY=$(find_item "$1"); [ -n "$XY" ] || sleep 2; done
   [ -n "$XY" ] || stop "Could not find '$1' to tap"
   step "Tap $1"; adb shell input tap $XY
 }
