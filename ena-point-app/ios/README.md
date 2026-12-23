@@ -40,6 +40,8 @@ npm run open        # Xcode, on a Mac
 ```
 A pull request that touches this folder also builds the app and opens it on an iPhone simulator (`.github/workflows/ios.yml`). Raise `MARKETING_VERSION` in the Xcode project for each new App Store version.
 
+The look follows www.enapoint.com: graphite `#16181b` with white and the flame, set in Schibsted Grotesk. `web/img/mark.svg` is the ENA mark redrawn as a vector from `public/assets/img/brand/ena-mark.webp`; the app icon and opening screen are made from it.
+
 | File | Holds |
 |---|---|
 | `web/js/logic.js` | What each order status means. No screen, no network |

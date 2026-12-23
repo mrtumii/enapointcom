@@ -49,7 +49,7 @@ async function phone(size = { width: 440, height: 956 }) {
   page.on("console", (m) => { if (m.type() === "error" && !/status of 4\d\d/.test(m.text())) page.errors.push(m.text()); });
   await page.addInitScript(bridge);
   await page.goto(base);
-  page.shot = async (name) => { if (SHOTS) { await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
+  page.shot = async (name) => { if (SHOTS) { await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(300); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
   page.tap1 = (name) => page.getByRole("button", { name }).first().click();
   return page;
 }
@@ -116,7 +116,7 @@ test("buying units: check the name, pay, wait, and see them reach the meter", op
 test("while units are off, the app opens on the shop and never offers or promises units", opts, async () => {
   shopIs({ units: false });
   const page = await phone();
-  await page.getByRole("heading", { name: "Shop" }).waitFor();
+  await page.getByRole("heading", { name: "Power made where you use it" }).waitFor();
   assert.deepEqual(await page.locator("#tabs button").allTextContents(), ["Shop", "Meters", "Orders", "Help"]);
   await page.shot("off-1-shop");
   await page.locator("#tabs").getByRole("button", { name: "Meters" }).click();
@@ -241,11 +241,33 @@ test("buying a product through Stripe, in naira and in dollars, as the live site
   } finally { globalThis.fetch = real; }
 });
 
+test("one battery card: the size chosen is the size and the price that get ordered", opts, async () => {
+  shopIs({ units: false });
+  const page = await phone();
+  const chosen = (kwh) => page.getByRole("button", { name: `${kwh} kWh`, exact: true });
+  assert.equal(await page.getByRole("group", { name: "Size in kWh" }).getByRole("button").count(), 10);
+  await chosen("10").click();
+  await page.getByText("₦2,700,000").waitFor();
+  assert.equal(await chosen("10").getAttribute("aria-pressed"), "true");
+  await page.tap1("See details");
+  await page.getByRole("heading", { name: "ENA Lithium Battery 10 kWh" }).waitFor();
+  await chosen("5").click(); // and it can still be changed on the product page
+  await page.getByRole("heading", { name: "ENA Lithium Battery 5 kWh" }).waitFor();
+  await page.tap1("Continue");
+  await page.getByRole("button", { name: "Pay ₦1,450,000" }).waitFor();
+  for (const [k, v] of [["Full name", "Ada Okafor"], ["Email for the receipt", "buyer@example.com"], ["Phone", "08030000000"], ["Delivery address", "1 Test Street"], ["State", "FCT"]]) await page.getByLabel(k, { exact: true }).fill(v);
+  await page.getByRole("button", { name: "Pay ₦1,450,000" }).click();
+  await page.getByText("Waiting for your payment").waitFor();
+  const ref = (await page.evaluate(() => window.__native.opened))[0].split("/").pop();
+  assert.equal(world.transactions[ref].amount, 145000000);
+  assert.deepEqual(page.errors, []);
+});
+
 test("version 1.0 doesn't sell units even when the website does", opts, async () => {
   assert.match(fs.readFileSync(new URL("../web/js/version.js", import.meta.url), "utf8"), /SELLS_UNITS = false/); // change on purpose, with a new version
   shopIs({ units: true, disco: true, app: false });
   const page = await phone();
-  await page.getByRole("heading", { name: "Shop" }).waitFor();
+  await page.getByRole("heading", { name: "Power made where you use it" }).waitFor();
   await page.locator("#tabs").getByRole("button", { name: "Meters" }).click();
   assert.equal(await page.getByRole("button", { name: /Buy units/ }).count(), 0);
   assert.deepEqual(page.errors, []);

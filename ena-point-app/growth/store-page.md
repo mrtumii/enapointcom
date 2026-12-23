@@ -9,7 +9,7 @@ The owner decided on 2026-12-22 to launch the app now and add units later. So ve
 - **Keywords (100 at most):** `inverter,lithium,battery,lifepo4,panel,backup,power station,prepaid,energy,electricity,kwh,nigeria`
 - **Privacy policy:** https://www.enapoint.com/privacy
 - **Support:** https://www.enapoint.com/contact
-- **Marketing (optional):** https://www.enapoint.com
+- **Marketing:** https://www.enapoint.com/app
 - **Price:** Free. **Countries:** Nigeria first
 - **Copyright:** `[ASK OWNER: legal company name on the Apple account]`
 
@@ -28,15 +28,16 @@ The owner decided on 2026-12-22 to launch the app now and add units later. So ve
 > Delivery is quoted separately after you order. Lithium batteries are delivered within West Africa only. No refunds on products; faulty items are replaced.
 
 ## Pictures, in order
-Take them in the app once it shows real screens. Size 1320 x 2868. `proof/ios-app/` has test pictures with made-up meters: use them as a guide, not in the store.
+Ready to upload, 1320 x 2868 (the 6.9-inch size; Apple shrinks them for smaller phones). They show the real screens and the shop's own products and prices, with no made-up meters or orders. The files are in the project's files, `ena-iphone-app/ena-point-app-store-pictures.zip`. Make new ones when prices on them change.
 
-| # | Screen | Caption | Complaint |
-|---|---|---|---|
-| 1 | Shop | Batteries and solar, with the full price | - |
-| 2 | Product | See the price before you pay | 5 |
-| 3 | Checkout | No account. No password | 2 |
-| 4 | Order | Every payment keeps its order number | 1 |
-| 5 | Case number | Every problem gets a number | 3 |
+| # | Screen | Caption |
+|---|---|---|
+| 1 | Shop | Batteries, portable power and solar |
+| 2 | Battery sizes | Pick a size and see the price |
+| 3 | Product | No account and no password |
+| 4 | Shop | Pay in naira or US dollars |
+| 5 | Meters | Check your connected ENA meter |
+| 6 | Help | Help with every order |
 
 ## App privacy answers
 Tracking: **No**. Collected, linked to the person, used for **App Functionality** only:
