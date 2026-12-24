@@ -177,14 +177,17 @@ test("a test copy names the settings that are missing, without values, and the l
 
 test("the VTpass self-test runs on test copies with the sandbox only", async () => {
   const selftest = (await import("../netlify/functions/disco-selftest.mts")).default;
-  const run = () => selftest(new Request("https://preview.test/api/disco/selftest"));
+  const run = (query = "") => selftest(new Request(`https://preview.test/api/disco/selftest${query}`));
   assert.equal((await run()).status, 404);
   process.env.CONTEXT = "deploy-preview";
-  assert.equal((await run()).status, 404, "never with a live VTpass account");
+  assert.equal((await run("?step=buy")).status, 404, "never with a live VTpass account");
   assert.equal(world.calls.length, 0);
   process.env.VTPASS_LIVE = "";
-  const r = await (await run()).json();
-  assert.equal(r.ok, true);
-  assert.equal(r.purchase.token, "2636-2054-4059-8275-7802");
+  const step = async (query) => (await run(query)).json();
+  assert.equal((await step("")).balance, 1e6);
+  assert.equal((await step("?step=meter")).name, "AD••• OK•••");
+  const bought = await step("?step=buy");
+  assert.equal(bought.sale.token, "2636-2054-4059-8275-7802");
+  assert.equal((await step(`?step=requery&id=${bought.requestId}`)).ok, true);
   assert.ok(world.calls.every((c) => c.url.startsWith("https://sandbox.vtpass.com/")));
 });
