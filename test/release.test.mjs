@@ -84,6 +84,8 @@ test("the live site must take both naira and dollars, with real keys", async () 
 });
 
 test("no form of a secret key gets past the scan", () => {
+  // This repository itself must pass, the script included.
+  assert.equal(spawnSync("bash", [path.join(root, "scripts/secrets.sh")], { cwd: root }).status, 0);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ena-secrets-"));
   const scan = (name, text) => {
     fs.writeFileSync(path.join(dir, name), text);

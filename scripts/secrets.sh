@@ -6,7 +6,7 @@ FOUND=$(
   # a quote is a script printing it, not a key.
   git grep -lIE -e '(sk|rk)_(live|test)_[A-Za-z0-9]{16}' -e 'whsec_[A-Za-z0-9+/]{16}' \
     -e '(SK|PK)_[A-Za-z0-9]{24}' -e "VTPASS_[A-Z_]*KEY[\"' ]*[=:][\"' ]*[A-Za-z0-9_]{20}" \
-    -e "-----BEGIN [A-Z ]*PRIVATE KEY-----([^']|$)" -e 'LS0tLS1CRUdJTi'
+    -e "-----BEGIN [A-Z ]*PRIVATE KEY-----([^']|$)" -e 'LS0tLS1CRUdJT[i]'
   git ls-files '*.p8' '*.p12' '*.pfx' '*.jks' '*.keystore'
 )
 [ -z "$FOUND" ] && exit 0
