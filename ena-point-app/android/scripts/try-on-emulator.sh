@@ -71,7 +71,9 @@ adb shell input keyevent BACK; sleep 1 # closes the keyboard
 adb shell input keyevent BACK; see "Common questions" || stop "Back did not return to Help"
 adb shell input keyevent BACK; see "Lithium Battery" || stop "Back did not return to the shop"
 open_now "$APP" || stop "Back closed the app too early"
-adb shell input keyevent BACK; sleep 3
+adb shell input keyevent BACK
+LEFT=$((SECONDS + 30)) # a slow emulator can take a while to go back to its home screen
+while open_now "$APP" && [ $SECONDS -lt $LEFT ]; do sleep 2; done
 open_now "$APP" && stop "Back on the first screen did not leave the app"
 adb shell am start -n "$APP/.MainActivity" > /dev/null; see "Lithium Battery" || stop "The app did not come back"
 tap Meters; see "Add a meter" || stop "The Meters tab did not open"; shot 4-meters
