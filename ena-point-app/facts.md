@@ -35,11 +35,12 @@ Agents: only use facts from this file or enapoint.com. Lines marked [ASK OWNER] 
 - **Delivery to a real meter is not proven yet (2026-12-22).** The live site takes no real money for units until it is. Do not claim credit "in seconds", a 14-day offline queue or a backup token.
 - The meter switches off only when credit runs out. "Check a meter" shows the last reading in kWh.
 - Register a meter at /register (about 2 minutes); operators bulk-register by CSV.
+- ENA meters are offered on the site by quote only (single and three phase, `metersForSale` in `site/build.mjs`). Price of each: [ASK OWNER]. Photo of each: [ASK OWNER]; the site shows a drawing and says so.
 - Backend: Acrel IoT EMS. Balance, load and energy over HTTPS or MQTT; tamper, reverse-flow and offline alarms; remote on/off, refresh, top-up; 90 days history per meter via API.
 - Specs: MQTT 3.1.1 over TLS (QoS 1) or HTTPS; NB-IoT with GPRS fallback; accuracy Class 1; single and three phase; Modbus-TCP via ENA site bridge.
 - Landlords and estates: tenant sub-accounts, each with its own balance and history. Auto top-up at a kWh floor. Operator console: CSV registration, vending API, monthly revenue reconciliation.
 - Who sets a meter's tariff: [ASK OWNER]. NERC / meter approval status: [ASK OWNER].
-- Disco tokens (AEDC, Ikeja and others): the owner asked for this on 2026-12-22. The code is built and switched off. No supplier is connected, so never say we sell Disco tokens yet. See `disco.md`.
+- Disco tokens (AEDC, Ikeja and others): the owner asked for this on 2026-12-22. The code is built and switched off. No supplier is connected, so never say we sell Disco tokens yet. The site lists the 12 companies as "Coming soon" while `sellsDisco` is false in `site/settings.json`. See `disco.md`.
 
 ## Stations (from /grid): NOT in the app at launch
 - 20 kW to 2.5 MW; mini-grid, microgrid, grid-tied hybrid; estates, markets, clinics, campuses, industrial.

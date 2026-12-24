@@ -4,6 +4,14 @@
     <p class="kicker">العدادات مسبقة الدفع</p>
     <h1><!--if disco-->اشترِ وحدات الكهرباء وادفع الفواتير عبر الإنترنت<!--elif units-->كهرباء مسبقة الدفع بلا طوابير<!--else-->اعرف الرصيد المتبقي في عدادك<!--endif--></h1>
     <p class="lead"><!--if disco-->اختر شركة الكهرباء وأدخل رقم العداد، ثم راجع الاسم والسعر قبل الدفع، دون حاجة إلى حساب.<!--elif units-->اشترِ الوحدات من أي مكان. يصل الرصيد مباشرة إلى عداد ENA، ويصلك إيصال على بريدك الإلكتروني.<!--else-->أدخل رقم عداد ENA لترى آخر قراءة أرسلها، دون حاجة إلى حساب.<!--endif--></p>
+    <div class="actions"><a class="btn" href="#buy">شراء عداد</a><!--if disco--><a class="btn ghost" href="#topup">اشترِ الكهرباء</a><!--elif units--><a class="btn ghost" href="#topup">شراء وحدات</a><!--else--><a class="btn ghost" href="#live">اعرف رصيدي</a><!--endif--></div>
+  </div>
+</section>
+
+<section class="section tight" id="buy">
+  <div class="wrap">
+    <div class="head"><h2>اشترِ عداد ENA</h2><p>عداد واحد أو مجمع سكني كامل. اطلب السعر ونرد خلال يوم عمل واحد.</p></div>
+    {{metersForSale}}
   </div>
 </section>
 
@@ -61,6 +69,14 @@
       </div>
       <p class="small" style="margin-top:20px">عداد جديد؟ <a class="text-link" href="/register">سجّله أولًا</a>. لن يستغرق الأمر سوى دقيقتين.</p>
     </div>
+  </div>
+</section>
+
+<section class="section tight" id="tokens">
+  <div class="wrap">
+    <div class="head"><!--if disco--><!--else--><span class="tag warn">قريبًا</span><!--endif--><h2>رموز الكهرباء والفواتير</h2><p><!--if disco-->اشترِ رمز دفع مسبق أو سدّد فاتورة لأي من هذه الشركات.<!--else-->نستعد للبيع لهذه الشركات. الشراء غير متاح هنا بعد، فلا ترسل مالًا مقابل رمز.<!--endif--></p></div>
+    {{discoList}}
+    <!--if disco--><div class="actions"><a class="btn" href="#topup">اشترِ الكهرباء</a></div><!--endif-->
   </div>
 </section>
 
