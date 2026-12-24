@@ -39,6 +39,7 @@ NERC's May 2025 guidelines let Discos collect only through providers with a CBN 
 1. Open a VTpass sandbox account. In its profile, tick the electricity companies under Product Settings (all are off at first), then make keys under API Keys with the type "API keys". The live account needs the same two steps.
 2. In Netlify, for Deploy Previews only: `VTPASS_API_KEY`, `VTPASS_SECRET_KEY`, `VTPASS_PUBLIC_KEY`, `DISCO_FEE_NAIRA`, with the Paystack test key. The fee is `100` (owner, 2026-12-22). Then redeploy the preview, because it reads settings only when it is built. We test there.
    Open `/api/disco/selftest` on the preview to test VTpass without Paystack. "Invalid Credentials" means the keys or the "API Authentication Type" in VTpass need another look. A preview keeps the keys it was built with, so rebuild it after changing one.
+   What VTpass's answers meant on 2026-12-24: a plain "Invalid Credentials." went away once "API Authentication Type" was "all"; code 087 means a wrong key; code 028 means the company isn't ticked under Product Settings. VTpass still finds the meter when a company isn't ticked and refuses only the purchase, so on the live account tick every company we list before switching on.
 3. Get the written confirmation above. Open a VTpass live account, ask its support for API access, and fund the wallet.
    A live key does nothing on a preview, and a test key does nothing on the live site.
 4. For Production: the live keys, `VTPASS_LIVE` = `true`, the fee, and the live Paystack key. Mark the keys secret.
