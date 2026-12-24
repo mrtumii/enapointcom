@@ -17,9 +17,11 @@ const RULES = [
   ["money", /^services\//, "the meter service"],
   ["money", /^(netlify\.toml|package(-lock)?\.json)$/, "how the site is built"],
   ["money", /^(\.github|scripts)\//, "the release checks themselves"],
-  ["money", /^(\.claude\/|\.mcp\.json$|CLAUDE\.md$|REVIEW\.md$|ena-point-app\/AGENTS\.md$)/, "the agents' rules"],
+  ["money", /(^|\/)(\.claude\/|\.mcp\.json$|(CLAUDE|AGENTS|REVIEW)\.md$)/, "the agents' rules"],
   ["money", /^site\/settings\.json$/, "what the site says is on sale"],
-  ["money", /^ena-point-app\/(ios|android)\/(package(-lock)?\.json|scripts\/)/, "how the apps are built and signed"],
+  ["money", /^site\/build\.mjs$/, "how the site is built"],
+  // Everything of the apps except their screens and tests: project files, signing, permissions, build scripts.
+  ["money", /^ena-point-app\/(ios|android)\/(?!web\/|test\/|.*\.(md|png|jpe?g|svg)$)/, "how the apps are built and signed"],
   ["look", /^test\/|\/test\//, "tests"],
   ["low", /\.md$/, "documents"],
   ["low", /^ena-point-app\/(proof|growth|taste)\//, "proof and drafts"],

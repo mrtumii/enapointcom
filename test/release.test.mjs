@@ -3,7 +3,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
 import { risk } from "../scripts/risk.mjs";
 import { checkSite } from "../scripts/check-live.mjs";
 
@@ -68,7 +70,37 @@ test("risk follows the most sensitive file", () => {
   assert.equal(risk(["ena-point-app/facts.md", "docs/DATA.md"]).tier, "low");
   assert.equal(risk(["ena-point-app/facts.md", "public/shop.html"]).tier, "look");
   assert.equal(risk(["public/shop.html", "netlify/lib/fulfil.mts"]).tier, "money");
-  for (const file of ["netlify/lib/shop.json", "netlify/database/migrations/x/migration.sql", "services/ena-meter-backend/README.md", ".github/workflows/check.yml", ".mcp.json", "ena-point-app/AGENTS.md", "REVIEW.md", "site/settings.json", "package-lock.json"]) assert.equal(risk([file]).tier, "money", file);
+  for (const file of ["netlify/lib/shop.json", "netlify/database/migrations/x/migration.sql", "services/ena-meter-backend/README.md", ".github/workflows/check.yml", "site/build.mjs", "ena-point-app/ios/CLAUDE.md", "ena-point-app/android/android/app/build.gradle", "ena-point-app/ios/ios/App/App.xcodeproj/project.pbxproj", "ena-point-app/ios/ios/App/App/Info.plist", ".mcp.json", "ena-point-app/AGENTS.md", "REVIEW.md", "site/settings.json", "package-lock.json"]) assert.equal(risk([file]).tier, "money", file);
   assert.equal(risk(["test/paystack.test.mjs"]).tier, "look");
+  assert.equal(risk(["ena-point-app/ios/web/js/app.js", "ena-point-app/ios/README.md"]).tier, "look");
   assert.equal(risk(["something-new.txt"]).tier, "look");
+});
+
+test("the live site must take both naira and dollars, with real keys", async () => {
+  const shop = (providers, testMode = false) => ({ "/api/shop": { checkout: true, testMode, providers, products: catalogue } });
+  assert.deepEqual(await look(shop({ NGN: "paystack", USD: "stripe" }), { live: true }), []);
+  assert.match((await look(shop({ NGN: "paystack", USD: null }), { live: true })).join(), /can't take dollars/);
+  assert.match((await look(shop({ NGN: "stripe", USD: "stripe" }, true), { live: true })).join(), /test payment key/);
+});
+
+test("no form of a secret key gets past the scan", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ena-secrets-"));
+  const scan = (name, text) => {
+    fs.writeFileSync(path.join(dir, name), text);
+    execFileSync("git", ["add", "-A"], { cwd: dir });
+    const { status, stdout } = spawnSync("bash", [path.join(root, "scripts/secrets.sh")], { cwd: dir, encoding: "utf8" });
+    fs.rmSync(path.join(dir, name));
+    if (status) assert.ok(stdout.includes(name) && !stdout.includes("abcdefgh"), "names the file, never the key");
+    return status;
+  };
+  execFileSync("git", ["init", "-q"], { cwd: dir });
+  const body = "abcdefghijklmnopqrstuvwxyz123456";
+  const pem = ["-----BEGIN ", "PRIVATE KEY-----"].join("");
+  for (const [name, text] of [
+    ["a.js", `key = "sk_${"live"}_${body}"`], ["b.js", `rk_${"live"}_${body}`], ["c.env", `whsec${"_"}${body}`],
+    ["d.txt", `SK${"_"}${body}`], ["e.env", `VTPASS_API_KEY${"="}${body}`],
+    ["f.txt", `${pem}\n${body}`], ["g.txt", `${pem}\r\n${body}`], ["h.json", `{"key":"${pem}\\n${body}"}`],
+    ["i.txt", Buffer.from(`${pem}\n${body}`).toString("base64")], ["j.p12", "\0\x01"], ["k.jks", "\0\x01"],
+  ]) assert.equal(scan(name, text), 1, name);
+  assert.equal(scan("ok.sh", `echo '${pem}'; echo "$KEY"; VTPASS_API_KEY=your-key; sk_live_...`), 0);
 });

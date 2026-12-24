@@ -19,7 +19,10 @@ jobs:
       - uses: actions/checkout@v5
         with: { fetch-depth: 2 } # the merge and the main it would land on
       - id: risk
-        run: node scripts/risk.mjs HEAD^1
+        # main's copy, so a change can't grade itself
+        run: |
+          git show HEAD^1:scripts/risk.mjs > "$RUNNER_TEMP/risk.mjs" || cp scripts/risk.mjs "$RUNNER_TEMP/risk.mjs"
+          node "$RUNNER_TEMP/risk.mjs" HEAD^1
 
   # Exists only so that its name, which GitHub shows in the list of checks, carries the answer.
   risk:

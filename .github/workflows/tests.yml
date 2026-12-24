@@ -13,11 +13,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: '22', cache: npm }
       - name: No secret in the code
-        # Names the file only: this repository's logs are public.
-        run: |
-          if git grep -lIE 'sk_(live|test)_[A-Za-z0-9]{16}|rk_(live|test)_[A-Za-z0-9]{16}|whsec_[A-Za-z0-9+/]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----$'; then
-            echo "::error::The files above hold a secret key. Remove it, and replace that key with its provider: it has been public."; exit 1
-          fi
+        run: bash scripts/secrets.sh
       - run: npm ci
       - name: Types
         run: npm run types

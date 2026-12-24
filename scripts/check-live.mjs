@@ -9,9 +9,8 @@ const root = path.resolve(import.meta.dirname, "..");
 const LIVE = "https://www.enapoint.com";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function checkSite(base, { commit = "", waitMs = 10 * 60_000, everyMs = 15_000, retryMs = 5_000 } = {}) {
+export async function checkSite(base, { live = base === LIVE, commit = "", waitMs = 10 * 60_000, everyMs = 15_000, retryMs = 5_000 } = {}) {
   const problems = [];
-  const live = base === LIVE;
   // Three tries, so one lost request on the way isn't reported as a broken site.
   const get = async (url) => {
     let last;
@@ -69,7 +68,9 @@ export async function checkSite(base, { commit = "", waitMs = 10 * 60_000, every
       if (!shown.has(p.id)) problems.push(`The shop is missing ${p.id}`);
       else if (shown.get(p.id) !== p.priceNgn) problems.push(`${p.id} shows ₦${shown.get(p.id)} instead of ₦${p.priceNgn}`);
     }
-    if (live && !shop.checkout) problems.push("The shop can't take payments: no usable payment key in Netlify");
+    for (const [currency, name] of [["NGN", "naira"], ["USD", "dollars"]]) {
+      if (live && !shop.providers?.[currency]) problems.push(`The shop can't take ${name}: no usable payment key in Netlify`);
+    }
     if (live && shop.testMode) problems.push("The live shop is on a test payment key, so orders aren't paid with real money");
     if (!live && shop.checkout && !shop.testMode) problems.push("This test copy can charge real cards");
   }
@@ -82,9 +83,9 @@ export async function checkSite(base, { commit = "", waitMs = 10 * 60_000, every
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [base = LIVE, commit = ""] = process.argv.slice(2);
   const { problems, pages, files } = await checkSite(base.replace(/\/$/, ""), { commit });
-  const text = problems.length ? problems.map((p) => `- ${p}`).join("\n") : `${pages} pages, ${files} files, the shop's prices, payments and the database all look right.`;
+  const text = problems.length ? problems.map((p) => `- ${p}`).join("\n") : `${pages} pages, ${files} files, the shop's prices and the database look right. Payment keys are set; only a real purchase proves them.`;
   console.log(text);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ${base}\n\n${text}\n`);
-  if (process.env.REPORT) fs.writeFileSync(process.env.REPORT, text);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `report<<END_OF_REPORT\n${text}\nEND_OF_REPORT\n`);
   process.exitCode = problems.length ? 1 : 0;
 }
