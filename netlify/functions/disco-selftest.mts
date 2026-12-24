@@ -27,8 +27,12 @@ export default async (req: Request) => {
 
   // One step per request, each with its time, because VTpass can be slow.
   const started = Date.now();
-  const reply = (step: string, ok: boolean, result: Record<string, unknown>) =>
-    json({ step, ok, company: disco.name, seconds: (Date.now() - started) / 1000, ...result, missing: discoMissing() });
+  const reply = (step: string, ok: boolean, result: Record<string, unknown>) => {
+    const answer = { step, ok, company: disco.name, seconds: (Date.now() - started) / 1000, ...result, missing: discoMissing() };
+    // Also logged, for when the browser stops waiting first. It's sandbox data, and never has a key in it.
+    console.log("[disco-selftest]", JSON.stringify(answer));
+    return json(answer);
+  };
 
   switch (params.get("step")) {
     case "meter": {
