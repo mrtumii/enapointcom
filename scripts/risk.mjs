@@ -17,7 +17,7 @@ const RULES = [
   ["money", /^services\//, "the meter service"],
   ["money", /^(netlify\.toml|package(-lock)?\.json)$/, "how the site is built"],
   ["money", /^(\.github|scripts)\//, "the release checks themselves"],
-  ["money", /^\.(claude|mcp\.json)/, "what the agents may do"],
+  ["money", /^(\.claude\/|\.mcp\.json$|CLAUDE\.md$|REVIEW\.md$|ena-point-app\/AGENTS\.md$)/, "the agents' rules"],
   ["money", /^site\/settings\.json$/, "what the site says is on sale"],
   ["money", /^ena-point-app\/(ios|android)\/(package(-lock)?\.json|scripts\/)/, "how the apps are built and signed"],
   ["look", /^test\/|\/test\//, "tests"],

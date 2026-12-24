@@ -68,7 +68,7 @@ test("risk follows the most sensitive file", () => {
   assert.equal(risk(["ena-point-app/facts.md", "docs/DATA.md"]).tier, "low");
   assert.equal(risk(["ena-point-app/facts.md", "public/shop.html"]).tier, "look");
   assert.equal(risk(["public/shop.html", "netlify/lib/fulfil.mts"]).tier, "money");
-  for (const file of ["netlify/lib/shop.json", "netlify/database/migrations/x/migration.sql", "services/ena-meter-backend/README.md", ".github/workflows/check.yml", ".mcp.json", "site/settings.json", "package-lock.json"]) assert.equal(risk([file]).tier, "money", file);
+  for (const file of ["netlify/lib/shop.json", "netlify/database/migrations/x/migration.sql", "services/ena-meter-backend/README.md", ".github/workflows/check.yml", ".mcp.json", "ena-point-app/AGENTS.md", "REVIEW.md", "site/settings.json", "package-lock.json"]) assert.equal(risk([file]).tier, "money", file);
   assert.equal(risk(["test/paystack.test.mjs"]).tier, "look");
   assert.equal(risk(["something-new.txt"]).tier, "look");
 });

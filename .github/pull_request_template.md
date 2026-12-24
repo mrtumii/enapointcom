@@ -2,10 +2,14 @@
 
 ## What could go wrong
 
-## Proof
+## How it was tested
+<!-- The command and its result, or a screenshot. Not "tested". Say what wasn't tested. -->
+
+## How to undo it
 
 ## Reviews
-- Code review, by a session that did not write this:
+<!-- By a reviewer with fresh context, following REVIEW.md. Commit read, count of findings, what is still open. Or "not run". -->
+- Code review:
 - Security review (always when the risk is high):
 
 ## What the owner must do
