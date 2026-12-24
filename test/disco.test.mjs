@@ -163,3 +163,31 @@ test("'Check and try again' buys once more only when nothing was sold", async ()
   assert.equal((await receipt(reference)).disco.state, "delivered");
   assert.equal(Object.keys(world.vtpass.sold).length, 1);
 });
+
+test("a test copy names the settings that are missing, without values, and the live site says nothing", async () => {
+  const read = async () => (await shop(new Request("https://preview.test/api/shop"), geo)).json();
+  assert.equal("discosMissing" in (await read()), false);
+  Object.assign(process.env, { CONTEXT: "deploy-preview", VTPASS_LIVE: "", VTPASS_API_KEY: "", VTPASS_SECRET_KEY: "visible", DISCO_FEE_NAIRA: "₦100" });
+  const d = await read();
+  assert.deepEqual(d.discosMissing, ["VTPASS_API_KEY", "PAYSTACK_SECRET_KEY must be a test key here", "DISCO_FEE_NAIRA (a plain number)"]);
+  assert.doesNotMatch(JSON.stringify(d), /visible/);
+  Object.assign(process.env, { PAYSTACK_SECRET_KEY: TEST_KEY, VTPASS_API_KEY: "unit", DISCO_FEE_NAIRA: "100" });
+  assert.deepEqual([(await read()).discosMissing, (await read()).discos.feeKobo], [[], 10000]);
+});
+
+test("the VTpass self-test runs on test copies with the sandbox only", async () => {
+  const selftest = (await import("../netlify/functions/disco-selftest.mts")).default;
+  const run = (query = "") => selftest(new Request(`https://preview.test/api/disco/selftest${query}`));
+  assert.equal((await run()).status, 404);
+  process.env.CONTEXT = "deploy-preview";
+  assert.equal((await run("?step=buy")).status, 404, "never with a live VTpass account");
+  assert.equal(world.calls.length, 0);
+  process.env.VTPASS_LIVE = "";
+  const step = async (query) => (await run(query)).json();
+  assert.equal((await step("")).balance, 1e6);
+  assert.equal((await step("?step=meter")).name, "AD••• OK•••");
+  const bought = await step("?step=buy");
+  assert.equal(bought.sale.token, "2636-2054-4059-8275-7802");
+  assert.equal((await step(`?step=requery&id=${bought.requestId}`)).ok, true);
+  assert.ok(world.calls.every((c) => c.url.startsWith("https://sandbox.vtpass.com/")));
+});

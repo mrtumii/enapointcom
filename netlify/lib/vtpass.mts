@@ -13,20 +13,31 @@ export const vtpassConfigured = () =>
 
 type Reply = Record<string, any>;
 
+/** Sends one request. Throws only when there was no answer at all. */
+async function send(path: string, body?: Record<string, unknown>, live = vtpassLive(), headers: Record<string, string> = {}): Promise<{ status: number; raw: string }> {
+  const res = await fetch(`https://${live ? "" : "sandbox."}vtpass.com/api/${path}`, {
+    method: body ? "POST" : "GET",
+    headers: {
+      accept: "application/json", "content-type": "application/json", "api-key": env("VTPASS_API_KEY"),
+      ...(body ? { "secret-key": env("VTPASS_SECRET_KEY") } : { "public-key": env("VTPASS_PUBLIC_KEY") }),
+      ...headers,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(20_000),
+  });
+  return { status: res.status, raw: await res.text() };
+}
+
 /** Returns VTpass's answer, or null when there wasn't a readable one (which never means "not sold"). */
 async function call(path: string, body?: Record<string, unknown>): Promise<Reply | null> {
   try {
-    const res = await fetch(`https://${vtpassLive() ? "" : "sandbox."}vtpass.com/api/${path}`, {
-      method: body ? "POST" : "GET",
-      headers: {
-        "api-key": env("VTPASS_API_KEY"), "content-type": "application/json",
-        ...(body ? { "secret-key": env("VTPASS_SECRET_KEY") } : { "public-key": env("VTPASS_PUBLIC_KEY") }),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(20_000),
-    });
-    const data = await res.json();
-    return data && typeof data === "object" ? data : null;
+    const { status, raw } = await send(path, body);
+    try {
+      const data = JSON.parse(raw);
+      if (data && typeof data === "object") return data;
+    } catch { /* reported below */ }
+    console.error(`[vtpass] ${path}: HTTP ${status}, not JSON`);
+    return null;
   } catch (e) {
     console.error(`[vtpass] ${path}:`, e instanceof Error ? e.message : e);
     return null;
@@ -49,6 +60,42 @@ export async function lookupMeter(serviceID: string, meterNumber: string, type: 
 export async function walletBalance(): Promise<number | null> {
   const n = Number((await call("balance"))?.contents?.balance);
   return Number.isFinite(n) ? n : null;
+}
+
+/** VTpass's raw answer to a request, for finding out why it can't be used. Never includes a key. */
+export async function diagnose(path: string, body?: Record<string, unknown>): Promise<{ status: number | null; answer: string }> {
+  const keys = ["VTPASS_API_KEY", "VTPASS_PUBLIC_KEY", "VTPASS_SECRET_KEY"].map(env).filter(Boolean);
+  const clean = (s: string) => keys.reduce((t, k) => t.replaceAll(k, "[key]"), s).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+  try {
+    const { status, raw } = await send(path, body);
+    return { status, answer: clean(raw) };
+  } catch (e) {
+    const cause = e instanceof Error ? `${e.message} ${(e.cause as any)?.code ?? ""}` : String(e);
+    return { status: null, answer: clean(cause) };
+  }
+}
+
+/**
+ * Why VTpass refuses the keys: whether they belong to the other account (asked with a wallet
+ * request, which changes nothing), and whether each looks like the key it should be.
+ */
+export async function keyClues() {
+  const other = await send("balance", undefined, !vtpassLive()).catch(() => null);
+  // The same request with one key made up. A different answer means VTpass knows the real one.
+  const short = (r: { status: number; raw: string } | null) => (r ? `${r.status} ${r.raw.slice(0, 80)}` : "no answer");
+  const madeUp = async (name: string, value: string) => short(await send("balance", undefined, vtpassLive(), { [name]: value }).catch(() => null));
+  const looks = (name: string, prefix: string) => {
+    const v = env(name);
+    return v.startsWith(prefix) ? "ok" : /^(PK_|SK_)/.test(v) ? "this is a different key" : /["'\s]/.test(v) ? "has quotes or spaces in it" : `doesn't start with ${prefix}`;
+  };
+  return {
+    acceptedBy: other?.status === 200 && /"balance"/.test(other.raw) ? (vtpassLive() ? "the test account" : "the real account") : "neither account",
+    withMadeUpApiKey: await madeUp("api-key", "0".repeat(32)),
+    withMadeUpPublicKey: await madeUp("public-key", `PK_${"0".repeat(60)}`),
+    VTPASS_API_KEY: /^(PK_|SK_)/.test(env("VTPASS_API_KEY")) ? "this is a different key" : `${env("VTPASS_API_KEY").length} characters`,
+    VTPASS_PUBLIC_KEY: looks("VTPASS_PUBLIC_KEY", "PK_"),
+    VTPASS_SECRET_KEY: looks("VTPASS_SECRET_KEY", "SK_"),
+  };
 }
 
 /** VTpass needs an ID that starts with the Lagos date and time as YYYYMMDDHHmm. */

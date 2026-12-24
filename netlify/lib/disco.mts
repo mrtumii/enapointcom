@@ -2,6 +2,7 @@ import { db } from "./http.mts";
 import { receipt, sendEmail } from "./email.mts";
 import { logEvent, type OrderRow } from "./payments.mts";
 import { isPaystackTestKey, paystackSecret } from "./paystack.mts";
+import { onLiveSite } from "./shop.mts";
 import { buy, requery, requestId, vtpassConfigured, vtpassLive, walletBalance, type MeterType, type Sale } from "./vtpass.mts";
 
 /*
@@ -45,6 +46,18 @@ export function discoFee(): number | null {
 /** On only when real money buys real tokens, or test money buys sandbox ones. Never a mix. */
 export const discoEnabled = () =>
   Boolean(paystackSecret()) && vtpassConfigured() && discoFee() !== null && vtpassLive() === !isPaystackTestKey();
+
+/** The settings still to add or fix before Disco sales can start. Names only, never values. */
+export function discoMissing(): string[] {
+  const set = (name: string) => Boolean((process.env[name] || "").trim());
+  const live = onLiveSite();
+  return [
+    ...["VTPASS_API_KEY", "VTPASS_PUBLIC_KEY", "VTPASS_SECRET_KEY"].filter((name) => !set(name)),
+    ...(vtpassLive() === live ? [] : [live ? "VTPASS_LIVE must be true here" : "VTPASS_LIVE must not be true here"]),
+    ...(!set("PAYSTACK_SECRET_KEY") ? ["PAYSTACK_SECRET_KEY"] : paystackSecret() ? [] : [`PAYSTACK_SECRET_KEY must be a ${live ? "live" : "test"} key here`]),
+    ...(discoFee() === null ? ["DISCO_FEE_NAIRA (a plain number)"] : []),
+  ];
+}
 
 /** Whether the supplier can fill an order of this size now, so nobody pays for a token we can't buy. */
 export async function canSupply(naira: number): Promise<boolean> {
