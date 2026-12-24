@@ -3,7 +3,7 @@ import { discoMissing, findDisco } from "../lib/disco.mts";
 import { maskName } from "../lib/holder.mts";
 import { fail, json } from "../lib/http.mts";
 import { onLiveSite } from "../lib/shop.mts";
-import { buy, lookupMeter, requery, requestId, vtpassConfigured, vtpassLive, walletBalance } from "../lib/vtpass.mts";
+import { buy, diagnose, lookupMeter, requery, requestId, vtpassConfigured, vtpassLive, walletBalance } from "../lib/vtpass.mts";
 
 // VTpass's own test meter and phone numbers, from its documentation.
 const TEST = { meterNumber: "1111111111111", phone: "08011111111", naira: 1000 };
@@ -32,6 +32,7 @@ export default async (req: Request) => {
     meter: holder && holder !== "unavailable" ? { found: true, name: maskName(holder.name), minNaira: holder.minNaira } : { found: false, reason: holder ?? "no such meter" },
     purchase: bought,
     askedAgain: asked,
+    ...(wallet === null ? { walletAnswer: await diagnose() } : {}),
     missing: discoMissing(),
   });
 };
