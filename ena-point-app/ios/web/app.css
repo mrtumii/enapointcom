@@ -155,3 +155,13 @@ summary::after { content: "+"; margin-left: auto; padding-left: 12px; font-size:
 details[open] summary::after { content: "−"; }
 details p { padding-bottom: 14px; color: var(--steel); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .spin i { animation-duration: 3s; } #view.in > * { animation: none !important; } }
+
+/* Home, bills and plans, once something is on sale */
+.hero.pay { padding-bottom: 26px; border-radius: 0 0 26px 26px; display: grid; gap: 10px; position: relative; }
+.hero.pay::after { content: ""; position: absolute; inset: 0 0 auto auto; width: 150px; height: 170px; background: var(--energy); clip-path: polygon(62% 0, 22% 55%, 48% 55%, 34% 100%, 84% 40%, 56% 40%, 78% 0); opacity: .95; transform: translate(12px, -18px) rotate(6deg); }
+.hero.pay > * { position: relative; z-index: 1; } .hero.pay h1 { max-width: 6em; } .hero.pay p { color: #d5d8dc; max-width: 12.5em; } .hero.pay .btn { margin-top: 10px; }
+.tiles3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tile { background: #fff; border-radius: 18px; box-shadow: var(--card); min-height: 104px; padding: 16px 8px 12px; display: grid; justify-items: center; align-content: start; gap: 10px; text-align: center; font-size: 15px; font-weight: 600; line-height: 1.2; }
+.tile svg { width: 30px; height: 30px; color: #c5380a; } .tile:active, .item:active { opacity: .7; }
+.item strong { font-weight: 700; white-space: nowrap; } .plans .item b { font-weight: 500; } .item.asking { opacity: .45; }
+.pick { margin: 0; } .pick button { min-height: 44px; padding: 0 16px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; } .pick [aria-pressed=true] { background: var(--ink); color: #fff; box-shadow: none; }

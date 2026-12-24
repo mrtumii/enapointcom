@@ -29,7 +29,8 @@ const bridge = () => {
     CapacitorHttp: { request: async ({ url, method, headers, data }) => {
       if (native.offline) throw new Error("offline");
       if (!url.startsWith("https://www.enapoint.com/")) throw new Error("wrong host " + url);
-      const r = await fetch(new URL(url).pathname, { method, headers, body: data && JSON.stringify(data) });
+      const { pathname, search } = new URL(url);
+      const r = await fetch(pathname + search, { method, headers, body: data && JSON.stringify(data) });
       const text = await r.text();
       let body = text; try { body = JSON.parse(text); } catch {}
       return { status: r.status, data: body };
@@ -44,6 +45,7 @@ const bridge = () => {
 async function phone(size = { width: 440, height: 956 }, platform = "ios") {
   const context = await browser.newContext({ viewport: size, deviceScaleFactor: SHOTS ? 3 : 1, isMobile: true, hasTouch: true });
   const page = await context.newPage();
+  page.setDefaultTimeout(20000);
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/status of 4\d\d/.test(m.text())) page.errors.push(m.text()); });
@@ -264,13 +266,174 @@ test("one battery card: the size chosen is the size and the price that get order
   assert.deepEqual(page.errors, []);
 });
 
+const on = { units: true, disco: true, bills: true };
+const lastRef = async (page) => (await page.evaluate(() => window.__native.opened)).at(-1).split("/").pop();
+const boughtFields = () => { const { request_id, ...rest } = JSON.parse(world.calls.filter((c) => c.url.endsWith("/api/pay")).at(-1).body); return rest; };
+
+test("home leads with electricity, and buying the same token again starts filled in", opts, async () => {
+  shopIs(on);
+  const page = await phone({ width: 360, height: 800 }, "android");
+  await page.getByRole("heading", { name: "Buy electricity" }).waitFor();
+  assert.deepEqual(await page.locator("#tabs button").allTextContents(), ["Home", "Shop", "Orders", "Help"]);
+  assert.deepEqual(await page.locator(".tile").allTextContents(), ["Airtime", "Data", "TV", "Internet", "Exam PINs", "Solar and batteries"]);
+  assert.equal(await page.getByText("Buy again").count(), 0);
+  await page.shot("home-1-first");
+  await page.tap1("Buy units");
+  await page.getByLabel("Meter number").fill("1111111111111");
+  await page.tap1("Continue");
+  await page.getByText(/Choose who supplies this meter/).waitFor(); // never guessed
+  await page.getByLabel(/Who supplies/).selectOption("ikeja-electric");
+  await page.getByLabel("Email for the receipt").fill("buyer@example.com");
+  await page.getByLabel("Phone").fill("08030000000");
+  await page.tap1("Continue");
+  await page.shot("power-review");
+  await page.tap1("Pay ₦5,100");
+  await page.getByText("Waiting for your payment").waitFor();
+  paid(await lastRef(page));
+  await page.getByText("Your token is ready").waitFor({ timeout: 15000 });
+  await page.shot("power-token");
+  await page.reload();
+  await page.getByText("Buy again").waitFor();
+  await page.shot("home-2-again");
+  await page.tap1(/Ikeja Electric units/);
+  assert.equal(await page.getByLabel(/Who supplies/).inputValue(), "ikeja-electric");
+  await page.tap1("Continue");
+  await page.getByRole("button", { name: "Pay ₦5,100" }).waitFor();
+  assert.deepEqual(page.errors, []);
+});
+
+test("airtime: the network is guessed from the number and can be changed, and a double tap sends once", opts, async () => {
+  shopIs(on);
+  const page = await phone({ width: 360, height: 800 }, "android");
+  await page.tap1("Airtime");
+  await page.getByLabel("Phone number").fill("12345");
+  await page.getByLabel("Email for the receipt").fill("buyer@example.com");
+  await page.getByRole("radio", { name: "MTN" }).check();
+  await page.tap1("Continue");
+  await page.getByText(/Nigerian phone number/).waitFor();
+  await page.getByLabel("Phone number").fill("0805 111 2222");
+  assert.equal(await page.getByRole("radio", { name: "Glo" }).isChecked(), true);
+  await page.getByRole("radio", { name: "Airtel" }).check(); // a ported number
+  await page.getByRole("radio", { name: "₦500" }).check();
+  await page.shot("airtime-1");
+  await page.tap1("Continue");
+  await page.getByText("08051112222").waitFor();
+  await page.shot("airtime-2");
+  const sold = () => world.calls.filter((c) => c.url.endsWith("/api/pay")).length, before = sold();
+  const orders = async () => (await pg.query("SELECT count(*)::int AS n FROM orders")).rows[0].n, had = await orders();
+  await page.getByRole("button", { name: "Pay ₦500" }).dblclick();
+  await page.getByText("Waiting for your payment").waitFor();
+  assert.equal(await orders(), had + 1);
+  paid(await lastRef(page));
+  await page.getByText("Airtime sent", { exact: true }).first().waitFor({ timeout: 15000 });
+  assert.equal(sold(), before + 1);
+  assert.deepEqual(boughtFields(), { serviceID: "airtel", amount: 500, phone: "08051112222" });
+  await page.shot("airtime-3");
+  assert.deepEqual(page.errors, []);
+});
+
+test("data: plans by how long they last, at the server's price, and last time's plan first", opts, async () => {
+  shopIs(on);
+  const page = await phone({ width: 360, height: 800 }, "android");
+  for (const again of [false, true]) {
+    await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
+    if (again) await page.tap1(/MTN data/);
+    else {
+      await page.tap1("Data");
+      await page.getByLabel("Phone number").fill("08031112222");
+      await page.getByLabel("Email for the receipt").fill("buyer@example.com");
+    }
+    await page.tap1("See plans and prices");
+    await page.getByRole("heading", { name: "MTN data plans" }).waitFor();
+    if (again) { await page.getByText("Last time").waitFor(); break; }
+    assert.equal(await page.locator(".plans .item").count(), 9);
+    await page.tap1("Weekly");
+    assert.equal(await page.locator(".plans .item").count(), 2);
+    await page.shot("data-plans");
+    await page.tap1(/1GB - 7 days/);
+    await page.tap1("Pay ₦600");
+    await page.getByText("Waiting for your payment").waitFor();
+    paid(await lastRef(page));
+    await page.getByText("Data sent", { exact: true }).first().waitFor({ timeout: 15000 });
+    assert.equal(boughtFields().variation_code, "mtn-1gb-600");
+  }
+  assert.deepEqual(page.errors, []);
+});
+
+test("TV: the decoder's name and renewal price, and no signal is explained", opts, async () => {
+  shopIs(on);
+  const page = await phone({ width: 360, height: 800 }, "android");
+  await page.tap1("TV");
+  await page.getByRole("radio", { name: "DStv" }).check();
+  await page.getByLabel("Smartcard or IUC number").fill("9999999999");
+  await page.getByLabel("Email for the receipt").fill("buyer@example.com");
+  await page.getByLabel("Your phone number").fill("08030000000");
+  await page.tap1("See plans and prices");
+  await page.getByText(/no decoder with that number/).waitFor();
+  await page.getByLabel("Smartcard or IUC number").fill("1212121212");
+  await page.tap1("See plans and prices");
+  await page.getByText("AD••• OK•••").waitFor();
+  await page.shot("tv-plans");
+  await page.evaluate(() => { window.__native.offline = true; });
+  await page.tap1(/Keeps the same package/);
+  await page.getByText(/can't reach Enapoint/).waitFor();
+  await page.evaluate(() => { window.__native.offline = false; });
+  await page.tap1(/Keeps the same package/);
+  await page.shot("tv-review");
+  await page.tap1("Pay ₦6,100");
+  await page.getByText("Waiting for your payment").waitFor();
+  paid(await lastRef(page));
+  await page.getByText("Your TV is paid").waitFor({ timeout: 15000 });
+  assert.equal(boughtFields().subscription_type, "renew");
+  assert.deepEqual(page.errors, []);
+});
+
+test("exam PINs: each asks for the right number, and the PIN stays in the order", opts, async () => {
+  shopIs(on);
+  const page = await phone({ width: 360, height: 800 }, "android");
+  await page.tap1("Exam PINs");
+  await page.getByRole("radio", { name: "JAMB" }).check();
+  await page.getByLabel("JAMB profile code").waitFor();
+  await page.getByRole("radio", { name: "WAEC result checker" }).check();
+  assert.equal(await page.getByLabel("JAMB profile code").count(), 0);
+  await page.getByLabel("Email for the receipt").fill("buyer@example.com");
+  await page.getByLabel("Your phone number").fill("08030000000");
+  await page.tap1("See plans and prices");
+  await page.tap1(/WASSCE/);
+  await page.tap1("Pay ₦1,000");
+  await page.getByText("Waiting for your payment").waitFor();
+  paid(await lastRef(page));
+  await page.getByText("098765432112").waitFor({ timeout: 15000 });
+  await page.shot("exam-pin");
+  await page.reload();
+  await page.tap1("Orders");
+  await page.tap1(/WAEC result checker PIN/);
+  await page.getByText("098765432112").waitFor();
+  await page.tap1("Home"); await page.tap1("Internet");
+  await page.getByRole("radio", { name: "Smile" }).check();
+  await page.getByLabel("Smile email or account number").waitFor();
+  assert.deepEqual(page.errors, []);
+});
+
+test("only what is on sale shows: bills without electricity, and electricity without bills", opts, async () => {
+  shopIs({ units: false, bills: true });
+  let page = await phone();
+  await page.tap1("Airtime");
+  await page.tap1("Back");
+  assert.equal(await page.getByRole("button", { name: "Buy units" }).count(), 0);
+  shopIs({ units: false, disco: true });
+  page = await phone();
+  await page.getByRole("button", { name: "Buy units" }).waitFor();
+  assert.equal(await page.locator(".tile").count(), 0);
+});
+
 test("version 1.0 doesn't sell units even when the website does", opts, async () => {
   assert.match(fs.readFileSync(new URL("../web/js/version.js", import.meta.url), "utf8"), /SELLS_UNITS = false/); // change on purpose, with a new version
-  shopIs({ units: true, disco: true, app: false });
+  shopIs({ units: true, disco: true, bills: true, app: false });
   const page = await phone();
   await page.getByRole("heading", { name: "Power made where you use it" }).waitFor();
   await page.locator("#tabs").getByRole("button", { name: "Meters" }).click();
-  assert.equal(await page.getByRole("button", { name: /Buy units/ }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: /Buy units|Airtime|TV/ }).count(), 0);
   assert.deepEqual(page.errors, []);
 });
 
@@ -300,7 +463,7 @@ test("registering a meter, writing to us, and clearing the phone", opts, async (
 });
 
 test("no screen scrolls sideways on the smallest iPhone, and every control is easy to tap", opts, async () => {
-  shopIs({ units: true, disco: true });
+  shopIs(on);
   const page = await phone({ width: 320, height: 568 });
   await addMeter(page, "45128890230000000000", "A very long name for a meter 12");
   const small = () => page.evaluate(() => [...document.querySelectorAll("button, a, input, select, summary")]
@@ -308,6 +471,11 @@ test("no screen scrolls sideways on the smallest iPhone, and every control is ea
   const check = async () => { await noSideScroll(page); assert.deepEqual(await small(), []); };
   await check();
   await page.tap1("Buy units"); await check();
+  for (const t of ["Airtime", "Data", "TV", "Internet", "Exam PINs"]) { await page.locator("#tabs").getByRole("button", { name: "Home" }).click(); await page.tap1(t); await check(); }
+  await page.locator("#tabs").getByRole("button", { name: "Home" }).click(); await page.tap1("Data");
+  await page.getByLabel("Phone number").fill("08031112222"); await page.getByLabel("Email for the receipt").fill("a@b.co");
+  await page.tap1("See plans and prices"); await page.locator(".plans").waitFor(); await check();
+  await page.tap1(/1GB - 7 days/); await page.getByText("Check before you pay").waitFor(); await check();
   for (const t of ["Shop", "Orders", "Help"]) { await page.locator("#tabs").getByRole("button", { name: t }).click(); await check(); }
   await page.locator("#tabs").getByRole("button", { name: "Shop" }).click();
   await page.getByText("ENA Lithium Battery 1 kWh").click(); await check();

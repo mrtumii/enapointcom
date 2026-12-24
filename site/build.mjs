@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pagesDir = path.join(root, "site", "pages");
 const out = process.env.ENA_SITE_OUT || path.join(root, "public");
-const V = "20261223a";
+const V = "20261224d";
 const SITE = "https://www.enapoint.com";
 
 // What the pages may promise today: see site/settings.json. ENA_SITE_SETTINGS and
@@ -57,6 +57,8 @@ const T = {
     hq: "Headquarters · United States", ng: "Franchise · Nigeria", qa: "Franchise · Qatar", doha: "Doha, Qatar",
     copy: "A US brand headquartered in Quincy, Massachusetts. Nigeria and Doha operate as franchises.",
     app: "ENA Point app", meterHelp: "Prepaid meter help", appTitle: "ENA Point, the iPhone app", appSoon: "Shop, keep your orders and check your ENA meter from your phone. Coming to the App Store.", appOut: "Shop, keep your orders and check your ENA meter from your phone.", appSee: "See the app", appGet: "Download on the App Store",
+    sell: "Buy electricity and pay bills", kinds: { electricity: "Electricity", airtime: "Airtime", data: "Data", tv: "TV", internet: "Internet", exam: "Exam PINs" },
+    buyMeter: "Buy a meter", svcTitle: "Meters and electricity", soon: "Coming soon", sBuyH: "Buy an ENA prepaid meter", sBuyP: "Single or three phase, for homes, landlords and estates. Check what’s left from any phone.", sBuyA: "See the meters", sTokH: "Electricity tokens and bills", sTokP: "Prepaid tokens and postpaid bills for {n} electricity companies, including Abuja, Ikeja and Eko. No account needed.", sTokA: "Buy electricity", sTokSoon: "Soon you’ll be able to pay for {n} electricity companies here, including Abuja, Ikeja and Eko.", sTokSoonA: "See the companies", sChkH: "Check your balance", sChkP: "Enter your ENA meter number to see the units left when it last reported.", sTopH: "Top up your ENA meter", sTopP: "Buy units with your meter number. See the price before you pay.", m1: "ENA single phase meter", m1P: "For a home, a shop or one tenant.", m3: "ENA three phase meter", m3P: "For larger homes, businesses and sites.", mPay: "Payment", mPayV: "Prepaid", mAcc: "Accuracy", mAccV: "Class 1", mNet: "Network", mNetV: "NB-IoT, with GPRS backup", mPrice: "Price on request", mAsk: "Get a price", mArt: "Drawing, not a photo of the meter", mNote: "Tell us how many meters you need and where. If an electricity company supplies you now, ask it before you change its meter.",
     legal: "Legal", privacy: "Privacy", api: "API", staff: "Staff console",
   },
   fr: {
@@ -70,6 +72,8 @@ const T = {
     hq: "Siège · États-Unis", ng: "Franchise · Nigeria", qa: "Franchise · Qatar", doha: "Doha, Qatar",
     copy: "Une marque américaine dont le siège est à Quincy, Massachusetts. Le Nigeria et Doha sont exploités en franchise.",
     app: "Application ENA Point", meterHelp: "Aide compteur (anglais)", appTitle: "ENA Point, l’application iPhone", appSoon: "Achetez, gardez vos commandes et consultez votre compteur ENA depuis votre téléphone. Bientôt sur l’App Store.", appOut: "Achetez, gardez vos commandes et consultez votre compteur ENA depuis votre téléphone.", appSee: "Voir l’application", appGet: "Télécharger dans l’App Store",
+    sell: "Achetez de l’électricité et payez vos factures", kinds: { electricity: "Électricité", airtime: "Crédit d’appel", data: "Données mobiles", tv: "Télévision", internet: "Internet", exam: "Codes d’examen" },
+    buyMeter: "Acheter un compteur", svcTitle: "Compteurs et électricité", soon: "Bientôt disponible", sBuyH: "Acheter un compteur prépayé ENA", sBuyP: "Monophasé ou triphasé, pour les logements, les bailleurs et les résidences. Consultez le crédit restant depuis votre téléphone.", sBuyA: "Voir les compteurs", sTokH: "Codes de recharge et factures d’électricité", sTokP: "Recharges prépayées et factures pour {n} distributeurs du Nigeria, dont Abuja, Ikeja et Eko. Sans créer de compte.", sTokA: "Acheter de l’électricité", sTokSoon: "Vous pourrez bientôt payer ici pour {n} distributeurs du Nigeria, dont Abuja, Ikeja et Eko.", sTokSoonA: "Voir les distributeurs", sChkH: "Consulter votre solde", sChkP: "Saisissez le numéro de votre compteur ENA pour voir le crédit restant lors de son dernier relevé.", sTopH: "Recharger votre compteur ENA", sTopP: "Achetez du crédit avec votre numéro de compteur. Le prix s’affiche avant le paiement.", m1: "Compteur ENA monophasé", m1P: "Pour un logement, une boutique ou un locataire.", m3: "Compteur ENA triphasé", m3P: "Pour les grands logements, les entreprises et les sites.", mPay: "Paiement", mPayV: "Prépayé", mAcc: "Précision", mAccV: "Classe 1", mNet: "Réseau", mNetV: "NB-IoT, avec secours GPRS", mPrice: "Prix sur demande", mAsk: "Demander un prix", mArt: "Dessin, et non une photo du compteur", mNote: "Dites-nous combien de compteurs il vous faut et où. Si un distributeur vous alimente déjà, consultez-le avant de remplacer son compteur.",
     legal: "Mentions légales", privacy: "Confidentialité", api: "API", staff: "Console équipe",
   },
   ar: {
@@ -83,6 +87,8 @@ const T = {
     hq: "المقر الرئيسي · الولايات المتحدة", ng: "امتياز · نيجيريا", qa: "امتياز · قطر", doha: "الدوحة، قطر",
     copy: "علامة أمريكية مقرها كوينسي، ماساتشوستس. تعمل نيجيريا والدوحة بنظام الامتياز.",
     app: "تطبيق ENA Point", meterHelp: "مساعدة العدادات (بالإنجليزية)", appTitle: "تطبيق ENA Point لهواتف iPhone", appSoon: "تسوّق واحتفظ بطلباتك واستعلم عن عداد ENA من هاتفك. قريبًا على App Store.", appOut: "تسوّق واحتفظ بطلباتك واستعلم عن عداد ENA من هاتفك.", appSee: "تعرّف على التطبيق", appGet: "التنزيل من App Store",
+    sell: "اشترِ الكهرباء وادفع الفواتير", kinds: { electricity: "الكهرباء", airtime: "رصيد الهاتف", data: "بيانات الهاتف", tv: "التلفاز", internet: "الإنترنت", exam: "رموز الامتحانات" },
+    buyMeter: "شراء عداد", svcTitle: "العدادات والكهرباء", soon: "قريبًا", sBuyH: "اشترِ عداد ENA مسبق الدفع", sBuyP: "أحادي أو ثلاثي الطور، للمنازل والملّاك والمجمعات السكنية. اطّلع على الرصيد المتبقي من أي هاتف.", sBuyA: "شاهد العدادات", sTokH: "رموز الكهرباء والفواتير", sTokP: "رموز الدفع المسبق والفواتير لعدد {n} من شركات الكهرباء في نيجيريا، منها أبوجا وإيكيجا وإيكو. دون حاجة إلى حساب.", sTokA: "اشترِ الكهرباء", sTokSoon: "قريبًا يمكنك الدفع هنا لعدد {n} من شركات الكهرباء في نيجيريا، منها أبوجا وإيكيجا وإيكو.", sTokSoonA: "شاهد الشركات", sChkH: "اعرف رصيدك", sChkP: "أدخل رقم عداد ENA لترى الوحدات المتبقية في آخر قراءة أرسلها.", sTopH: "اشحن عداد ENA", sTopP: "اشترِ الوحدات برقم عدادك، وشاهد السعر قبل الدفع.", m1: "عداد ENA أحادي الطور", m1P: "لمنزل أو متجر أو مستأجر واحد.", m3: "عداد ENA ثلاثي الطور", m3P: "للمنازل الكبيرة والشركات والمواقع.", mPay: "الدفع", mPayV: "مسبق الدفع", mAcc: "الدقة", mAccV: "الفئة 1", mNet: "الشبكة", mNetV: "NB-IoT مع GPRS احتياطيًا", mPrice: "السعر عند الطلب", mAsk: "اطلب السعر", mArt: "رسم توضيحي وليس صورة للعداد", mNote: "أخبرنا بعدد العدادات التي تحتاجها ومكانها. إذا كانت شركة كهرباء تزوّدك الآن، فاسألها قبل تغيير عدادها.",
     legal: "قانوني", privacy: "الخصوصية", api: "API", staff: "لوحة الموظفين",
   },
 };
@@ -137,16 +143,17 @@ function switcher(meta, lang, t) {
 
 function header(meta, lang, t) {
   const L = (h) => localize(h, lang);
-  // Offer "Buy units" only while customers can really buy them.
-  const [meterLink, meterText] = FLAGS.topup ? ["/meter#topup", t.buy] : ["/meter#live", t.check];
+  // Offer "Buy units" only while customers can really buy them. Until then the header offers the meter itself.
+  const [meterLink, meterText] = FLAGS.topup ? ["/meter#topup", t.buy] : ["/meter#buy", t.buyMeter];
+  const extra = FLAGS.topup ? ["/meter#buy", t.buyMeter] : ["/meter#live", t.check];
   const links = NAV.map(([k, href]) => `<a href="${L(href)}"${k === meta.nav ? ' aria-current="page"' : ""}>${t.nav[k]}</a>`).join("");
   return `<header class="site-header">
   <div class="wrap bar-in">
     <a class="brand" href="${L("/")}" aria-label="${esc(t.home)}"><img src="/assets/img/brand/ena-mark-sm.webp" alt="" width="26" height="27"><span>ENA <b>Plus</b></span></a>
-    <nav class="site-nav" id="site-nav" aria-label="${esc(t.main)}">${links}<a class="nav-extra" href="${L(meterLink)}">${meterText}</a><a class="nav-extra" href="${L("/contact?topic=sales")}">${t.quote}</a></nav>
+    <nav class="site-nav" id="site-nav" aria-label="${esc(t.main)}">${links}<a class="nav-extra" data-buy-link href="${L(meterLink)}">${meterText}</a><a class="nav-extra" href="${L(extra[0])}">${extra[1]}</a><a class="nav-extra" href="${L("/contact?topic=sales")}">${t.quote}</a></nav>
     <div class="header-actions">
       ${switcher(meta, lang, t)}
-      <a class="link buy" href="${L(meterLink)}">${meterText}</a>
+      <a class="link buy" data-buy-link href="${L(meterLink)}">${meterText}</a>
       <a class="link" href="${L("/contact?topic=sales")}">${t.quote}</a>
       <a class="btn join" href="${L("/join")}"${meta.nav === "join" ? ' aria-current="page"' : ""}>${t.join}</a>
       <button class="nav-toggle" data-nav-toggle type="button" aria-expanded="false" aria-controls="site-nav" aria-label="${esc(t.menu)}"><span aria-hidden="true"></span></button>
@@ -171,7 +178,7 @@ function footer(meta, lang, t) {
           <li><a href="${L("/products#conversion")}">${t.inverters}</a></li><li><a href="${L("/products#portable")}">${t.portable}</a></li>
           <li><a href="${L("/products#ev")}">${t.ev}</a></li></ul></div>
         <div><h4>${t.fMeter}</h4><ul>
-          ${FLAGS.topup ? `<li><a href="${L("/meter#topup")}">${t.buy}</a></li>` : ""}<li><a href="${L("/meter#live")}">${t.check}</a></li>
+          <li><a href="${L("/meter#buy")}">${t.buyMeter}</a></li>${FLAGS.topup ? `<li><a href="${L("/meter#topup")}">${t.buy}</a></li>` : ""}<li><a href="${L("/meter#live")}">${t.check}</a></li>
           <li><a href="${L("/register")}">${t.register}</a></li><li><a href="${L("/meter#backend")}">${t.backend}</a></li>
           <li><a href="/prepaid-meter-help">${t.meterHelp}</a></li>
           <li><a href="/founding50">${t.f50}</a></li></ul></div>
@@ -243,6 +250,64 @@ function structured(meta) {
 const shopList = () => shop.products.map((p) =>
   `<article class="card product-card shop-card"><img src="/assets/img/shop/${p.image}.webp" alt="" width="800" height="600" loading="lazy"><h3 style="margin-top:10px">${esc(p.name)}</h3><p class="small product-summary">${esc(p.description)}</p><b class="product-price">${typeof p.priceNgn === "number" ? `₦${p.priceNgn.toLocaleString("en-US")}` : "On request"}</b></article>`).join("");
 
+// The electricity companies we can sell for, from the same list the checkout uses.
+const DISCOS = [...fs.readFileSync(path.join(root, "netlify", "lib", "disco.mts"), "utf8").matchAll(/\{ id: "[a-z-]+-electric", name: "([^"]+)" \}/g)].map((m) => m[1]);
+if (!DISCOS.length) throw new Error("No electricity companies found in netlify/lib/disco.mts");
+// Not on sale on the live site yet: see UNPROVEN in disco.mts.
+const HELD = (fs.readFileSync(path.join(root, "netlify", "lib", "disco.mts"), "utf8").match(/const UNPROVEN = \[(.*?)\]/)?.[1].match(/[a-z]+-electric/g) ?? []);
+const SOLD = [...fs.readFileSync(path.join(root, "netlify", "lib", "disco.mts"), "utf8").matchAll(/\{ id: "([a-z-]+-electric)", name: "([^"]+)" \}/g)].filter((m) => !HELD.includes(m[1])).map((m) => m[2]);
+const companies = () => (FLAGS.disco ? SOLD : DISCOS);
+const discoList = () => `<ul class="companies">${companies().map((d) => `<li dir="ltr">${esc(d)}</li>`).join("")}</ul>`;
+
+// What people come for with a meter: buy one, buy electricity, check or top up.
+function meterServices(lang, t) {
+  const L = (h) => localize(h, lang);
+  const n = companies().length;
+  const item = (title, text, href, action, main, tag = "") =>
+    `<article class="card service">${tag ? `<span class="tag warn">${tag}</span>` : ""}<h3>${title}</h3><p>${text.replace("{n}", n)}</p><a class="btn${main ? "" : " ghost"}" href="${L(href)}">${action}</a></article>`;
+  return `<div class="grid g3">${[
+    item(t.sBuyH, t.sBuyP, "/meter#buy", t.sBuyA, true),
+    FLAGS.disco ? item(t.sTokH, t.sTokP, "/meter#topup", t.sTokA, true) : item(t.sTokH, t.sTokSoon, "/meter#tokens", t.sTokSoonA, false, t.soon),
+    FLAGS.units ? item(t.sTopH, t.sTopP, "/meter#topup", t.buy, true) : item(t.sChkH, t.sChkP, "/meter#live", t.check, false),
+  ].join("")}</div>`;
+}
+
+// The first thing on the home page once /api/shop says something is on sale: ena.js shows this list,
+// with only the kinds on sale, in place of the figures and buttons under the headline.
+const SELL_ICONS = {
+  electricity: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/>',
+  airtime: '<path d="M7.5 2.5h9v19h-9zM10.8 18.5h2.4"/>',
+  data: '<path d="M5 20v-4M9.7 20v-7M14.3 20V9M19 20V4"/>',
+  tv: '<path d="M3.5 7.5h17V19h-17zM8 3l4 4.5L16 3"/>',
+  internet: '<path d="M3 9.5a13 13 0 0 1 18 0M6.3 13a8.3 8.3 0 0 1 11.4 0M9.5 16.4a3.8 3.8 0 0 1 5 0M12 19.8v.1"/>',
+  exam: '<path d="m2.5 9 9.5-4.5L21.5 9 12 13.5zM6.5 11v5c3 2.5 8 2.5 11 0v-5"/>',
+};
+const sellTiles = (lang, t) => `<nav class="sell" data-sell aria-label="${esc(t.sell)}" hidden><h2>${t.sell}</h2><ul>${Object.keys(SELL_ICONS).map((k) =>
+  `<li data-sell-kind="${k}"><a href="${k === "electricity" && lang.prefix ? localize("/meter#topup", lang) : `/bills#${k}`}"><svg viewBox="0 0 24 24" aria-hidden="true">${SELL_ICONS[k]}</svg>${t.kinds[k]}</a></li>`).join("")}</ul></nav>`;
+
+// The electricity form is written once, on the meter page, and shown again on /bills.
+const topupForm = () => {
+  const form = readPage(path.join(pagesDir, "meter.html")).body.match(/<form class="card raised" data-topup>[\s\S]*?<\/form>/)?.[0];
+  if (!form) throw new Error("meter.html: the top-up form is missing");
+  return form;
+};
+
+// ENA meters for sale. There is no price yet, so each one asks for a quote. When the owner
+// sets prices, move them into netlify/lib/shop.json (the apps then need a picture of them too).
+const meterArt = (phases) => {
+  const w = 150 + (phases - 1) * 40, mid = 130;
+  const x = mid - w / 2;
+  const n = phases * 2 + 2;
+  const ends = Array.from({ length: n }, (_, i) => `<circle cx="${x + ((i + 0.5) * w) / n}" cy="176" r="5"/>`).join("");
+  return `<svg viewBox="0 0 260 220" aria-hidden="true"><rect x="${x}" y="22" width="${w}" height="176" rx="12" fill="#fff" stroke="#5c636b" stroke-width="2"/><rect x="${x + 18}" y="42" width="${w - 36}" height="50" rx="6" fill="#16181b"/><text x="${mid}" y="75" text-anchor="middle" direction="ltr" font-size="22" font-weight="700" fill="#fff">kWh</text><circle cx="${mid - 14}" cy="116" r="4" fill="#f26b1d"/><circle cx="${mid + 14}" cy="116" r="4" fill="#c9cdd2"/><path d="M${x} 154h${w}" stroke="#5c636b" stroke-width="2"/><g fill="none" stroke="#5c636b" stroke-width="2">${ends}</g></svg>`;
+};
+function metersForSale(lang, t) {
+  const row = (k, v) => `<div class="spec-row"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  const one = (name, text, phases, ask) =>
+    `<article class="card product-card meter-card"><div class="art">${meterArt(phases)}<span class="tiny">${t.mArt}</span></div><div><h3>${name}</h3><p class="small">${text}</p>${row(t.mPay, t.mPayV)}${row(t.mAcc, t.mAccV)}${row(t.mNet, t.mNetV)}<div class="product-actions"><b>${t.mPrice}</b><a class="btn" href="${localize(`/contact?product=${encodeURIComponent(ask)}`, lang)}" aria-label="${esc(`${t.mAsk}: ${name}`)}">${t.mAsk}</a></div></div></article>`;
+  return `<div class="grid g2">${one(t.m1, t.m1P, 1, t.m1)}${one(t.m3, t.m3P, 3, t.m3)}</div><p class="small" style="margin-top:20px">${t.mNote}</p>`;
+}
+
 // Kept for any tooling that imports the English footer.
 export const FOOTER = footer({ path: "/" }, LANGS[0], T.en);
 
@@ -289,7 +354,7 @@ ${meta.noindex ? '<meta name="robots" content="noindex">\n' : ""}${FLAGS.app ? `
 <a class="skip" href="#main">${t.skip}</a>
 ${header(meta, lang, t)}
 <main id="main">
-${localizeHtml(choose(body).trim(), lang).replace("{{shopList}}", shopList)}
+${localizeHtml(choose(body).trim(), lang).replace("{{shopList}}", shopList).replace("{{meterServices}}", () => meterServices(lang, t)).replace("{{metersForSale}}", () => metersForSale(lang, t)).replace("{{discoList}}", discoList).replace("{{sellTiles}}", () => sellTiles(lang, t)).replace("{{topupForm}}", topupForm)}
 </main>
 ${appStrip(meta, t)}${footer(meta, lang, t)}
 ${scripts}
@@ -324,7 +389,7 @@ for (const lang of LANGS) {
 
 // Sitemap with hreflang alternates for every language version.
 const PRIORITY = { "/": "1.0", "/products": "0.9", "/meter": "0.9", "/grid": "0.8", "/platform": "0.8", "/platform/mqtt": "0.6", "/register": "0.8", "/join": "0.9" };
-const EXTRA = [["/shop", "0.9"], ["/app", "0.8"], ["/prepaid-meter-help", "0.8"], ["/shop/terms", "0.4"], ["/privacy", "0.3"], ["/founding50", "0.8"], ["/partners/setup", "0.6"], ["/partners/reference", "0.5"]];
+const EXTRA = [["/shop", "0.9"], ...(FLAGS.disco ? [["/bills", "1.0"]] : []), ["/app", "0.8"], ["/prepaid-meter-help", "0.8"], ["/shop/terms", "0.4"], ["/privacy", "0.3"], ["/founding50", "0.8"], ["/partners/setup", "0.6"], ["/partners/reference", "0.5"]];
 const today = new Date().toISOString().slice(0, 10);
 const dated = (url) => (changed.has(url) ? today : oldDates[url] || today);
 const entries = [];
