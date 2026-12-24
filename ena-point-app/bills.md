@@ -1,6 +1,6 @@
 # bills.md: airtime, data, TV, internet and exam PINs
 
-Status, 2026-12-24: built and tested with a fake VTpass. **Off** on the live site and in app version 1.0. The owner asked for "all other utility on VTpass" beside electricity, to rival BuyPower.
+Status, 2026-12-24: built for the app and for the website (`/bills`), and tested with a fake VTpass and in VTpass's test system. **Off** on the live site and in app version 1.0. The owner asked for "all other utility on VTpass" beside electricity, to rival BuyPower.
 
 ## What is included
 | In the app | From VTpass | We check before payment |
@@ -28,10 +28,16 @@ Its app has a wallet, sign-in, custom meter names, refer-and-earn, and "Buy Agai
 ## Switching it on (owner)
 1. Finish the steps in `disco.md` first; the keys, wallet and Paystack are shared.
 2. In VTpass, Product Settings, tick every service above, on the test account and later on the live one. An unticked service refuses the purchase after the customer has paid (code 028).
-3. In Netlify, set `BILLS_FEES` to `airtime=0, data=0, tv=100, internet=100, exam=100`. That is naira added to each purchase. A kind you leave out isn't sold. Deploy Previews first, then Production.
+3. In Netlify, set `BILLS_FEES` to `airtime=0, data=0, tv=100, internet=100`. Add `exam=100` once a WAEC and a JAMB PIN have been bought in the test system: on 2026-12-24 both were refused because they weren't ticked. That is naira added to each purchase. A kind you leave out isn't sold. Deploy Previews first, then Production.
 4. On a preview, open `/api/disco/selftest?step=bill&service=mtn` (then `mtn-data`, `dstv`, `gotv`, `startimes`, `smile-direct`, `spectranet`, `waec`, `jamb`). Each buys something pretend.
 5. Get VTpass's written confirmation (see `disco.md`) to cover these services too.
 6. For the app: once Apple has approved 1.0, set `SELLS_UNITS` in `ios/web/js/version.js`, raise the version, and use the notes in `growth/store-page.md`.
+
+7. The website needs no new version. As soon as the live settings are in, `/bills` sells, and electricity and bills lead the home page and the menu. After the first real purchase, set `sellsDisco` to true in `site/settings.json`, run `node site/build.mjs` and publish, so Google lists the page too.
+
+## Tried in VTpass's test system, 2026-12-24
+Delivered: ten electricity companies with a token, airtime and data on all four networks, DStv and GOtv renewals, StarTimes, Smile and Spectranet (with its PIN).
+**Aba** failed on all four tries (code 016), and **Kano** came back without a token, as in VTpass's own documentation. The live site leaves both out until a real purchase has worked; then list them in Netlify as `DISCO_PROVEN` = `kano-electric, aba-electric`. Test copies still sell them, so they can be tried again.
 
 ## Fees
 **The owner chose on 2026-12-24:** ₦0 on airtime and data, ₦100 on TV, internet and exam PINs. So `BILLS_FEES` is `airtime=0, data=0, tv=100, internet=100, exam=100`. Check it against the real commission rates in the live VTpass account before launch.

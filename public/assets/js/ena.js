@@ -264,13 +264,35 @@
   // The hero leads with prepaid units, but only once this site can sell them.
   function initUnitsCta() {
     var cta = document.querySelector("[data-units-cta]");
-    if (!cta) return;
-    fetch("/api/shop", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    onSale().then(function (d) {
+      if (d && (d.discos || d.bills)) return leadWithBills(d);
+      if (!cta) return;
       var via = d && d.topups && d.topups.provider;
       if (!via || via === "none") return;
       cta.hidden = false;
       cta.nextElementSibling.classList.replace("light", "glass");
     }).catch(function () {});
+  }
+
+  // What the server sells now. Asked once per page; null when it can't be read.
+  var shopAnswer = null;
+  function onSale() {
+    shopAnswer = shopAnswer || fetch("/api/shop", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    return shopAnswer;
+  }
+
+  // Once electricity or bills can be paid for, they lead the menu and the home page.
+  function leadWithBills(d) {
+    document.querySelectorAll("[data-buy-link]").forEach(function (a) {
+      a.href = "/bills";
+      a.textContent = d.discos ? t("Buy electricity") : t("Pay bills");
+    });
+    var tiles = document.querySelector("[data-sell]");
+    if (!tiles) return;
+    var kinds = (d.discos ? ["electricity"] : []).concat(d.bills ? d.bills.kinds.map(function (k) { return k.kind; }) : []);
+    tiles.querySelectorAll("[data-sell-kind]").forEach(function (li) { li.hidden = kinds.indexOf(li.getAttribute("data-sell-kind")) < 0; });
+    tiles.hidden = false;
+    tiles.closest(".panel").classList.add("selling");
   }
 
   /* ------------------------------------------------------------ top-up form */
@@ -356,7 +378,7 @@
     }
     discoField.addEventListener("change", supplierChanged);
 
-    fetch("/api/shop", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    onSale().then(function (d) {
       if (!d) return;
       var via = d.topups && d.topups.provider;
       anyAmount = via === "paystack" || via === "simulation";
@@ -668,8 +690,8 @@
       if (data.status === "failed" || data.status === "expired") {
         out.innerHTML =
           '<p class="tiny">Reference</p><p class="mono">' + escapeHtml(reference) + "</p>" +
-          '<div class="msg bad">' + (data.status === "expired" ? "This payment page expired before it was paid. No money was taken." : "The payment didn't go through. No units were issued.") +
-          ' <a href="/meter#topup">Try again</a></div>';
+          '<div class="msg bad">' + (data.status === "expired" ? "This payment page expired before it was paid. No money was taken." : (data.bill ? "The payment didn't go through. Nothing was bought." : "The payment didn't go through. No units were issued.")) +
+          ' <a href="' + (data.bill ? "/bills#" + encodeURIComponent(data.bill.kind) : "/meter#topup") + '">Try again</a></div>';
         return;
       }
       if (data.status !== "paid") {
@@ -697,7 +719,7 @@
           : "Your payment is safe, but the units haven't reached your meter yet. Our team will credit it. For help, email info@enapoint.com with this reference.") + "</p>";
     }
 
-    // Airtime, data, TV, internet and exam PINs, bought in the app.
+    // Airtime, data, TV, internet and exam PINs.
     function renderBill(data) {
       var b = data.bill;
       var done = b.state === "delivered";
@@ -780,7 +802,7 @@
 
   /* -------------------------------------------------------------- bootstrap */
 
-  window.ENA = { api: api, helpForm: helpForm, naira: naira, kwh: kwh, when: when, escapeHtml: escapeHtml, setMessage: setMessage };
+  window.ENA = { api: api, onSale: onSale, helpForm: helpForm, naira: naira, kwh: kwh, when: when, escapeHtml: escapeHtml, setMessage: setMessage };
 
   document.addEventListener("DOMContentLoaded", function () {
     initTheme();

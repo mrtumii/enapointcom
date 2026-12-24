@@ -699,3 +699,35 @@ form[data-topup] > [data-topup-off] { margin: 0 0 18px; }
 .section table { width: 100%; max-width: 860px; border-collapse: collapse; font-size: var(--t-s); }
 .section th, .section td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
 .section td:first-child { font-weight: 600; }
+
+/* Electricity and bills: the tiles that lead the home page once they are on sale, and /bills. */
+.sell { width: 100%; }
+.panel.selling .specs, .panel.selling .bottom > .actions { display: none; }
+.panel.selling { grid-template-rows: auto auto clamp(200px, 34svh, 420px); }
+.panel.selling .top { padding-bottom: 0; }
+.panel.selling .bottom { grid-row: 2; padding-bottom: clamp(24px, 4vh, 44px); }
+.panel.selling > img { grid-row: 3; margin-bottom: 40px; height: calc(100% - 40px); }
+.panel .sell h2 { font-size: var(--t-l); line-height: 1.2; letter-spacing: -0.02em; max-width: none; margin-bottom: 14px; }
+.sell ul { list-style: none; margin: 0 auto; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 900px; }
+.sell li { flex: 1 1 128px; max-width: 200px; }
+.sell a { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 96px; padding: 12px 8px; border-radius: var(--r-m); background: var(--white); color: var(--ink); font-weight: 600; font-size: var(--t-s); text-decoration: none; text-align: center; }
+.sell a:hover { background: var(--paper); }
+.sell svg { width: 26px; height: 26px; fill: none; stroke: var(--flame); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 560px) { .sell ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .sell li { max-width: none; } .sell a { min-height: 84px; } }
+@media (max-width: 560px) { .panel.selling .news { display: none; } .panel.selling .top { padding-top: calc(var(--head) + 24px); } }
+.bills { max-width: 720px; }
+.bills-hero { padding-bottom: clamp(24px, 4vw, 48px); }
+.bill-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.bill-form fieldset { border: 0; margin: 0 0 18px; padding: 0; min-width: 0; }
+.bill-form legend { padding: 0; margin-bottom: 8px; font-weight: 600; font-size: var(--t-s); }
+.plan-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.plan-list button { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 12px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: 500 var(--t-s)/1.35 var(--f); text-align: start; cursor: pointer; }
+.plan-list button:hover { background: var(--paper); }
+.plan-list button b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plan-list small { display: block; color: var(--steel); }
+.bill-form .btn[type="submit"], .bill-form [data-back] { width: 100%; }
+.bill-form [data-back] { margin-top: 10px; }
+.bills-hero h1 { font-size: var(--t-2xl); max-width: 18ch; }
+.bill-form h2 { font-size: var(--t-xl); margin-bottom: 18px; }
+.bill-form h3 { margin: 22px 0 4px; }
+@media (max-width: 560px) { .bills-hero h1 { font-size: var(--t-xl); } .bills-hero { padding-top: 28px; } }

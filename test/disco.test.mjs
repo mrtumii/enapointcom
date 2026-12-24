@@ -101,7 +101,7 @@ test("no payment page opens when our supplier wallet can't cover the token", asy
 });
 
 test("Disco sales stay off without a fee, without a supplier, and when test and real money would mix", async () => {
-  assert.equal((await discos()).list.length, 12);
+  assert.equal((await discos()).list.length, 10);
   for (const change of [{ DISCO_FEE_NAIRA: "" }, { VTPASS_API_KEY: "" }, { VTPASS_LIVE: "" }, { CONTEXT: "deploy-preview", PAYSTACK_SECRET_KEY: TEST_KEY }]) {
     const before = Object.fromEntries(Object.keys(change).map((k) => [k, process.env[k]]));
     Object.assign(process.env, change);
@@ -190,4 +190,17 @@ test("the VTpass self-test runs on test copies with the sandbox only", async () 
   assert.equal(bought.sale.token, "2636-2054-4059-8275-7802");
   assert.equal((await step(`?step=requery&id=${bought.requestId}`)).ok, true);
   assert.ok(world.calls.every((c) => c.url.startsWith("https://sandbox.vtpass.com/")));
+});
+
+test("the live site sells Aba and Kano only after the owner says a real purchase worked", async () => {
+  const ids = async () => (await discos()).list.map((d) => d.id);
+  assert.equal((await ids()).length, 10);
+  for (const disco of ["aba-electric", "kano-electric"]) {
+    assert.equal((await post(check, { ...purchase, disco })).status, 503);
+    assert.equal((await post(init, { ...purchase, disco })).status, 503);
+  }
+  process.env.DISCO_PROVEN = "kano-electric";
+  assert.ok((await ids()).includes("kano-electric") && !(await ids()).includes("aba-electric"));
+  assert.equal((await post(init, { ...purchase, disco: "kano-electric" })).status, 201);
+  delete process.env.DISCO_PROVEN;
 });

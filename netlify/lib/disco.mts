@@ -32,7 +32,17 @@ export const DISCOS = [
   { id: "yola-electric", name: "Yola Electric (YEDC)" },
   { id: "aba-electric", name: "Aba Power" },
 ];
-export const findDisco = (id: unknown) => DISCOS.find((d) => d.id === id);
+/*
+ * In VTpass's test system on 2026-12-24 every Aba purchase failed and Kano's came back without a token.
+ * The live site doesn't sell these until a real purchase has worked; then the owner adds the id to
+ *   DISCO_PROVEN   for example "kano-electric" or "kano-electric, aba-electric"
+ */
+const UNPROVEN = ["aba-electric", "kano-electric"];
+export const discosOnSale = () => {
+  const proven = (process.env.DISCO_PROVEN || "").split(/[\s,;]+/);
+  return DISCOS.filter((d) => !onLiveSite() || !UNPROVEN.includes(d.id) || proven.includes(d.id));
+};
+export const findDisco = (id: unknown) => discosOnSale().find((d) => d.id === id);
 
 export const MIN_DISCO_NAIRA = 1000;
 export const MAX_DISCO_NAIRA = 200000;

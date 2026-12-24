@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/site.css?v=20261224a">
+<link rel="stylesheet" href="/assets/css/site.css?v=20261224b">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.enapoint.com/#organization","name":"ENA Plus","alternateName":["Ena Plus","Enapoint","ENA Point"],"url":"https://www.enapoint.com/","logo":"https://www.enapoint.com/icon-512.png","email":"info@enapoint.com","telephone":"+1 515 723 9517","address":{"@type":"PostalAddress","streetAddress":"1354 Hancock St, Suite 304","addressLocality":"Quincy","addressRegion":"MA","postalCode":"02169","addressCountry":"US"}},{"@type":"LocalBusiness","@id":"https://www.enapoint.com/#abuja","name":"Enapoint Nigeria","parentOrganization":{"@id":"https://www.enapoint.com/#organization"},"url":"https://www.enapoint.com/contact","image":"https://www.enapoint.com/assets/img/brand/share.jpg","telephone":"+234 817 918 9600","email":"info@enapoint.com","address":{"@type":"PostalAddress","streetAddress":"No. 641 Samuel Jereton Mariere Rd, Apo–Gudu","addressLocality":"Abuja","addressRegion":"FCT","addressCountry":"NG"}},{"@type":"WebSite","@id":"https://www.enapoint.com/#website","name":"ENA Plus","alternateName":"Enapoint","url":"https://www.enapoint.com/","publisher":{"@id":"https://www.enapoint.com/#organization"}}]}</script>
 </head>
 <body class="over">
@@ -35,13 +35,13 @@
 <header class="site-header">
   <div class="wrap bar-in">
     <a class="brand" href="/" aria-label="ENA Plus home"><img src="/assets/img/brand/ena-mark-sm.webp" alt="" width="26" height="27"><span>ENA <b>Plus</b></span></a>
-    <nav class="site-nav" id="site-nav" aria-label="Main"><a href="/products">Energy</a><a href="/meter">Metering</a><a href="/grid">Stations</a><a href="/platform">Platform</a><a href="/about">Company</a><a class="nav-extra" href="/meter#buy">Buy a meter</a><a class="nav-extra" href="/meter#live">Check a meter</a><a class="nav-extra" href="/contact?topic=sales">Get a quote</a></nav>
+    <nav class="site-nav" id="site-nav" aria-label="Main"><a href="/products">Energy</a><a href="/meter">Metering</a><a href="/grid">Stations</a><a href="/platform">Platform</a><a href="/about">Company</a><a class="nav-extra" data-buy-link href="/meter#buy">Buy a meter</a><a class="nav-extra" href="/meter#live">Check a meter</a><a class="nav-extra" href="/contact?topic=sales">Get a quote</a></nav>
     <div class="header-actions">
       <details class="lang-switch" data-lang-switch>
         <summary aria-label="Language"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg><span>EN</span></summary>
         <div class="lang-menu"><a href="/" hreflang="en" lang="en" data-set-lang="en" aria-current="true">English</a><a href="/fr/" hreflang="fr" lang="fr" data-set-lang="fr">Français</a><a href="/ar/" hreflang="ar" lang="ar" data-set-lang="ar">العربية</a></div>
       </details>
-      <a class="link buy" href="/meter#buy">Buy a meter</a>
+      <a class="link buy" data-buy-link href="/meter#buy">Buy a meter</a>
       <a class="link" href="/contact?topic=sales">Get a quote</a>
       <a class="btn join" href="/join">Join the grid</a>
       <button class="nav-toggle" data-nav-toggle type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><span aria-hidden="true"></span></button>
@@ -68,6 +68,7 @@
       <p class="lead">Solar, storage, conversion and prepaid metering. One company, one system, one account.</p>
     </div>
     <div class="bottom">
+      <nav class="sell" data-sell aria-label="Buy electricity and pay bills" hidden><h2>Buy electricity and pay bills</h2><ul><li data-sell-kind="electricity"><a href="/bills#electricity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/></svg>Electricity</a></li><li data-sell-kind="airtime"><a href="/bills#airtime"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 2.5h9v19h-9zM10.8 18.5h2.4"/></svg>Airtime</a></li><li data-sell-kind="data"><a href="/bills#data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-4M9.7 20v-7M14.3 20V9M19 20V4"/></svg>Data</a></li><li data-sell-kind="tv"><a href="/bills#tv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h17V19h-17zM8 3l4 4.5L16 3"/></svg>TV</a></li><li data-sell-kind="internet"><a href="/bills#internet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5a13 13 0 0 1 18 0M6.3 13a8.3 8.3 0 0 1 11.4 0M9.5 16.4a3.8 3.8 0 0 1 5 0M12 19.8v.1"/></svg>Internet</a></li><li data-sell-kind="exam"><a href="/bills#exam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2.5 9 9.5-4.5L21.5 9 12 13.5zM6.5 11v5c3 2.5 8 2.5 11 0v-5"/></svg>Exam PINs</a></li></ul></nav>
       <dl class="specs">
         <div><dd>700+ Wp</dd><dt>Solar modules</dt></div>
         <div><dd>50+ kVA</dd><dt>Hybrid inverters</dt></div>
@@ -234,8 +235,8 @@
     </div>
   </div>
 </footer>
-<script src="/assets/js/i18n.js?v=20261224a"></script>
-<script src="/assets/js/ena.js?v=20261224a"></script>
-<script src="/assets/js/site.js?v=20261224a"></script>
+<script src="/assets/js/i18n.js?v=20261224b"></script>
+<script src="/assets/js/ena.js?v=20261224b"></script>
+<script src="/assets/js/site.js?v=20261224b"></script>
 </body>
 </html>

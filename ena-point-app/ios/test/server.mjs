@@ -9,7 +9,11 @@ import { pathToFileURL } from "node:url";
 import { pg, world } from "../../../test/support/setup.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../..");
-const web = path.resolve(import.meta.dirname, "../web");
+const app = path.resolve(import.meta.dirname, "../web");
+let web = app;
+/** Serves the website's own pages instead of the app's screens. For the preview: ENA_SERVE=site npm run preview */
+export const serveSite = () => { web = path.join(root, "public"); };
+if (process.env.ENA_SERVE === "site") serveSite();
 const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", webp: "image/webp", svg: "image/svg+xml", woff2: "font/woff2" };
 const fake = (kind) => ["sk", kind, "unit"].join("_"); // made up, only shaped like a key
 
@@ -61,7 +65,8 @@ export const server = http.createServer(async (req, res) => {
     }
     res.writeHead(404); return res.end("not found");
   }
-  const file = path.join(web, url.pathname === "/" ? "index.html" : path.normalize(url.pathname));
+  const asked = path.join(web, url.pathname.endsWith("/") ? `${url.pathname}index.html` : path.normalize(url.pathname));
+  const file = web !== app && !path.extname(asked) ? `${asked}.html` : asked; // the website's addresses have no .html
   if (!file.startsWith(web) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { "content-type": TYPES[file.split(".").pop()] ?? "application/octet-stream" });
   const text = fs.readFileSync(file);
