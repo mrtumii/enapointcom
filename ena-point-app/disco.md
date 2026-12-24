@@ -23,17 +23,18 @@ Read from its [help page](https://buypower.freshdesk.com/support/solutions/artic
 
 ## When it can't be delivered (owner, 2026-12-24)
 "Customer money would be in wallet or reverted back to customer if the token wasn't delivered." ENA has no wallet, so the money goes back to the way it was paid. This covers every VTpass service.
+**The owner approves each refund.** When VTpass confirms nothing was sold, the owner gets an email, and the order waits at the top of the staff console, Tokens and bills, with an "Approve refund" button. Nothing is sent back before that. The customer sees that the refund is waiting for approval, and gets an email when it is sent.
 
 | VTpass says | What the site does |
 |---|---|
-| Refused | Tries again after 2, 4, 8 and 16 minutes. After the fifth refusal it asks once more what happened, then refunds |
-| Failed or reversed (016, 040), or never received (015) after 10 minutes | Counts as refused. After more than an hour, refunds instead of trying again |
+| Refused | Tries again after 2, 4, 8 and 16 minutes. After the fifth refusal it asks once more what happened, then asks the owner to approve a refund |
+| Failed or reversed (016, 040), or never received (015) after 10 minutes | Counts as refused. After more than an hour, asks for approval instead of trying again |
 | Nothing, "processing", or an error about our key or address | Never refunds and never buys again. Keeps asking |
 | Delivered without a token | Never refunds. A person checks with VTpass |
 
 - The refund is the whole payment, ENA's fee included. Paystack keeps its own charge, so each one costs ENA that charge ([Paystack](https://support.paystack.com/en/articles/2127106)). The customer has the money in 3 to 10 working days.
 - It is made once: each order has one refund reference, which Paystack accepts only once, and the site asks what was already sent back before it sends anything.
-- Paystack pays refunds from the next payout or the balance. If there is too little, staff get one email, the console shows "Refund: finish it in Paystack", and the site tries again every hour.
+- Paystack pays refunds from the next payout or the balance. If there is too little, staff get one email, the console shows "Refund: finish it in Paystack", and the site tries that approved refund again every hour.
 - If Paystack needs the customer's bank details, or the refund fails, staff finish it in Paystack. The order updates by itself. A refund staff make there also stops the purchase.
 - The Paystack webhook already set up for payments brings the refund news too. Nothing more to switch on.
 

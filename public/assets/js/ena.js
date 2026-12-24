@@ -702,7 +702,7 @@
         return;
       }
       var bought = data.disco || data.bill;
-      if (bought && (bought.state === "refunding" || bought.state === "refunded")) return renderReturned(data, bought);
+      if (bought && ["refund-due", "refunding", "refunded"].indexOf(bought.state) >= 0) return renderReturned(data, bought);
       if (data.disco) return renderDisco(data);
       if (data.bill) return renderBill(data);
       var sent = Boolean(data.token && data.token.status === "delivered");
@@ -765,15 +765,16 @@
 
     // Paid but never delivered: the money goes back the way it came.
     function renderReturned(data, bought) {
-      var sent = bought.state === "refunded";
+      var sent = bought.state === "refunded", due = bought.state === "refund-due";
       if (!sent && waits++ < 6) setTimeout(poll, 10000);
       out.innerHTML =
-        '<div class="badge"><span class="dot"></span>' + (sent ? "Money sent back" : "Sending your money back") + "</div>" +
-        '<p style="margin:18px 0"><b>We couldn\'t deliver this, so ' + (sent ? "we sent back the full amount." : "you get the full amount back.") + "</b></p>" +
+        '<div class="badge"><span class="dot"></span>' + (due ? "Refund waiting for approval" : sent ? "Money sent back" : "Sending your money back") + "</div>" +
+        '<p style="margin:18px 0"><b>We couldn\'t deliver this, so ' + (due ? "the full amount is owed back to you." : sent ? "we sent back the full amount." : "you get the full amount back.") + "</b></p>" +
         '<div class="spec-row"><span class="k">Amount</span><span class="v">' + naira(data.order.amountKobo) + "</span></div>" +
         '<div class="spec-row"><span class="k">Service</span><span class="v">' + escapeHtml(bought.name) + "</span></div>" +
         '<div class="spec-row"><span class="k">Reference</span><span class="v mono">' + escapeHtml(data.order.reference) + "</span></div>" +
-        '<p class="small" style="margin-top:16px">It goes back to the way you paid and can take up to 10 working days to show in your account. You don\'t need to do anything.</p>';
+        '<p class="small" style="margin-top:16px">' + (due ? "Our team has to approve the refund first. We email you when they have. Please don't pay again for this order."
+          : "It goes back to the way you paid and can take up to 10 working days to show in your account. You don't need to do anything.") + "</p>";
     }
 
     function poll() {

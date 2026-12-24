@@ -181,7 +181,7 @@ test("internet and exam PINs show the PIN on the page", opts, async () => {
   }
 });
 
-test("a token that never comes: the page says the money is going back, then that it went", opts, async () => {
+test("a token that never comes: the page says the refund waits for approval, then that it is on its way, then that it went", opts, async () => {
   shopIs({ units: false, disco: true, bills: true });
   const page = await open("/bills");
   await page.getByLabel("Who supplies this meter?").selectOption("ikeja-electric");
@@ -195,11 +195,31 @@ test("a token that never comes: the page says the money is going back, then that
   await page.payNow();
   await page.getByText("Getting your token").waitFor();
   const reference = new URL(page.url()).searchParams.get("reference");
-  const put = (state) => pg.query(`UPDATE orders SET metadata = jsonb_set(metadata, '{disco}', (metadata->'disco') || $2::jsonb) WHERE reference = $1`, [reference, JSON.stringify({ state, refund: "pending", refundTries: 1, checkedAt: new Date().toISOString() })]);
-  await put("refunding");
+  const put = (state) => pg.query(`UPDATE orders SET metadata = jsonb_set(metadata, '{disco}', (metadata->'disco') || $2::jsonb) WHERE reference = $1`, [reference, JSON.stringify({ state, checkedAt: new Date().toISOString() })]);
+  await put("refund-due");
+  await page.reload();
+  await page.getByText("Our team has to approve the refund first").waitFor();
+  await page.shot("money-back");
+  await fits(page);
+  // The owner approves it on the staff page.
+  process.env.ENA_ADMIN_PASSWORD = "unit";
+  const desk = await open("/dashboard", { width: 1280, height: 800 });
+  await desk.locator('input[type="password"]').fill("unit");
+  await desk.keyboard.press("Enter");
+  await desk.locator('[data-tab="discos"]').click();
+  let question = "";
+  desk.once("dialog", (d) => { question = d.message(); return d.dismiss(); });
+  await desk.press1("Approve refund");
+  assert.match(question, /₦5,100/);
+  assert.equal(world.refunds.length, 0, "saying no sends nothing");
+  await desk.shot("staff-approve-refund");
+  desk.once("dialog", (d) => d.accept());
+  await desk.press1("Approve refund");
+  await desk.getByText("Approved. The money is going back").waitFor();
+  await desk.getByText("Sending the money back", { exact: true }).waitFor();
+  assert.deepEqual(world.refunds.map((r) => r.amount), [510000]);
   await page.reload();
   await page.getByText("you get the full amount back").waitFor();
-  await page.shot("money-back");
   await fits(page);
   await put("refunded");
   await page.reload();

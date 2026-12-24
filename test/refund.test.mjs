@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { pg, world } from "./support/setup.mjs";
 
 // The owner's rule, 2026-12-24: money for something that wasn't delivered goes back to the customer.
-// It moves only once VTpass confirms that nothing was sold, and never twice.
+// It moves only once VTpass confirms that nothing was sold and the owner approves it, and never twice.
 
 const LIVE_KEY = ["sk", "live", "unit"].join("_"); // made up
 const load = async (name) => (await import(`../netlify/functions/${name}.mts`)).default;
@@ -40,6 +40,7 @@ const later = async (ref, minutes) => {
   await pg.query(`UPDATE orders SET metadata = jsonb_set(jsonb_set(metadata, '{disco,checkedAt}', to_jsonb($2::text)), '{disco,startedAt}', to_jsonb($2::text)) WHERE reference = $1`, [ref, at]);
   await supplyWaiting();
 };
+const approve = async (ref, signedIn = true) => (await admin(new Request("https://www.enapoint.com/api/admin/disco", { method: "POST", body: JSON.stringify({ reference: ref, action: "approve-refund" }), headers: signedIn ? { cookie: sessionCookie().split(";")[0] } : {} }))).json();
 const giveUp = async (ref) => { for (let i = 0; i < 4; i++) await later(ref, 20); };
 const bought = () => world.calls.filter((c) => c.url.endsWith("/api/pay")).length;
 const asked = () => world.calls.filter((c) => c.url.endsWith("/refund")).map((c) => JSON.parse(c.body));
@@ -51,12 +52,19 @@ test("a token that can't be bought: the whole payment, fee included, goes back o
   assert.equal(await state(ref), "queued");
   assert.equal(asked().length, 0, "the first refusal is tried again, not refunded");
   await giveUp(ref);
+  await later(ref, 600);
+  assert.equal(await state(ref), "refund-due");
+  assert.deepEqual([asked().length, mail("info@enapoint.com", /Approve a refund/), mail("buyer@example.com", /couldn't deliver/), mail("buyer@example.com", /money is coming back/)], [0, 1, 1, 0], "nothing moves without approval");
+  await approve(ref, false);
+  assert.equal(await state(ref), "refund-due", "approving needs a sign-in");
+  assert.equal((await staff()).orders[0].state, "refund-due");
+  await Promise.all([approve(ref), approve(ref)]);
   assert.equal(await state(ref), "refunding");
   assert.deepEqual(asked().map((r) => [r.amount, r.reference, r.transaction]), [[510000, `${ref}-BACK`, "1000"]]);
   assert.equal(mail("buyer@example.com", /money is coming back/), 1);
   world.vtpass.answer = "delivered";
   const before = bought();
-  await Promise.all([later(ref, 40), later(ref, 40), staff(ref), pay(ref)]);
+  await Promise.all([later(ref, 40), later(ref, 40), staff(ref), approve(ref), pay(ref)]);
   world.refunds[0].status = "processed";
   await Promise.all([event("refund.processed", { transaction_reference: ref }), event("refund.processed", { transaction_reference: ref })]);
   assert.equal(await state(ref), "refunded");
@@ -70,6 +78,7 @@ test("a bill is refunded the same way", async () => {
   // The pretend VTpass sells airtime unless it is told to refuse.
   await pay(reference);
   await giveUp(reference);
+  await approve(reference);
   assert.equal(await state(reference), "refunding");
   assert.equal(world.refunds[0].amount, 50000);
 });
@@ -83,9 +92,12 @@ test("no refund while nobody knows whether it was sold, and one as soon as VTpas
   await later(ref, 600);
   assert.equal((await staff(ref)).ok, false);
   assert.equal(asked().length, 0);
+  assert.equal((await approve(ref)).ok, false, "an unclear order can't be approved");
+  assert.equal(asked().length, 0);
   world.vtpass.requery = "016";
   await later(ref, 600);
-  assert.equal(await state(ref), "refunding");
+  assert.equal(await state(ref), "refund-due");
+  await approve(ref);
   assert.deepEqual([bought(), asked().length], [1, 1]);
 });
 
@@ -125,6 +137,7 @@ test("a refund whose answer is lost is looked up, not sent again", async () => {
   world.refundAnswer = "lost";
   const ref = await token();
   await giveUp(ref);
+  await approve(ref);
   assert.equal(mail("buyer@example.com", /money is coming back/), 0, "not promised before Paystack has it");
   world.refundAnswer = "pending";
   await later(ref, 10);
@@ -135,6 +148,7 @@ test("Paystack's balance is too low: staff hear once, and the refund goes out wh
   world.refundAnswer = "low balance";
   const ref = await token();
   await giveUp(ref);
+  await approve(ref);
   await later(ref, 70);
   await later(ref, 70);
   assert.equal(mail("info@enapoint.com", /Refund needs a person/), 1);
@@ -147,6 +161,7 @@ test("Paystack's balance is too low: staff hear once, and the refund goes out wh
 test("a refund that Paystack can't finish goes to staff and isn't repeated by itself", async () => {
   const ref = await token();
   await giveUp(ref);
+  await approve(ref);
   world.refunds[0].status = "failed";
   await event("refund.failed", { transaction_reference: ref });
   await later(ref, 90);
@@ -177,4 +192,22 @@ test("a refund notice without Paystack's signature, or with no refund behind it,
   assert.equal(res.status, 401);
   await event("refund.processed", { transaction_reference: ref });
   assert.equal(await state(ref), "queued");
+});
+
+test("a token found while the refund waited is delivered, and approving sends no money", async () => {
+  const ref = await token();
+  await giveUp(ref);
+  world.vtpass.sold = new Proxy({}, { get: () => ({ serviceID: "abuja-electric" }) });
+  await approve(ref);
+  assert.equal(await state(ref), "delivered");
+  assert.equal(asked().length, 0);
+});
+
+test("a refund the owner makes in Paystack also closes one that waits for approval", async () => {
+  const ref = await token();
+  await giveUp(ref);
+  world.refunds.push({ id: 9, transaction: 1000, amount: 510000, status: "processed" });
+  await event("refund.processed", { transaction_reference: ref });
+  await approve(ref);
+  assert.deepEqual([await state(ref), asked().length], ["refunded", 0]);
 });

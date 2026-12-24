@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions";
 import { guardAdmin } from "../lib/auth.mts";
 import { billFees } from "../lib/bills.mts";
-import { accountOf, discoEnabled, discoFee, recheck, refundWantsStaff, supplyOf } from "../lib/disco.mts";
+import { accountOf, approveRefund, discoEnabled, discoFee, recheck, refundWantsStaff, supplyOf } from "../lib/disco.mts";
 import { db, fail, json, readBody, text } from "../lib/http.mts";
 import type { OrderRow } from "../lib/payments.mts";
 import { isPaystackTestKey, paystackSecret } from "../lib/paystack.mts";
@@ -11,7 +11,8 @@ const REPLIES = {
   delivered: "It has been delivered.",
   trying: "Nothing was sold the last time, so the site is trying again.",
   unknown: "VTpass still can't say whether it sold this. Contact VTpass with the request number in the email before doing anything else.",
-  refunding: "Nothing was sold and the customer's money is going back, so it won't be bought again.",
+  "refund-due": "Nothing was sold. The refund is waiting for you to approve it.",
+  refunding: "Approved. The money is going back to the customer through Paystack.",
   refused: "The supplier is off, or this order was paid in the other mode (test or real), so nothing was done.",
 };
 
@@ -23,11 +24,13 @@ export default async (req: Request) => {
   const sql = db().sql;
 
   if (req.method === "POST") {
-    const ref = text((await readBody(req))?.reference, 40);
+    const body = await readBody(req);
+    const ref = text(body?.reference, 40);
     const [order] = await sql<OrderRow>`SELECT * FROM orders WHERE reference = ${ref} AND purpose IN ('disco-token', 'bill') LIMIT 1`;
     if (!order) return fail("We couldn't find that order.", 404);
-    const result = await recheck(order);
-    return json({ ok: result === "delivered" || result === "trying", reply: REPLIES[result] });
+    const refund = body?.action === "approve-refund";
+    const result = refund ? await approveRefund(order) : await recheck(order);
+    return json({ ok: result === "delivered" || result === (refund ? "refunding" : "trying"), reply: REPLIES[result] });
   }
 
   const fee = discoFee(), fees = billFees();
@@ -38,7 +41,7 @@ export default async (req: Request) => {
   const matching = paystack && connected && vtpassLive() === !isPaystackTestKey();
   const orders = await sql<OrderRow>`
     SELECT * FROM orders WHERE purpose IN ('disco-token', 'bill') AND status = 'paid'
-    ORDER BY (metadata->'disco'->>'state' = 'stuck' OR (metadata->'disco'->>'state' = 'refunding' AND metadata->'disco'->>'refund' IN ('blocked', 'failed', 'needs-attention'))) DESC, paid_at DESC LIMIT 50`;
+    ORDER BY (metadata->'disco'->>'state' IN ('stuck', 'refund-due') OR (metadata->'disco'->>'state' = 'refunding' AND metadata->'disco'->>'refund' IN ('blocked', 'failed', 'needs-attention'))) DESC, paid_at DESC LIMIT 50`;
 
   return json({
     on: discoEnabled(),

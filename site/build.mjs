@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pagesDir = path.join(root, "site", "pages");
 const out = process.env.ENA_SITE_OUT || path.join(root, "public");
-const V = "20261224c";
+const V = "20261224d";
 const SITE = "https://www.enapoint.com";
 
 // What the pages may promise today: see site/settings.json. ENA_SITE_SETTINGS and

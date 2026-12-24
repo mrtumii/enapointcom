@@ -54,6 +54,7 @@ test("a bill is never shown as delivered before it is", () => {
   assert.equal(orderState({ status: "paid", bill: { ...bill, state: "stuck" } }).label, "Being checked");
   assert.equal(orderState({ status: "paid", bill: { ...bill, state: "delivered" } }).title, "Airtime sent");
   for (const kind of ["bill", "disco"]) {
+    assert.match(orderState({ status: "paid", [kind]: { state: "refund-due" } }).title, /waiting for approval/);
     assert.equal(orderState({ status: "paid", [kind]: { state: "refunding" } }).label, "Money coming back");
     assert.equal(orderState({ status: "paid", [kind]: { state: "refunded" } }).label, "Money sent back");
   }

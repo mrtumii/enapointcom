@@ -508,14 +508,27 @@
           d.checks.map(function (c) {
             return '<div class="spec-row"><span class="k">' + esc(c.name) + '</span><span class="v">' + (c.ok ? "" : '<span class="tag warn">To do</span> ') + esc(c.detail) + "</span></div>";
           }).join("");
-        var label = { queued: "Trying again", buying: "Waiting for VTpass", delivered: "Delivered", stuck: "Needs a person", refunding: "Sending the money back", refunded: "Money sent back", "refund-help": "Refund: finish it in Paystack" };
+        var label = { queued: "Trying again", buying: "Waiting for VTpass", delivered: "Delivered", stuck: "Needs a person", "refund-due": "Refund: needs your approval", refunding: "Sending the money back", refunded: "Money sent back", "refund-help": "Refund: finish it in Paystack" };
         document.querySelector("[data-disco-orders]").innerHTML = d.orders.length
           ? d.orders.map(function (o) {
               return "<tr><td>" + when(o.paidAt) + '</td><td><b class="mono">' + esc(o.reference) + '</b><br><span class="small">' + esc(o.email) + '</span></td><td class="mono">' + esc(o.meterNumber) + '<br><span class="small">' + esc(o.disco) + '</span></td><td class="num">' + naira(o.amountKobo) +
                 '</td><td><span class="tag ' + (o.state === "delivered" || o.state === "refunded" ? "ok" : "warn") + '">' + esc(label[o.state] || o.state) + "</span></td><td>" +
-                (o.state === "stuck" ? '<button class="btn ghost tiny-btn" type="button" data-recheck="' + esc(o.reference) + '">Check and try again</button>' : "") + "</td></tr>";
+                (o.state === "stuck" ? '<button class="btn ghost tiny-btn" type="button" data-recheck="' + esc(o.reference) + '">Check and try again</button>' : "") +
+                (o.state === "refund-due" ? '<button class="btn tiny-btn" type="button" data-approve="' + esc(o.reference) + '" data-amount="' + esc(naira(o.amountKobo)) + '">Approve refund</button>' : "") + "</td></tr>";
             }).join("")
           : '<tr><td colspan="6" class="small">No paid orders yet.</td></tr>';
+        document.querySelectorAll("[data-approve]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            var ref = button.getAttribute("data-approve");
+            if (!window.confirm("Send " + button.getAttribute("data-amount") + " back to the customer for " + ref + "? This can't be undone.")) return;
+            button.disabled = true;
+            var msg = document.querySelector("[data-disco-msg]");
+            setMessage(msg, "Sending the refund to Paystack…", "");
+            api("/api/admin/disco", { method: "POST", body: { reference: ref, action: "approve-refund" } })
+              .then(function (r) { setMessage(msg, r.reply, r.ok ? "good" : "bad"); load("discos", true); })
+              .catch(function (err) { button.disabled = false; setMessage(msg, err.message, "bad"); });
+          });
+        });
         document.querySelectorAll("[data-recheck]").forEach(function (button) {
           button.addEventListener("click", function () {
             button.disabled = true;

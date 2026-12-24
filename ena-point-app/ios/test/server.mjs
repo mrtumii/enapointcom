@@ -58,9 +58,9 @@ export const server = http.createServer(async (req, res) => {
       const m = r.re.exec(url.pathname);
       if (!m || (r.methods && !r.methods.includes(req.method))) continue;
       const chunks = []; for await (const c of req) chunks.push(c);
-      const answer = await r.fn(new Request(url, { method: req.method, headers: { "content-type": "application/json" }, body: chunks.length ? Buffer.concat(chunks) : undefined }),
+      const answer = await r.fn(new Request(url, { method: req.method, headers: { "content-type": "application/json", cookie: req.headers.cookie ?? "" }, body: chunks.length ? Buffer.concat(chunks) : undefined }),
         { params: Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])])), geo: { country: { code: "NG" } } });
-      res.writeHead(answer.status, { "content-type": "application/json" });
+      res.writeHead(answer.status, { "content-type": "application/json", ...(answer.headers.get("set-cookie") ? { "set-cookie": answer.headers.get("set-cookie") } : {}) });
       return res.end(await answer.text());
     }
     res.writeHead(404); return res.end("not found");

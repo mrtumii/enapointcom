@@ -12,7 +12,7 @@ export default async (req: Request) => {
     sql<Record<string, number>>`
       SELECT
         (SELECT COALESCE(SUM(amount_kobo), 0)::bigint FROM orders WHERE status = 'paid'
-          AND COALESCE(metadata->'disco'->>'state', '') NOT IN ('refunding', 'refunded')) AS gross_kobo,
+          AND COALESCE(metadata->'disco'->>'state', '') NOT IN ('refund-due', 'refunding', 'refunded')) AS gross_kobo,
         (SELECT COALESCE(SUM(units_kwh_milli), 0)::bigint FROM vend_tokens) AS units,
         (SELECT COUNT(*)::int FROM orders WHERE status = 'pending') AS orders_pending,
         (SELECT COUNT(*)::int FROM devices WHERE status = 'online') AS devices_online,

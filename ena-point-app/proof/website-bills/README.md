@@ -11,7 +11,7 @@ Run with `npm test` in `ena-point-app/ios` (`site-bills.test.mjs`). The website'
 | Data: plan found, Back keeps what was typed, charged at the plan's price | Pass |
 | TV: name shown, renewed at its own price | Pass |
 | Spectranet and WAEC PINs shown | Pass |
-| Never delivered: the page says the money is going back, then that it went | Pass |
+| Never delivered: the page says the refund waits for approval, then that it is on its way, then that it went | Pass |
 | Aba and Kano refused on the live site until `DISCO_PROVEN` names them | Pass |
 
 Not tested here: real Paystack, a real phone, slow 3G.
