@@ -9,7 +9,11 @@ import { onLiveSite } from "./shop.mts";
  * Webhook URL to set in the Paystack dashboard: https://www.enapoint.com/api/payments/webhook
  */
 
-const rawKey = () => (process.env.PAYSTACK_SECRET_KEY || "").trim();
+// Only a secret key counts, so a public key or a signing secret saved here by mistake switches nothing on.
+const rawKey = () => {
+  const key = (process.env.PAYSTACK_SECRET_KEY || "").trim();
+  return /^sk_(live|test)_/.test(key) ? key : "";
+};
 export const isPaystackTestKey = () => rawKey().startsWith("sk_test_");
 
 // As with Stripe: a live key works only on the live site, a test key only elsewhere.
