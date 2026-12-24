@@ -46,8 +46,10 @@ Try these after any change that touches them.
 If we already know we can't deliver, we refuse **before** the payment page opens.
 
 **When a token or unit is never delivered** (owner, 2026-12-24): the customer's money is returned to them or kept for them in a wallet. ENA has no wallet today, so it is **returned the way they paid**.
-- First ask the supplier, and refund only when it confirms nothing was sold. Otherwise the customer could get both.
-- The owner makes the refund in Paystack or Stripe. Agents never do.
+- Refund only when the supplier confirms nothing was sold. Otherwise the customer could get both. No answer means keep asking, never refund.
+- **Disco tokens and bills:** PR 35 makes the site refund through Paystack by itself, the whole payment, once. Until it is live, nothing refunds by itself. The owner steps in when Paystack can't finish one.
+- **Units for ENA meters:** the owner makes the refund in Paystack or Stripe.
+- Agents never refund by hand.
 - If a wallet is ever built, the customer chooses it, and can withdraw the money to a bank at any time.
 - This is for undelivered electricity and bills. Products are still replaced, not refunded.
 
@@ -94,6 +96,6 @@ Store rules change. Read the current [App Review Guidelines](https://developer.a
 - [ ] After release: buy one real item and check that it settles. A green test isn't a sale
 
 ## 9. Not decided
-- `[ASK OWNER: does a refund for an undelivered token include our fee? Suggested: yes, the full amount]`
+- `[ASK OWNER: confirm that the site refunds undelivered tokens and bills by itself, our fee included]`
 - `[ASK OWNER: support hours and WhatsApp number]`
 - `[ASK OWNER: warranty for everything except batteries (5 years)]`

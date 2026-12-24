@@ -37,7 +37,7 @@ Owner and approver: Yusuf Tumi Abubakar. Agents draft; the owner approves.
 4. One Paystack reference = one meter credit or one order. Store every reference with a unique constraint; refuse duplicates. Paystack retries webhooks for up to 72 hours in live mode.
 5. Real money is taken for units only when the site can deliver them (`topupProvider`). Never weaken that check. Units come from the meter's own tariff and are shown to the customer before payment.
 6. A top-up shows as delivered only after the meter backend accepts it. Until then the customer sees "Waiting" and the reference.
-7. Units that can't be delivered stay queued for staff and are never sent twice. If they never can be, the money goes back to the customer (owner, 2026-12-24): the owner refunds it, once the supplier confirms nothing was sold. If a wallet is ever built, customers must be able to withdraw from it (complaint 5).
+7. Units that can't be delivered stay queued for staff and are never sent twice. `[ASK OWNER: refund to the bank, or an ENA wallet?]` If a wallet is ever built, customers must be able to withdraw from it (complaint 5).
 8. Products: no refunds, only replacement (owner's policy). Delivery is quoted separately and paid by the customer.
 9. Disco tokens: sold only when `discoEnabled()` says so (a supplier, a fee set by the owner, and test or live on both sides). A purchase whose result is unknown is asked about, never sent again. See `disco.md`.
 10. Prices are in naira or US dollars and include Nigerian VAT.

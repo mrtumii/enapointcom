@@ -31,6 +31,7 @@ To report a problem: info@enapoint.com.
 - A Paystack order is never closed because Paystack says "abandoned" or "failed": the same reference can still be paid.
 - When we can't check a payment, answer the webhook with an error so the provider tries again.
 - **Test and real never mix.** Live Paystack, VTpass and shop Stripe keys work only on the live site, test keys only elsewhere, and an order paid with test money never gets a real token. Founding 50 uses its own Stripe key without this check, so set only a test key outside Production.
+- **A refund is money leaving, so it has the same care as a payment:** only after the supplier confirms nothing was sold, never more than was paid, and once. Each order has one refund reference, and an order being refunded can't be bought again. (Automatic for tokens and bills with PR 35.)
 - Amounts are whole numbers of kobo or cents.
 
 ## 4. Who can do what

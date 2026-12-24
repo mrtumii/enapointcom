@@ -44,4 +44,4 @@ NERC's May 2025 guidelines let Discos collect only through providers with a CBN 
 5. Open the staff console, Disco tokens. Every line should be ready and it should say "On, real money". The same page shows the wallet and any order that needs a person.
 6. Buy one ₦1,000 token for your own meter before telling anyone.
 
-**When a token can never be supplied** (owner, 2026-12-24): the money goes back to the customer, or into a wallet if ENA ever has one. Until then the owner refunds it in Paystack, after VTpass confirms nothing was sold.
+`[ASK OWNER: what happens to the money when a token can never be supplied: back to the bank, or something else?]`
