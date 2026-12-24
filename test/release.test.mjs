@@ -5,7 +5,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { risk } from "../scripts/risk.mjs";
 import { checkSite } from "../scripts/check-live.mjs";
 
@@ -105,4 +105,19 @@ test("no form of a secret key gets past the scan", () => {
     ["i.txt", Buffer.from(`${pem}\n${body}`).toString("base64")], ["j.p12", "\0\x01"], ["k.jks", "\0\x01"],
   ]) assert.equal(scan(name, text), 1, name);
   assert.equal(scan("ok.sh", `echo '${pem}'; echo "$KEY"; VTPASS_API_KEY=your-key; sk_live_...`), 0);
+});
+
+test("the website runs on your own machine, up to a paid order", async () => {
+  const child = spawn(process.execPath, ["--no-warnings", path.join(root, "scripts/try-site.mjs"), "0"], { stdio: ["ignore", "pipe", "inherit"] });
+  try {
+    const base = String(await new Promise((r) => child.stdout.once("data", r))).trim();
+    const order = await fetch(`${base}/api/shop/checkout`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ product: "battery-1kwh", quantity: 1, currency: "NGN", name: "Ada", email: "ada@example.com", phone: "08012345678", address: "1 Test Street", state: "FCT" }) }).then((r) => r.json());
+    assert.match(order.url, /^http:\/\/localhost:\d+\/try\/pay\/SHOP-/);
+    const back = await fetch(`${order.url}?as=success`);
+    assert.match(back.url, /\/shop\/thank-you\?reference=SHOP-/);
+    assert.match(await back.text(), /data-shop-result/);
+    assert.equal((await fetch(`${base}/try/retry`)).status, 200);
+    await fetch(`${base}/try/set?sell=none`);
+    assert.equal((await fetch(`${base}/api/shop`).then((r) => r.json())).checkout, false);
+  } finally { child.kill(); }
 });

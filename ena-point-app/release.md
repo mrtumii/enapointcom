@@ -4,7 +4,7 @@ Layers, not one gate. Each catches what the one before missed, and going back is
 
 | Layer | What happens | Who |
 |---|---|---|
-| 1. Verification | The change is run and its proof shown (table below). The tester tries to break it | Claude, before the pull request |
+| 1. Verification | `/verify`: the change is built, run and attacked, and its proof shown (table below) | Claude, before the pull request |
 | 2. AI review | A reviewer with fresh context reads the diff, following `REVIEW.md` (`/code-review`) | Claude, before the owner is asked |
 | 3. Security review | The same, for security only (`/security-review`). Always when the risk is high | Claude, separately from layer 2 |
 | 4. Required checks | `check.yml`: types, packaging, secrets, payment tests, app screens, meter service. The iPhone and Android builds run too when the app changes | GitHub, on every pull request |

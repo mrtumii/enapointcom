@@ -78,9 +78,10 @@ CLAUDE.md                 the short version; loads this file
 REVIEW.md                 what a reviewer looks for
 .mcp.json                 tools: Playwright, Paystack (test keys only)
 .claude/agents/           the six agents
+.claude/skills/verify/    how to run a change and try to break it
 netlify/, site/, public/  the website and checkout
 test/                     payment and release tests
-scripts/                  release checks: risk, live site
+scripts/                  release checks (risk, live site), and try-site.mjs: the website on your own machine
 ena-point-app/
   AGENTS.md               this file
   facts.md                checked facts about ENA
