@@ -117,6 +117,7 @@ test("the website runs on your own machine, up to a paid order", async () => {
     assert.match(back.url, /\/shop\/thank-you\?reference=SHOP-/);
     assert.match(await back.text(), /data-shop-result/);
     assert.equal((await fetch(`${base}/try/retry`)).status, 200);
+    assert.equal((await fetch(`${base}/%E0`)).status, 400);
     await fetch(`${base}/try/set?sell=none`);
     assert.equal((await fetch(`${base}/api/shop`).then((r) => r.json())).checkout, false);
   } finally { child.kill(); }

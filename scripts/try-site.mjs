@@ -1,7 +1,9 @@
 // The website on your own machine, with its real server code, to use and try to break.
 //   node --no-warnings scripts/try-site.mjs [port]      then open http://localhost:4600
-// Paystack, Stripe, VTpass, email and the meters are stand-ins (test/support/setup.mjs), so no real key, money or
+// Paystack, VTpass, email and the meters are stand-ins (test/support/setup.mjs), so no real key, money or
 // meter is involved. The database lives in memory and starts empty each time.
+//
+// Not here, only in `npm test`: dollar payments through Stripe, and webhooks (late, twice or with a wrong signature).
 //
 // Paying opens a pretend payment page. To make something go wrong, open one of these, and again with the
 // normal value to put it right:
@@ -9,6 +11,7 @@
 //   /try/set?paystack=down | up     /try/set?meters=down | up
 //   /try/set?sell=units | disco | bills | products | none    what is switched on (bills only if this version sells them)
 //   /try/retry                      does what the live site does every 2 minutes: tries waiting orders again
+//                                   (a lost answer is asked about after 10 seconds, a refused purchase after 2 minutes)
 //   /try/log                        every call the site made to a supplier, without what was in it
 import fs from "node:fs";
 import http from "node:http";
@@ -65,6 +68,7 @@ async function control(url, res) {
 
 const site = http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
+  try { decodeURIComponent(url.pathname); } catch { res.writeHead(400); return res.end("Bad address"); } // an odd address must not stop this server
   if (url.pathname.startsWith("/try/")) return control(url, res).catch((e) => { res.writeHead(500); res.end(String(e)); });
   if (url.pathname.startsWith("/api/")) {
     const end = res.end.bind(res);

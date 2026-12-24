@@ -7,7 +7,7 @@ Layers, not one gate. Each catches what the one before missed, and going back is
 | 1. Verification | `/verify`: the change is built, run and attacked, and its proof shown (table below) | Claude, before the pull request |
 | 2. AI review | A reviewer with fresh context reads the diff, following `REVIEW.md` (`/code-review`) | Claude, before the owner is asked |
 | 3. Security review | The same, for security only (`/security-review`). Always when the risk is high | Claude, separately from layer 2 |
-| 4. Required checks | `check.yml`: types, packaging, secrets, payment tests, app screens, meter service. The iPhone and Android builds run too when the app changes | GitHub, on every pull request |
+| 4. Required checks | `check.yml`: types (once pull request 35 is in), packaging, secrets, payment tests, app screens, meter service. The iPhone and Android builds run too when the app changes | GitHub, on every pull request |
 | 5. Approval | The owner merges. The "Risk" line in the list of checks says how closely to look | Owner |
 | 6. After the merge | `after-merge.yml` tests main again, waits for Netlify, then checks the live site. Anything new that sells starts switched off | GitHub, then the owner |
 | Underneath | Publish the last good version | Owner, in seconds |

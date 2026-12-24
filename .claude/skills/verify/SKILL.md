@@ -13,7 +13,7 @@ Run everything from the top of the repository. Never on www.enapoint.com, and ne
    - Meter service: `npm test` in `services/ena-meter-backend`. Its meter is simulated.
 3. **Try to break it.** First list the ways this change could leave a customer paid but with nothing, charged twice, or told something untrue. Then try each one, and these:
    - Odd or huge input: letters in a meter number, ₦0, minus one, ₦999,999,999, an emoji, a very long name
-   - The same thing twice: double tap on Pay, reload the result page, the same payment reported twice
+   - The same thing twice: double tap on Pay, reload the result page. A webhook sent twice, late or forged is tried in `npm test` only
    - Stopping halfway: leave the payment page, press Back, close the page and come back
    - Something else failing: card declined, `supplier=timeout`, `supplier=refused`, `paystack=down`, `meters=down`
    - The switch off: `sell=none` and `sell=products`. Nothing offers what isn't on sale
