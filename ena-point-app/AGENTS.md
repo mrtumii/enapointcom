@@ -6,6 +6,7 @@ Payments: Paystack for naira, Stripe for US dollars. Source of truth for facts: 
 Owner and approver: Yusuf Tumi Abubakar. Agents draft; the owner approves.
 
 ## 1. Read these before you start
+- `docs/` at the top of the repository: the rules for the website and both apps. Read the one your change touches: `PRODUCT.md` (promises, journeys, stores), `DESIGN.md` (look, words, screens), `SECURITY.md` (money, access, keys), `DATA.md` (what we store and who gets it). Update it in the same pull request when your change makes it wrong.
 - `facts.md`: company, products, contacts, policies. Never state a fact that isn't there or on enapoint.com. If a fact is missing, write `[ASK OWNER: ...]` and stop that part.
 - `complaints.md`: the top 5 customer complaints. Every screen, test, store line and video hook must answer one of them.
 - `formats.md`: content formats that have worked.
