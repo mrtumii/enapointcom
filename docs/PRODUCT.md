@@ -49,7 +49,7 @@ If we already know we can't deliver, we refuse **before** the payment page opens
 - Refund only when the supplier confirms nothing was sold. Otherwise the customer could get both. No answer means keep asking, never refund.
 - **The owner approves each refund before any money leaves** (owner, 2026-12-24). No refund goes out by itself.
 - The refund is the whole payment, our fee included, and is made once.
-- **Disco tokens and bills:** PR 35 brings the approval step. Until it is live, and always for ENA meter units, the owner makes the refund in Paystack or Stripe.
+- **Disco tokens and bills:** PR 35 brings the approval step: "Approve refund" in the staff console, under Tokens and bills. The customer sees "Your refund is waiting for approval". Until it is live, and always for ENA meter units, the owner makes the refund in Paystack or Stripe.
 - While a refund waits for approval, the customer sees that nothing was delivered and that their money is safe. Never say "refunded" before it has been sent.
 - Agents never approve or make a refund.
 - If a wallet is ever built, the customer chooses it, and can withdraw the money to a bank at any time.

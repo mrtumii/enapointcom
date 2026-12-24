@@ -39,7 +39,7 @@ To report a problem: info@enapoint.com.
 |---|---|---|
 | Customer | No login; holds the order reference | See that order's status, amount, meter number and token; ask for help |
 | Anyone with a meter number | None | See its status, tariff, balance, use and last report. **Never** the owner's contact details; part of the name only before a payment |
-| Staff | Console password, then a signed cookie for 12 hours that page scripts can't read | Everything in the console |
+| Staff | Console password, then a signed cookie for 12 hours that page scripts can't read | Everything in the console, and with PR 35 approving refunds. So the password can move money: only the owner, or someone the owner trusts with refunds, should have it |
 | Partner | API key with "read" or "write", which can be cancelled | Meters, units sold and readings. Not messages, applications or keys |
 | Meter gateway | Its own MQTT login | Its own meters only |
 | Agents (Claude) | Test keys at most | Draft. Never merge, publish, refund, message customers or change live settings |

@@ -45,7 +45,7 @@ What customers are told is on <https://www.enapoint.com/privacy>. **If this file
 - **Money is whole kobo or cents**, energy is whole thousandths of a kWh. No decimals in the website's database.
 - `orders.reference` is unique, and an order has at most one row in `vend_tokens`. Never remove these limits.
 - An order moves `pending` → `processing` (sometimes) → `paid`, or to `failed` or `expired`. Nothing moves back from `paid`.
-- A Disco order also moves `queued` → `buying` → `delivered`, or `stuck` when a person must look. PR 35 adds states for money going back; a refund starts only after the owner approves it.
+- A Disco order also moves `queued` → `buying` → `delivered`, or `stuck` when a person must look. With PR 35, money going back moves `refund-due` (waiting for approval) → `refunding` → `refunded`.
 - **Paid and delivered are two different facts.** Never use one to guess the other.
 - For ENA meters on the meter service, **its** balance is the true one. The website's copy is only for display.
 - In the meter service, every change of credit is a line in `ledger`. Never set a balance directly.
