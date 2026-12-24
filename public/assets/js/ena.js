@@ -680,6 +680,7 @@
         return;
       }
       if (data.disco) return renderDisco(data);
+      if (data.bill) return renderBill(data);
       var sent = Boolean(data.token && data.token.status === "delivered");
       // The meter can take a few seconds to accept the units, so look again for a while.
       if (!sent && waits++ < 6) setTimeout(poll, 4000);
@@ -694,6 +695,22 @@
         '<p class="small" style="margin-top:16px">' + (sent
           ? "Keep this reference in case you need help."
           : "Your payment is safe, but the units haven't reached your meter yet. Our team will credit it. For help, email info@enapoint.com with this reference.") + "</p>";
+    }
+
+    // Airtime, data, TV, internet and exam PINs, bought in the app.
+    function renderBill(data) {
+      var b = data.bill;
+      var done = b.state === "delivered";
+      var line = function (k, v, mono) { return v ? '<div class="spec-row"><span class="k">' + k + '</span><span class="v' + (mono ? " mono" : "") + '">' + escapeHtml(v) + "</span></div>" : ""; };
+      if (!done && b.state !== "stuck" && waits++ < 60) setTimeout(poll, 5000);
+      out.innerHTML =
+        '<div class="badge"><span class="dot"></span>Payment confirmed</div>' +
+        '<p style="margin:18px 0"><b>' + (done ? (b.pins.length ? "Your PIN is ready." : "Done. Your purchase is confirmed.") : b.state === "stuck" ? "Our team is checking this order." : '<span class="spinner"></span> Waiting for ' + escapeHtml(b.name) + "…") + "</b></p>" +
+        b.pins.map(function (p) { return line("PIN", p.pin, true) + line("Serial number", p.serial, true); }).join("") +
+        line("Service", b.name) + line("Plan", b.plan) + line("For", b.account, true) + line("Reference", data.order.reference, true) +
+        '<div class="spec-row"><span class="k">Paid</span><span class="v">' + naira(data.order.amountKobo) + "</span></div>" +
+        '<p class="small" style="margin-top:16px">' + (done ? "We also sent this to your email. If you paid in the ENA Point app, you can go back to it now."
+          : "Your payment is safe and you don't need to pay again. We email you as soon as this is finished.") + "</p>";
     }
 
     // A Disco purchase: the token is the thing the customer came for, so it goes first.

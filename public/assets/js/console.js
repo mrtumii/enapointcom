@@ -515,7 +515,7 @@
                 '</td><td><span class="tag ' + (o.state === "delivered" ? "ok" : "warn") + '">' + esc(label[o.state] || o.state) + "</span></td><td>" +
                 (o.state === "stuck" ? '<button class="btn ghost tiny-btn" type="button" data-recheck="' + esc(o.reference) + '">Check and try again</button>' : "") + "</td></tr>";
             }).join("")
-          : '<tr><td colspan="6" class="small">No paid Disco orders yet.</td></tr>';
+          : '<tr><td colspan="6" class="small">No paid orders yet.</td></tr>';
         document.querySelectorAll("[data-recheck]").forEach(function (button) {
           button.addEventListener("click", function () {
             button.disabled = true;

@@ -27,18 +27,30 @@ export const LOW_KWH = 10;
 export function sales(shop) {
   const ena = Boolean(shop) && (shop.topups?.provider ?? "none") !== "none";
   const discos = shop?.discos?.list?.length ? shop.discos : null;
-  return { ena, discos, any: ena || Boolean(discos), anyAmount: shop?.topups?.provider !== "stripe" };
+  const bills = shop?.bills?.kinds?.length ? shop.bills : null;
+  const units = ena || Boolean(discos);
+  return { ena, discos, bills, units, any: units || Boolean(bills), anyAmount: shop?.topups?.provider !== "stripe" };
 }
+
+const BILL_DONE = { airtime: "Airtime sent", data: "Data sent", tv: "Your TV is paid", internet: "Your internet is paid" };
 
 /**
  * Turns the server's answer about an order into what the customer sees.
  * tone: ok = finished, wait = still moving, bad = needs attention. poll = ask again soon.
  */
 export function orderState(result) {
-  const { status, disco, token } = result;
+  const { status, disco, bill, token } = result;
   if (status === "expired") return { tone: "bad", label: "Not paid", title: "This payment page closed before it was paid", text: "No money was taken. You can start again.", poll: false };
   if (status === "failed") return { tone: "bad", label: "Not completed", title: "The payment didn't go through", text: "If money left your account, don't pay again. Tap Get help and we'll trace it.", poll: false, canPay: true };
   if (status !== "paid") return { tone: "wait", label: "Not confirmed", title: "Waiting for your payment", text: "Bank transfers can take a few minutes. If you've paid, don't pay again: this page updates by itself.", poll: true, canPay: status === "pending" };
+  if (bill) {
+    if (bill.state === "delivered") {
+      return bill.pins?.length ? { tone: "ok", label: "PIN ready", title: "Your PIN is ready", text: "Keep it private. Anyone who has it can use it.", poll: false }
+        : { tone: "ok", label: "Delivered", title: BILL_DONE[bill.kind] ?? "Done", text: "Confirmed. We also sent the receipt to your email.", poll: false };
+    }
+    if (bill.state === "stuck") return { tone: "wait", label: "Being checked", title: "Our team is checking this order", text: "Your payment is safe with this order number. You don't need to pay again.", poll: false };
+    return { tone: "wait", label: "Waiting", title: `Paid. Waiting for ${bill.name}`, text: "You can close the app; your order stays here. You don't need to pay again.", poll: true };
+  }
   if (disco) {
     if (disco.state === "delivered") {
       return disco.token
@@ -54,4 +66,42 @@ export function orderState(result) {
       : { tone: "wait", label: "Waiting", title: "Paid. Waiting for your meter", text: "We'll send the units as soon as your meter can be reached. You don't need to pay again.", poll: true };
   }
   return { tone: "ok", label: "Paid", title: "Thank you for your order", text: "Our team will contact you with the delivery price and date.", poll: false };
+}
+
+/* ---------------------------------------------------------------- airtime, data, TV, internet and exam PINs */
+const PREFIXES = {
+  MTN: ["0703", "0704", "0706", "0707", "0803", "0806", "0810", "0813", "0814", "0816", "0903", "0906", "0913", "0916"],
+  Airtel: ["0701", "0708", "0802", "0808", "0812", "0901", "0902", "0904", "0907", "0911", "0912"],
+  Glo: ["0705", "0805", "0807", "0811", "0815", "0905", "0915"],
+  T2: ["0809", "0817", "0818", "0908", "0909"],
+};
+/** 0803 000 0000 however it was typed, or "" when it isn't a Nigerian phone number. */
+export function phoneNumber(v) {
+  const m = /^(?:\+?234|0)?([789]\d{9})$/.exec(String(v ?? "").replace(/[\s()-]/g, ""));
+  return m ? `0${m[1]}` : "";
+}
+/** The network a number started on. Only a first guess: people keep their number when they change network. */
+export function networkOf(v) {
+  const digits = String(v ?? "").replace(/[\s()-]/g, "").replace(/^\+?234/, "0");
+  return Object.keys(PREFIXES).find((n) => PREFIXES[n].includes(digits.slice(0, 4))) ?? null;
+}
+
+/** How long a plan lasts, read from its name: "Daily", "Weekly", "Monthly", "Longer", or "Other" when it doesn't say. */
+export function planLength(name) {
+  const m = /(\d+)\s*-?\s*(h(?:ou)?rs?|days?|weeks?|months?|years?)\b/i.exec(name);
+  const each = { h: 1 / 24, d: 1, w: 7, m: 30, y: 365 };
+  const word = /\b(daily|weekly|monthly|yearly)\b/i.exec(name);
+  const days = m ? m[1] * each[m[2][0].toLowerCase()] : word ? each[word[1][0].toLowerCase()] : null;
+  return days === null ? "Other" : days <= 3 ? "Daily" : days <= 14 ? "Weekly" : days <= 31 ? "Monthly" : "Longer";
+}
+
+/** The last different things paid for in this app that can still be bought, newest first. */
+export function recents(orders, on, max = 4) {
+  const seen = new Set();
+  return orders.filter((o) => {
+    const a = o.again;
+    if (!a || !o.paid || !(a.kind === "power" ? (a.disco ? on.discos?.list.some((d) => d.id === a.disco) : on.ena) : on.bills?.kinds.some((k) => k.kind === a.kind && k.services.some((s) => s.id === a.service)))) return false;
+    const key = [a.kind, a.disco ?? a.service, a.meterNumber ?? a.account].join();
+    return !seen.has(key) && seen.add(key);
+  }).slice(0, max);
 }

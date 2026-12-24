@@ -3,7 +3,7 @@ import { logEvent, settle, type OrderRow, type TokenRow } from "./payments.mts";
 import { findProduct } from "./shop.mts";
 import { receipt, sendEmail } from "./email.mts";
 import type { PaystackTx } from "./paystack.mts";
-import { settleDisco, supplyOf } from "./disco.mts";
+import { accountOf, isSupplied, settleDisco, supplyOf } from "./disco.mts";
 import { announce, spokenAmount } from "./soundbox.mts";
 
 /*
@@ -122,7 +122,7 @@ async function complete(order: OrderRow, payment: Payment): Promise<Outcome> {
   const details = { customer: who, ...payment.details };
   let won = false;
 
-  if (order.purpose === "disco-token") {
+  if (isSupplied(order)) {
     won = await settleDisco(order, details, paymentRef, log);
   } else if (order.purpose === "meter-topup") {
     won = await settle(order, provider, log, paymentRef);
@@ -141,18 +141,21 @@ async function complete(order: OrderRow, payment: Payment): Promise<Outcome> {
 
   const meta = order.metadata ?? {};
 
-  if (order.purpose === "disco-token") {
-    // The token has its own email. This one is for when it hasn't come yet.
+  if (isSupplied(order)) {
+    // What was bought has its own email. This one is for when it hasn't come yet.
     const [now] = await sql<OrderRow>`SELECT * FROM orders WHERE id = ${order.id}`;
-    if (supplyOf(now).state !== "delivered") {
+    const s = supplyOf(now), bill = Boolean(s.kind);
+    if (s.state !== "delivered") {
       const { html, text } = receipt("We have your payment", [
-        ["Reference", order.reference], ["Meter", order.meter_number], ["Disco", supplyOf(now).name], ["Paid", money(amountMinor, currency)],
-      ], ["Your token isn't ready yet. We email it as soon as the electricity company sends it. You don't need to pay again."]);
+        ["Reference", order.reference], [bill ? "For" : "Meter", accountOf(order) || order.email], [bill ? "Service" : "Disco", s.name], ["Paid", money(amountMinor, currency)],
+      ], [bill ? `${s.name} hasn't confirmed it yet. We email you as soon as it does. You don't need to pay again.`
+        : "Your token isn't ready yet. We email it as soon as the electricity company sends it. You don't need to pay again."]);
       await sendEmail(order.email, `Payment received ${order.reference}`, html, text);
     }
     await announce(order.id, {
-      text: `Payment received. ${spokenAmount(amountMinor, currency)} for meter ${order.meter_number}.`,
-      kind: "disco-token", amount: amountMinor / 100, currency, amountMinor, meter: order.meter_number, product: null, quantity: null, reference: order.reference,
+      // Said out loud in the office, so a customer's phone number stays out of it.
+      text: `Payment received. ${spokenAmount(amountMinor, currency)} for ${bill ? s.name : `meter ${order.meter_number}`}.`,
+      kind: bill ? "bill" : "disco-token", amount: amountMinor / 100, currency, amountMinor, meter: order.meter_number || null, product: bill ? s.name : null, quantity: null, reference: order.reference,
     });
     return "fulfilled";
   }

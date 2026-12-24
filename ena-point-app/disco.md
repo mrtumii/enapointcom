@@ -35,6 +35,8 @@ VTpass is first because its documentation and test system are open to anyone.
 NERC's May 2025 guidelines let Discos collect only through providers with a CBN licence or permit, a NIBSS connection and clean taxes, and the agreements need NERC approval ([Legit](https://www.legit.ng/business-economy/energy/1657398-nerc-issues-guidelines-discos-electricity-bill-collection-cash-payment/), [The Whistler](https://thewhistler.ng/nerc-rolls-out-new-guidelines-on-electricity-bill-collections/)). States that run their own electricity market may have other rules. This is from news reports, not legal advice.
 **Before selling:** get the supplier to confirm in writing that its licence covers ENA reselling on our own website, in which states, and what ENA must hold itself.
 
+Airtime, data, TV, internet and exam PINs use the same supplier and the same steps: see `bills.md`.
+
 ## Switching it on (owner)
 1. Open a VTpass sandbox account. In its profile, tick the electricity companies under Product Settings (all are off at first), then make keys under API Keys with the type "API keys". The live account needs the same two steps.
 2. In Netlify, for Deploy Previews only: `VTPASS_API_KEY`, `VTPASS_SECRET_KEY`, `VTPASS_PUBLIC_KEY`, `DISCO_FEE_NAIRA`, with the Paystack test key. The fee is `100` (owner, 2026-12-22). Then redeploy the preview, because it reads settings only when it is built. We test there.

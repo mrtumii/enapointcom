@@ -1,13 +1,13 @@
 import { PHONE, SITE, ApiError, api, clearReminders, closePage, isNative, onBack, onKeyboard, onResume, openPage, payUrl, setReminder, shareText, store } from "./native.js";
 import { SELLS_UNITS } from "./version.js";
-import { LOW_KWH, ago, cleanMeter, esc, groupMeter, kwh, money, orderState, sales, validEmail, validMeter } from "./logic.js";
+import { LOW_KWH, ago, cleanMeter, esc, groupMeter, kwh, money, networkOf, orderState, phoneNumber, planLength, recents, sales, validEmail, validMeter } from "./logic.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
 
 const state = {
   shop: null, shopError: "", live: {}, meters: [], orders: [], me: {}, currency: null,
-  tab: "power", stack: [{ name: "power" }], buy: { amount: 5000 }, polling: 0,
+  tab: "power", stack: [{ name: "power" }], buy: { amount: 5000 }, bill: {}, asking: false, polling: 0,
 };
 const now = () => state.stack[state.stack.length - 1];
 
@@ -27,6 +27,13 @@ const ICONS = {
   lock: '<path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
   truck: '<path d="M3 6.5h11v10H3zM14 10h4l3 3.2v3.3h-7"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   bin: '<path d="M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7"/>',
+  home: '<path d="M4 11 12 4l8 7v9h-5.5v-5.5h-5V20H4z"/>',
+  airtime: '<path d="M7.5 2.5h9v19h-9zM10.8 18.5h2.4"/>',
+  data: '<path d="M5 20v-4M9.7 20v-7M14.3 20V9M19 20V4"/>',
+  tv: '<path d="M3.5 7.5h17V19h-17zM8 3l4 4.5L16 3"/>',
+  internet: '<path d="M3 9.5a13 13 0 0 1 18 0M6.3 13a8.3 8.3 0 0 1 11.4 0M9.5 16.4a3.8 3.8 0 0 1 5 0M12 19.8v.1"/>',
+  exam: '<path d="m2.5 9 9.5-4.5L21.5 9 12 13.5zM6.5 11v5c3 2.5 8 2.5 11 0v-5"/>',
+  solar: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/>',
   plus: '<path d="M12 5.5v13M5.5 12h13"/>',
 };
 const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -69,11 +76,12 @@ function go(name, params = {}) { state.stack.push({ name, ...params }); draw(tru
 function back() { if (state.stack.length > 1) state.stack.pop(); draw(true); }
 function tab(name) { state.tab = name; state.stack = [{ name }]; draw(true); }
 
-/** Leads with what is on sale: units once the server sells them, the shop until then. */
-const unitsOn = () => sales(SELLS_UNITS && state.shop).any;
+/** Leads with what is on sale: electricity and bills once the server sells them, the shop until then. */
+const onSale = () => sales(SELLS_UNITS && state.shop);
+const unitsOn = () => onSale().any;
 const homeTab = () => (unitsOn() || state.meters.length ? "power" : "shop");
 const tabs = () => {
-  const meters = ["power", unitsOn() ? "Power" : "Meters"], shop = ["shop", "Shop"];
+  const meters = ["power", unitsOn() ? "Home" : "Meters"], shop = ["shop", "Shop"];
   return [...(unitsOn() ? [meters, shop] : [shop, meters]), ["orders", "Orders"], ["help", "Help"]];
 };
 
@@ -83,7 +91,7 @@ function draw(moved) {
   view.innerHTML = PAGES[page.name](page);
   view.className = `page-${page.name}${moved ? " in" : ""}`;
   $("#tabs").innerHTML = tabs()
-    .map(([id, label]) => `<button data-act="tab:${id}"${state.tab === id ? ' aria-current="page"' : ""}>${icon(id)}<span>${label}</span></button>`).join("");
+    .map(([id, label]) => `<button data-act="tab:${id}"${state.tab === id ? ' aria-current="page"' : ""}>${icon(label === "Home" ? "home" : id)}<span>${label}</span></button>`).join("");
   if (moved) { scrollTo(0, 0); view.focus({ preventScroll: true }); }
   AFTER[page.name]?.(page);
 }
@@ -133,24 +141,113 @@ const METER = `<svg class="art" viewBox="0 0 200 150" aria-hidden="true"><defs><
   <g fill="#e3e5e8" stroke="none">${[0, 1, 2].map((y) => [0, 1, 2].map((x) => `<rect x="${64 + x * 21}" y="${76 + y * 17}" width="17" height="12" rx="3"/>`).join("")).join("")}</g></svg>`;
 
 function power() {
-  const s = sales(SELLS_UNITS && state.shop);
-  const main = s.any ? '<button class="btn" data-act="buy">Buy units</button>' : "";
-  return `${head(s.any ? "Power" : "Meters")}
+  const s = onSale();
+  if (s.any) return home(s);
+  return `${head("Meters")}
     ${state.meters.map(meterCard).join("")}
-    ${state.meters.length ? main : `<section class="empty">${METER}<h2>See what's left before it runs out</h2><p>Add your ENA meter to see its balance here. No account and no password.</p></section>${main}`}
-    <button class="btn${s.any || state.meters.length ? " ghost" : ""}" data-act="add">Add a meter</button>
+    ${state.meters.length ? "" : `<section class="empty">${METER}<h2>See what's left before it runs out</h2><p>Add your ENA meter to see its balance here. No account and no password.</p></section>`}
+    <button class="btn${state.meters.length ? " ghost" : ""}" data-act="add">Add a meter</button>
     <div class="list">${link("register", "Register a new ENA meter", "For a meter that has just been installed", "plus")}</div>`;
 }
 
+const KINDS = {
+  airtime: { name: "Airtime", ask: "Network" }, data: { name: "Data", ask: "Network" }, tv: { name: "TV", ask: "Which TV?" },
+  internet: { name: "Internet", ask: "Provider" }, exam: { name: "Exam PINs", ask: "Which PIN?" },
+};
+const numberFor = (a) => (a.kind === "power" ? groupMeter(a.meterNumber) : a.account || "");
+
+/** Electricity first, then what was bought before, then everything else. */
+function home(s) {
+  const before = recents(state.orders, s);
+  const tile = (act, sign, name) => `<button class="tile" data-act="${act}">${icon(sign)}<span>${name}</span></button>`;
+  return `${brand()}
+    ${s.units ? `<section class="hero pay"><h1>Buy electricity</h1><p>${s.discos ? "Your token shows here and goes to your email. No wallet to fund." : "For your ENA meter. No wallet to fund."}</p><button class="btn" data-act="buy">Buy units</button></section>` : ""}
+    ${before.length ? `<h2>Buy again</h2><div class="list">${before.map((o) => `<button class="item" data-act="again:${esc(o.ref)}"><i class="sign">${icon(o.again.kind)}</i><span><b>${esc(o.title)}</b><small>${esc([numberFor(o.again), money(o.amount, o.currency)].filter(Boolean).join(" · "))}</small></span>${icon("next")}</button>`).join("")}</div>` : ""}
+    ${s.bills ? `<h2>${s.units ? "Pay for more" : "What do you need?"}</h2><div class="tiles3">${s.bills.kinds.map((k) => tile(`bill:${k.kind}`, k.kind, KINDS[k.kind].name)).join("")}${tile("tab:shop", "solar", "Solar and batteries")}</div>` : ""}
+    <h2>ENA meters</h2>${state.meters.map(meterCard).join("")}
+    <div class="list">${link("add", "Add a meter", "See what's left on your ENA meter", "power")}${link("register", "Register a new ENA meter", "For a meter that has just been installed", "plus")}</div>`;
+}
+
+/* ---------------------------------------------------------------- airtime, data, TV, internet, exam PINs */
+const billKind = (kind) => onSale().bills?.kinds.find((k) => k.kind === kind);
+const ACCOUNTS = {
+  phone: ["Phone number", 'type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="0803 000 0000"'],
+  card: ["Smartcard or IUC number", 'inputmode="numeric" autocomplete="off" maxlength="20"'],
+  smile: ["Smile email or account number", 'autocomplete="off" autocapitalize="off" maxlength="120"'],
+  jamb: ["JAMB profile code", 'inputmode="numeric" autocomplete="off" maxlength="14" placeholder="10 digits"'],
+};
+const AIRTIME = [100, 200, 500, 1000, 2000, 5000];
+
+function bill({ kind }) {
+  const k = billKind(kind), b = state.bill;
+  if (!k) return power();
+  const service = k.services.find((x) => x.id === b.service) ?? (k.services.length > 1 ? null : k.services[0]);
+  const type = service?.account ?? k.services[0].account; // the first field to show before a service is chosen
+  const other = b.amount && !AIRTIME.includes(b.amount) ? b.amount : "";
+  const pick = `<fieldset><legend>${KINDS[kind].ask}</legend><div class="chips">${k.services.map((x) => `<label><input type="radio" name="service" value="${esc(x.id)}"${x.id === service?.id ? " checked" : ""}><span>${esc(x.name)}</span></label>`).join("")}</div></fieldset>`;
+  const number = ACCOUNTS[type] ? field("account", ACCOUNTS[type][0], ACCOUNTS[type][1], b.account) : "";
+  return `${head(KINDS[kind].name, true)}<form data-form="bill" novalidate>
+    ${type === "phone" && kind !== "internet" ? number + pick : pick + number}
+    ${kind === "airtime" ? `<fieldset><legend>Amount</legend><div class="chips">${AIRTIME.map((n) => `<label><input type="radio" name="amount" value="${n}"${n === b.amount ? " checked" : ""}><span>₦${n.toLocaleString("en-NG")}</span></label>`).join("")}</div></fieldset>
+      ${field("other", "Or another amount (₦)", 'inputmode="numeric" autocomplete="off" placeholder="750"', other)}` : ""}
+    ${field("email", "Email for the receipt", 'type="email" autocomplete="email" autocapitalize="off"', b.email ?? state.me.email)}
+    ${type === "phone" ? "" : field("phone", "Your phone number", 'type="tel" autocomplete="tel"', b.phone ?? state.me.phone)}
+    ${errorBox}<button class="btn" type="submit">${kind === "airtime" ? "Continue" : "See plans and prices"}</button>
+    <p class="fine">You check everything before you pay.</p></form>`;
+}
+/** Keeps what was typed when the form is drawn again for another service. */
+function keepBill(form) {
+  const f = Object.fromEntries(new FormData(form).entries());
+  const typed = Number(String(f.other ?? "").replace(/[₦,\s]/g, ""));
+  Object.assign(state.bill, f, { amount: typed || Number(f.amount) || null });
+}
+
+function plans({ kind, plans: all, found }) {
+  const b = state.bill, only = now().only ?? "All";
+  const groups = ["Daily", "Weekly", "Monthly", "Longer", "Other"].filter((g) => all.some((p) => planLength(p.name) === g));
+  const choose = kind === "data" && all.length > 8 && groups.length > 1;
+  const shown = choose && only !== "All" ? all.filter((p) => planLength(p.name) === only) : all;
+  const last = all.find((p) => p.code === b.last);
+  const plan = (p, note = "") => `<button class="item" data-act="plan:${esc(p.code)}"><span><b>${esc(p.name)}</b>${note ? `<small>${esc(note)}</small>` : ""}</span><strong>${money(p.kobo)}</strong></button>`;
+  const what = billKind(kind)?.services.find((x) => x.id === b.service)?.name ?? "";
+  return `${head(`${what} ${kind === "data" ? "data plans" : "plans"}`, true)}
+    ${found?.holder ? `<dl class="sheet">${row("Name", found.holder)}${row("Number", b.account)}</dl>` : ""}${errorBox}
+    ${found?.renewal ? `<h2>Renew what you have</h2><div class="list"><button class="item" data-act="plan:"><span><b>${esc(found.renewal.name)}</b><small>Keeps the same package</small></span><strong>${money(found.renewal.kobo)}</strong></button></div><h2>Or change package</h2>` : ""}
+    ${last ? `<h2>Last time</h2><div class="list">${plan(last)}</div><h2>All plans</h2>` : ""}
+    ${choose ? `<div class="chips pick" role="group" aria-label="How long it lasts">${["All", ...groups].map((g) => `<button data-act="only:${g}" aria-pressed="${g === only}">${g}</button>`).join("")}</div>` : ""}
+    ${shown.length ? `<div class="list plans">${shown.map((p) => plan(p)).join("")}</div>` : '<section class="empty"><h2>Nothing on sale here now</h2><p>The provider has no plans today. Please try again later.</p></section>'}`;
+}
+
+function billreview({ quote }) {
+  const b = state.bill;
+  const sent = ["airtime", "data"].includes(b.kind);
+  return `${head("Check before you pay", true)}<form data-form="paybill"><dl class="sheet">
+    ${row("You're buying", quote.title)}${quote.plan ? row("Plan", quote.plan) : ""}${quote.account ? row(sent ? "Phone number" : "Number", quote.account) : ""}${quote.holder ? row("Name", quote.holder) : ""}
+    ${row("Price", money(quote.amountKobo))}${row("Service charge", quote.serviceChargeKobo ? money(quote.serviceChargeKobo) : "Free")}${row("Receipt to", b.email)}
+    <div class="row total"><dt>You pay</dt><dd>${money(quote.totalKobo)}</dd></div></dl>
+    <p class="fine">${sent ? "Check the number. Nobody can take airtime or data back once it is sent." : quote.holder ? "Not the right name? Go back and check the number." : "PINs can't be returned once they are issued."}</p>
+    ${errorBox}<button class="btn" type="submit">Pay ${money(quote.totalKobo)}</button>
+    <p class="fine">The payment page opens inside the app. We never see your card details.</p></form>`;
+}
+/** Asks the server for the price of what was chosen, then shows it. */
+async function reviewBill(choice) {
+  const b = state.bill;
+  b.choice = choice;
+  go("billreview", { quote: await api("/api/bills/check", { service: b.service, account: b.account, ...choice }) });
+}
+
+/* ---------------------------------------------------------------- electricity */
 function buy() {
-  const s = sales(SELLS_UNITS && state.shop);
+  const s = onSale();
   const b = state.buy;
+  // The company used last time; otherwise the customer chooses, because a wrong guess finds the wrong meter.
+  const company = b.disco ?? state.orders.find((o) => o.paid && o.again?.kind === "power" && (o.again.disco ? s.discos : s.ena))?.again.disco ?? (s.discos ? "?" : "");
   const amounts = state.shop?.topups?.amounts ?? [];
-  const disco = s.discos?.list.find((d) => d.id === b.disco);
+  const disco = s.discos?.list.find((d) => d.id === company);
   const other = s.anyAmount && !amounts.includes(b.amount) ? b.amount : "";
-  return `${head("Buy units", true)}<form data-form="review" novalidate>
-    ${s.discos ? `<label class="field"><span>Who supplies this meter?</span><select name="disco">${s.ena ? '<option value="">ENA meter</option>' : ""}${s.discos.list.map((d) => `<option value="${esc(d.id)}"${d.id === b.disco ? " selected" : ""}>${esc(d.name)}</option>`).join("")}</select></label>
-      <label class="field"${disco || !s.ena ? "" : " hidden"} data-type><span>Meter type</span><select name="type"><option value="prepaid">Prepaid (you get a token)</option><option value="postpaid"${b.type === "postpaid" ? " selected" : ""}>Postpaid (you pay a bill)</option></select></label>` : ""}
+  return `${head("Buy electricity", true)}<form data-form="review" novalidate>
+    ${s.discos ? `<label class="field"><span>Who supplies this meter?</span><select name="disco"><option value="?"${disco || company === "" ? "" : " selected"}>Choose your electricity company</option>${s.discos.list.map((d) => `<option value="${esc(d.id)}"${d === disco ? " selected" : ""}>${esc(d.name)}</option>`).join("")}${s.ena ? `<option value=""${company === "" ? " selected" : ""}>ENA meter</option>` : ""}</select></label>
+      <label class="field"${disco ? "" : " hidden"} data-type><span>Meter type</span><select name="type"><option value="prepaid">Prepaid (you get a token)</option><option value="postpaid"${b.type === "postpaid" ? " selected" : ""}>Postpaid (you pay a bill)</option></select></label>` : ""}
     ${field("meterNumber", "Meter number", 'inputmode="numeric" autocomplete="off" maxlength="25" placeholder="4512 8890 231"', groupMeter(b.meterNumber))}
     <fieldset><legend>Amount</legend><div class="chips">${amounts.map((n) => `<label><input type="radio" name="amount" value="${n}"${n === b.amount ? " checked" : ""}><span>₦${n.toLocaleString("en-NG")}</span></label>`).join("")}</div></fieldset>
     ${s.anyAmount ? field("other", "Or another amount (₦)", 'inputmode="numeric" autocomplete="off" placeholder="7,500"', other) : ""}
@@ -164,7 +261,7 @@ function review({ quote }) {
   return `${head("Check before you pay", true)}<form data-form="pay"><dl class="sheet">
     ${quote.holder ? row("Name on the meter", quote.holder) : ""}${row("Meter", groupMeter(quote.meterNumber))}${row("Supplier", quote.supplier)}
     ${quote.unitsKwhMilli ? row("Units you get", `${kwh(quote.unitsKwhMilli / 1000)} kWh`) : ""}${row("Service charge", money(quote.serviceChargeKobo))}
-    ${row("Receipt goes to", b.email)}<div class="row total"><dt>You pay</dt><dd>${money(quote.totalKobo)}</dd></div></dl>
+    ${row("Receipt to", b.email)}<div class="row total"><dt>You pay</dt><dd>${money(quote.totalKobo)}</dd></div></dl>
     <p class="fine">Not your name? Go back and check the meter number. Units can't be moved to another meter.</p>
     ${errorBox}<button class="btn" type="submit">Pay ${money(quote.totalKobo)}</button>
     <p class="fine">The payment page opens inside the app. We never see your card details.</p></form>`;
@@ -181,7 +278,7 @@ function meter({ number }) {
   const m = state.meters.find((x) => x.number === number);
   if (!m) return power();
   const live = state.live[number];
-  const s = sales(SELLS_UNITS && state.shop);
+  const s = onSale();
   return `${head(m.label || "My meter", true)}${meterCard(m)}
     ${live && !live.error ? `<dl class="sheet">${row("Status", live.online ? "Online" : "Offline")}${row("Load now", typeof live.powerKw === "number" ? `${kwh(live.powerKw, 2)} kW` : "—")}${row("Energy used in total", `${kwh(live.energyKwh)} kWh`)}</dl>` : ""}
     ${s.ena ? `<button class="btn" data-act="buyfor:${esc(number)}">Buy units for this meter</button>` : ""}
@@ -296,17 +393,20 @@ function deliver({ id, quantity }) {
 /* ---------------------------------------------------------------- Orders */
 function orders() {
   return `${head("Orders")}${state.orders.length ? `<div class="list tall">${state.orders.map((o) =>
-    `<button class="item" data-act="order:${esc(o.ref)}"><span><b>${esc(o.title)}</b><small>${money(o.amount, o.currency)} · ${esc(new Date(o.at).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }))}</small></span><em class="${o.tone}">${esc(o.label)}</em></button>`).join("")}</div>`
+    `<button class="item" data-act="order:${esc(o.ref)}"><span><b>${esc(o.title)}</b><small>${o.to ? `${esc(o.to)} · ` : ""}${money(o.amount, o.currency)} · ${esc(new Date(o.at).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }))}</small></span><em class="${o.tone}">${esc(o.label)}</em></button>`).join("")}</div>`
     : `<section class="empty"><i class="sign">${icon("orders")}</i><h2>No orders yet</h2><p>Every payment you start in this app is kept here with its order number, even if the connection drops.</p></section><button class="btn" data-act="tab:shop">Go to the shop</button>`}`;
 }
 
 function order({ ref }) {
   const o = state.orders.find((x) => x.ref === ref);
   if (!o) return orders();
+  const again = recents([{ ...o, paid: true }], onSale()).length > 0;
   return `${head("Order", true)}<section class="status ${o.tone}"><i class="sign">${icon(o.tone)}</i><h2>${esc(o.heading)}</h2><p>${esc(o.text)}</p>${o.poll ? spin("Checking…") : ""}</section>
-    ${o.token ? `<p class="token" aria-label="Token">${esc(groupMeter(o.token))}</p>` : ""}
-    <dl class="sheet">${row("Order number", o.ref)}${row("For", o.title)}${o.meter ? row("Meter", groupMeter(o.meter)) : ""}${o.units ? row("Units", `${o.units} kWh`) : ""}${row(o.paid ? "Paid" : "Amount", money(o.amount, o.currency))}</dl>
+    ${o.token ? `<p class="token" aria-label="Token">${esc(groupMeter(o.token))}</p><button class="btn" data-act="copy:${esc(ref)}">Copy the token</button>` : ""}
+    ${(o.pins ?? []).map((p, i) => `<p class="token" aria-label="PIN">${esc(p.pin)}</p><button class="btn" data-act="copy:${esc(ref)}:${i}">Copy the PIN</button>${p.serial ? `<dl class="sheet">${row("Serial number", p.serial)}${p.expires ? row("Use before", p.expires) : ""}</dl>` : ""}`).join("")}
+    <dl class="sheet">${row("Order number", o.ref)}${row("For", o.title)}${o.plan ? row("Plan", o.plan) : ""}${o.to ? row("Number", o.to) : ""}${o.meter ? row("Meter", groupMeter(o.meter)) : ""}${o.units ? row("Units", `${o.units} kWh`) : ""}${row(o.paid ? "Paid" : "Amount", money(o.amount, o.currency))}</dl>
     ${o.canPay && o.url ? `<button class="btn" data-act="payagain:${esc(ref)}">Open the payment page</button>` : ""}
+    ${again && o.paid ? `<button class="btn ghost" data-act="again:${esc(ref)}">Buy again</button>` : ""}
     <button class="btn ghost" data-act="share:${esc(ref)}">Share</button>
     <button class="btn ghost" data-act="helpfor:${esc(ref)}">Get help with this order</button>`;
 }
@@ -318,6 +418,7 @@ function setOrder(o, result) {
     o.amount = result.order.amountKobo; o.currency = result.order.currency;
     if (result.order.unitsKwhMilli) o.units = kwh(result.order.unitsKwhMilli / 1000);
   }
+  if (result.bill) o.pins = result.bill.pins;
   if (result.disco) { o.token = result.disco.token; if (result.disco.units) o.units = result.disco.units; }
 }
 async function refreshOrder(o) {
@@ -364,7 +465,8 @@ function help() {
     <a class="item" href="mailto:info@enapoint.com"><i class="sign">${icon("mail")}</i><span><b>Email</b><small>info@enapoint.com</small></span>${icon("next")}</a></div>
     <h2>Common questions</h2><div class="list">
     <details><summary>I paid and nothing happened</summary><p>Open Orders and tap the payment. If it says Waiting, your payment is safe and you don't need to pay again. Tap Get help and we'll trace it with the order number.</p></details>
-    <details><summary>Which meters work here?</summary><p>${unitsOn() ? "ENA prepaid meters." : "You can save and check ENA prepaid meters that are connected to our network. This app doesn't sell electricity units."}${sales(SELLS_UNITS && state.shop).discos ? " You can also buy tokens for the electricity companies listed when you buy." : unitsOn() ? " This app can't sell tokens for other companies' meters." : ""}</p></details>
+    <details><summary>Which meters work here?</summary><p>${unitsOn() ? "ENA prepaid meters that are connected to our network." : "You can save and check ENA prepaid meters that are connected to our network. This app doesn't sell electricity units."}${onSale().discos ? " You can also buy tokens for the electricity companies listed when you buy." : unitsOn() ? " This app can't sell tokens for other companies' meters." : ""}</p></details>
+    ${onSale().bills ? "<details><summary>I sent airtime or data to the wrong number</summary><p>Airtime, data and PINs can't be taken back once they are sent, so check the number on the last page before you pay.</p></details>" : ""}
     <details><summary>Do I need an account?</summary><p>No. Your meters, details and orders are kept on this phone only.</p></details>
     <details><summary>Can I get a refund on a product?</summary><p>No refunds, but faulty, damaged or wrong items are replaced.</p></details></div>
     <h2>Your data</h2><div class="list">${link("open:/privacy", "Privacy policy", "", "lock")}${link("open:/shop/terms", "Delivery and returns", "", "truck")}${link("write:delete", "Ask us to delete my data", "For details we hold about you", "bin")}</div>
@@ -389,7 +491,7 @@ function helpfor({ ref }) {
     ${errorBox}<button class="btn" type="submit">Send</button></form>`;
 }
 
-const PAGES = { power, buy, review, add, meter, register, done, shop, product: productPage, deliver, orders, order, help, write, helpfor };
+const PAGES = { power, buy, review, bill, plans, billreview, add, meter, register, done, shop, product: productPage, deliver, orders, order, help, write, helpfor };
 const AFTER = {
   power: () => readMeters(state.meters.map((m) => m.number)),
   meter: ({ number }) => readMeters([number]),
@@ -408,6 +510,34 @@ async function readMeters(numbers) {
 const ACTIONS = {
   back, home: () => tab(state.tab), tab, add: () => go("add"),
   buy: () => go("buy"),
+  bill: (kind) => {
+    const k = billKind(kind), phone = k.services[0].account === "phone" ? state.me.phone ?? "" : "";
+    const name = networkOf(phone);
+    state.bill = { kind, account: phone, service: name && k.services.find((x) => x.name.startsWith(name))?.id, amount: null };
+    go("bill", { kind });
+  },
+  again: (ref) => {
+    const a = state.orders.find((o) => o.ref === ref).again;
+    if (a.kind === "power") { state.buy = { ...a }; go("buy"); }
+    else { state.bill = { kind: a.kind, service: a.service, account: a.account, amount: a.amount, last: a.plan }; go("bill", { kind: a.kind }); }
+  },
+  only: (g) => { now().only = g; const y = scrollY; draw(); scrollTo(0, y); },
+  plan: async (code, el) => {
+    if (state.asking) return; // one tap, one question
+    state.asking = true;
+    el.classList.add("asking");
+    fail(view, "");
+    const page = now();
+    try { await reviewBill(code ? { plan: code } : { renew: true }); }
+    catch (e) { if (now() === page) fail(view, e instanceof ApiError ? e.message : "Something went wrong. Please try again."); }
+    el.classList.remove("asking");
+    state.asking = false;
+  },
+  copy: async (what, el) => {
+    const [ref, i] = what.split(":"), o = state.orders.find((x) => x.ref === ref);
+    try { await navigator.clipboard.writeText(i ? o.pins[i].pin : o.token.replace(/\D/g, "")); el.textContent = "Copied"; }
+    catch { el.textContent = "Press and hold the number to copy it"; }
+  },
   buyfor: (n) => { state.buy = { ...state.buy, meterNumber: n, disco: "" }; go("buy"); },
   meter: (n) => { if (now().name !== "meter") go("meter", { number: n }); },
   refresh: async (n) => { delete state.live[n]; draw(); },
@@ -438,7 +568,7 @@ const ACTIONS = {
     if (!button.dataset.sure) { button.dataset.sure = "1"; button.textContent = "Tap again to clear meters, orders and details"; return; }
     clearReminders(state.meters.filter((m) => m.remind).map((m) => m.id));
     store.clear();
-    Object.assign(state, { meters: [], orders: [], me: {}, live: {}, buy: { amount: 5000 } });
+    Object.assign(state, { meters: [], orders: [], me: {}, live: {}, buy: { amount: 5000 }, bill: {} });
     tab("power");
   },
 };
@@ -451,7 +581,8 @@ document.addEventListener("click", (e) => {
 
 document.addEventListener("change", async (e) => {
   const el = e.target;
-  if (el.name === "disco") $("[data-type]").hidden = !el.value;
+  if (el.name === "disco") $("[data-type]").hidden = !el.value || el.value === "?";
+  if (el.name === "service" && ["internet", "exam"].includes(now().kind)) { keepBill(el.form); draw(); } // each asks for a different number
   if (el.name === "amount") { const o = $("[name=other]"); if (o) o.value = ""; }
   if (el.dataset.remind) {
     const m = state.meters.find((x) => x.number === el.dataset.remind);
@@ -462,6 +593,11 @@ document.addEventListener("change", async (e) => {
   }
 });
 document.addEventListener("input", (e) => {
+  if (e.target.name === "account" && ["airtime", "data"].includes(now().kind)) {
+    const name = networkOf(e.target.value);
+    const k = name && billKind(now().kind).services.find((x) => x.name.startsWith(name));
+    if (k) e.target.form.querySelector(`[value="${k.id}"]`).checked = true;
+  }
   if (e.target.name === "other" && e.target.value) document.querySelectorAll("[name=amount]").forEach((r) => { r.checked = false; });
 });
 
@@ -490,6 +626,7 @@ const FORMS = {
   async review(f) {
     const typed = Number(String(f.other ?? "").replace(/[₦,\s]/g, ""));
     const amount = typed || Number(f.amount);
+    if (f.disco === "?") throw new ApiError("Choose who supplies this meter. The company's name is on your meter card or last receipt.");
     state.buy = { disco: f.disco || "", type: f.type || "prepaid", meterNumber: cleanMeter(f.meterNumber), amount, email: f.email.trim(), phone: f.phone.trim() };
     const b = state.buy;
     if (!validMeter(b.meterNumber)) throw new ApiError("The meter number should be 6 to 20 digits.");
@@ -504,7 +641,38 @@ const FORMS = {
     const b = state.buy, { quote } = now();
     const body = { meterNumber: b.meterNumber, amountNaira: b.amount, email: b.email, phone: b.phone };
     const r = b.disco ? await api("/api/disco/initialize", { ...body, disco: b.disco, type: b.type }) : await api("/api/payments/initialize", body);
-    await startOrder({ ref: r.reference, title: b.type === "postpaid" && b.disco ? `${quote.supplier} bill` : `${quote.supplier} units`, meter: b.meterNumber, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
+    const again = { kind: "power", disco: b.disco, type: b.type, meterNumber: b.meterNumber, amount: b.amount };
+    await startOrder({ again, ref: r.reference, title: b.type === "postpaid" && b.disco ? `${quote.supplier} bill` : `${quote.supplier} units`, meter: b.meterNumber, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
+  },
+  async bill(f) {
+    const { kind } = now(), b = state.bill;
+    keepBill($("form", view));
+    const service = billKind(kind)?.services.find((x) => x.id === f.service);
+    if (!service) throw new ApiError(kind === "airtime" || kind === "data" ? "Choose the network." : "Choose one first.");
+    b.account = service.account === "none" ? "" : String(f.account ?? "").trim();
+    if (service.account === "phone" && !phoneNumber(b.account)) throw new ApiError("Enter a Nigerian phone number, such as 0803 000 0000.");
+    if (service.account !== "none" && !b.account) throw new ApiError(`Enter the ${service.account === "card" ? "smartcard or IUC number" : service.account === "jamb" ? "JAMB profile code" : "Smile email or account number"}.`);
+    if (service.account === "phone") b.phone = b.account = phoneNumber(b.account);
+    if (!validEmail(f.email)) throw new ApiError("Please enter a valid email address for your receipt.");
+    if (!phoneNumber(b.phone)) throw new ApiError("Please enter your phone number, such as 0803 000 0000.");
+    b.email = f.email.trim();
+    // Airtime is often for somebody else, so that number is only kept as "mine" when there is none yet.
+    await rememberMe({ email: b.email, ...(service.account !== "phone" || !state.me.phone ? { phone: b.phone } : {}) });
+    if (kind === "airtime") {
+      if (!Number.isInteger(b.amount) || b.amount <= 0) throw new ApiError("Choose an amount, or type one in whole naira.");
+      return reviewBill({ amountNaira: b.amount });
+    }
+    const [list, found] = await Promise.all([
+      api(`/api/bills/plans?service=${encodeURIComponent(service.id)}`),
+      kind === "tv" ? api("/api/bills/check", { service: service.id, account: b.account, find: true }) : null,
+    ]);
+    go("plans", { kind, plans: list.plans, found });
+  },
+  async paybill() {
+    const b = state.bill, { quote } = now();
+    const r = await api("/api/bills/initialize", { service: b.service, account: b.account, email: b.email, phone: b.phone, totalKobo: quote.totalKobo, ...b.choice });
+    const again = { kind: b.kind, service: b.service, account: b.account, plan: b.choice.plan, amount: b.choice.amountNaira };
+    await startOrder({ again, ref: r.reference, title: quote.title, plan: quote.plan, to: quote.account, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
   },
   async checkout(f) {
     const { id, quantity } = now(), p = product(id);

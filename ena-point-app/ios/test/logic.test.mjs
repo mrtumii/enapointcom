@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ago, esc, groupMeter, money, orderState, sales, validMeter } from "../web/js/logic.js";
+import { ago, esc, groupMeter, money, networkOf, orderState, phoneNumber, planLength, recents, sales, validMeter } from "../web/js/logic.js";
 import { payUrl } from "../web/js/native.js";
 
 test("units are only for sale when the website's server says so", () => {
@@ -40,4 +40,25 @@ test("small helpers", () => {
   assert.equal(validMeter("4512 8890-231"), true);
   assert.equal(esc(`<img onerror="x">`), "&lt;img onerror=&quot;x&quot;&gt;");
   assert.equal(ago(new Date(0).toISOString(), 5 * 60000), "5 min ago");
+});
+
+test("phone numbers, networks and how long a plan lasts", () => {
+  assert.deepEqual(["0803 111 2222", "+234 803 111 2222", "8031112222", "0123", ""].map(phoneNumber), ["08031112222", "08031112222", "08031112222", "", ""]);
+  assert.deepEqual(["0803", "+234805111", "0802", "0909 1", "0700"].map(networkOf), ["MTN", "Glo", "Airtel", "T2", null]);
+  assert.deepEqual(["100MB - 24 hrs", "25MB - 1Day", "6GB (7 Days)", "1.5GB - 30 days", "GOtv Lite (3 Months)", "Supa - monthly", "N100000 - 300GB"].map(planLength), ["Daily", "Daily", "Weekly", "Monthly", "Longer", "Monthly", "Other"]);
+});
+
+test("a bill is never shown as delivered before it is", () => {
+  const bill = { kind: "airtime", name: "MTN airtime", pins: [] };
+  assert.deepEqual([orderState({ status: "paid", bill: { ...bill, state: "buying" } })].map((s) => [s.tone, s.poll]), [["wait", true]]);
+  assert.equal(orderState({ status: "paid", bill: { ...bill, state: "stuck" } }).label, "Being checked");
+  assert.equal(orderState({ status: "paid", bill: { ...bill, state: "delivered" } }).title, "Airtime sent");
+});
+
+test("'Buy again' offers each paid thing once, and only while it is on sale", () => {
+  const o = (ref, again, paid = true) => ({ ref, again, paid });
+  const orders = [o("a", { kind: "power", disco: "x", meterNumber: "1" }), o("b", { kind: "power", disco: "x", meterNumber: "1" }), o("c", { kind: "tv", service: "dstv", account: "2" }), o("d", { kind: "tv", service: "dstv", account: "3" }, false), o("e")];
+  const bills = { kinds: [{ kind: "tv", services: [{ id: "dstv" }] }] }, discos = { list: [{ id: "x" }] };
+  assert.deepEqual(recents(orders, { discos, bills }).map((x) => x.ref), ["a", "c"]);
+  assert.deepEqual(recents(orders, { discos, bills: null }).map((x) => x.ref), ["a"]);
 });

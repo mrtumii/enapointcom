@@ -1,9 +1,10 @@
 import type { Config } from "@netlify/functions";
 import { discoMissing, findDisco } from "../lib/disco.mts";
 import { maskName } from "../lib/holder.mts";
+import { payFields, SERVICES, titleOf } from "../lib/bills.mts";
 import { fail, json, text } from "../lib/http.mts";
 import { onLiveSite } from "../lib/shop.mts";
-import { buy, diagnose, keyClues, lookupMeter, requery, requestId, vtpassConfigured, vtpassLive, walletBalance } from "../lib/vtpass.mts";
+import { buy, diagnose, identify, keyClues, listPlans, lookupMeter, pay, requery, requestId, vtpassConfigured, vtpassLive, walletBalance } from "../lib/vtpass.mts";
 
 // VTpass's own test meter and phone numbers, from its documentation.
 const TEST = { meterNumber: "1111111111111", phone: "08011111111", naira: 1000 };
@@ -14,6 +15,9 @@ const TEST = { meterNumber: "1111111111111", phone: "08011111111", naira: 1000 }
  *   /api/disco/selftest?step=meter           VTpass's test meter
  *   /api/disco/selftest?step=buy             buys a pretend token
  *   /api/disco/selftest?step=requery&id=...  asks about that purchase again
+ *   /api/disco/selftest?step=plans&service=mtn-data   how many plans VTpass lists, and the first few
+ *   /api/disco/selftest?step=find&service=dstv        VTpass's test decoder or JAMB profile
+ *   /api/disco/selftest?step=bill&service=mtn-data    buys the cheapest plan, or ₦100 of airtime (add &renew=1 for DStv and GOtv)
  * Add &disco=ikeja-electric to try another company.
  * It doesn't exist on the live site and buys only in the VTpass sandbox. When the sandbox refuses
  * the keys, it asks the real account for its wallet once, only to tell whose keys they are.
@@ -34,7 +38,28 @@ export default async (req: Request) => {
     return json(answer);
   };
 
+  const service = SERVICES.find((s) => s.id === params.get("service")) ?? SERVICES[0];
+  const account = service.account === "none" ? "" : service.account === "jamb" ? "0123456789" : service.account === "card" || service.id === "spectranet" ? "1212121212" : TEST.phone;
+  const about = { company: titleOf(service) };
+
   switch (params.get("step")) {
+    case "plans": {
+      const plans = await listPlans(service.id);
+      return reply("plans", Boolean(plans?.length), { ...about, count: plans?.length ?? null, first: plans?.slice(0, 5), ...(plans?.length ? {} : { answer: await diagnose(`service-variations?serviceID=${service.id}`) }) });
+    }
+    case "find": {
+      const plan = service.account === "jamb" ? (await listPlans(service.id))?.[0] : null;
+      const c = await identify({ serviceID: service.id, billersCode: account, ...(plan ? { type: plan.code } : {}) });
+      return reply("find", Boolean(c) && c !== "unavailable", { ...about, found: c });
+    }
+    case "bill": {
+      const renew = params.get("renew") === "1";
+      const plan = service.kind === "airtime" || renew ? null : (await listPlans(service.id))?.[0] ?? null;
+      if (service.kind !== "airtime" && !renew && !plan) return reply("bill", false, { ...about, reason: "no plans" });
+      const id = requestId("SELFTEST");
+      const sale = await pay(id, payFields(service, { account, phone: TEST.phone, plan, kobo: plan?.kobo ?? (renew ? 185000 : 10000), renew }));
+      return reply("bill", sale.state === "delivered" && (!service.pin || sale.pins.length > 0), { ...about, requestId: id, plan, sale });
+    }
     case "meter": {
       const holder = await lookupMeter(disco.id, TEST.meterNumber, "prepaid");
       const found = holder !== null && holder !== "unavailable";

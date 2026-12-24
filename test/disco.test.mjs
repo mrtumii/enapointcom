@@ -16,7 +16,7 @@ await pg.query("INSERT INTO meters (meter_number, status, holder_name) VALUES ('
 test.beforeEach(async () => {
   for (const k of ["PAYSTACK_WEBHOOK_SECRET", "ENA_STRIPE_SECRET_KEY", "ENA_METER_BACKEND_URL", "ENA_METER_BACKEND_KEY"]) delete process.env[k];
   Object.assign(process.env, {
-    CONTEXT: "production", PAYSTACK_SECRET_KEY: LIVE_KEY, RESEND_API_KEY: "unit", DISCO_FEE_NAIRA: "100",
+    CONTEXT: "production", PAYSTACK_SECRET_KEY: LIVE_KEY, RESEND_API_KEY: "unit", DISCO_FEE_NAIRA: "100", BILLS_FEES: "airtime=0",
     VTPASS_LIVE: "true", VTPASS_API_KEY: "unit", VTPASS_SECRET_KEY: "unit", VTPASS_PUBLIC_KEY: "unit",
   });
   Object.assign(world, { transactions: {}, calls: [], emails: [], vtpass: { balance: 1e6, sold: {}, answer: "delivered" } });

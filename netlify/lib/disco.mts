@@ -1,13 +1,15 @@
-import { db } from "./http.mts";
+import { db, fail, json, reference } from "./http.mts";
 import { receipt, sendEmail } from "./email.mts";
 import { logEvent, type OrderRow } from "./payments.mts";
-import { isPaystackTestKey, paystackSecret } from "./paystack.mts";
+import { initialize, isPaystackTestKey, paystackSecret } from "./paystack.mts";
 import { onLiveSite } from "./shop.mts";
-import { buy, requery, requestId, vtpassConfigured, vtpassLive, walletBalance, type MeterType, type Sale } from "./vtpass.mts";
+import { buy, pay, requery, requestId, vtpassConfigured, vtpassLive, walletBalance, type MeterType, type Pin, type Sale } from "./vtpass.mts";
 
 /*
  * Electricity tokens for Disco meters (Ikeja, Abuja, Eko...), bought from VTpass after the
  * customer has paid. ENA's own meters don't use this: see settle() in payments.mts.
+ * Airtime, data, TV, internet and exam PINs (bills.mts) are paid for and supplied by the same
+ * steps, so the rule "ask, never send twice" is written once.
  *   DISCO_FEE_NAIRA   what ENA adds to each purchase, set by the owner. Sales stay off until it is set.
  *
  * An order's supply state lives in metadata.disco:
@@ -43,9 +45,12 @@ export function discoFee(): number | null {
   return /^\d{1,4}$/.test(raw) ? Number(raw) : null;
 }
 
-/** On only when real money buys real tokens, or test money buys sandbox ones. Never a mix. */
-export const discoEnabled = () =>
-  Boolean(paystackSecret()) && vtpassConfigured() && discoFee() !== null && vtpassLive() === !isPaystackTestKey();
+/** On only when real money buys the real thing, or test money buys from the sandbox. Never a mix. */
+export const supplierReady = () => Boolean(paystackSecret()) && vtpassConfigured() && vtpassLive() === !isPaystackTestKey();
+export const discoEnabled = () => supplierReady() && discoFee() !== null;
+
+/** Whether an order is filled by VTpass: a Disco token, or a bill. */
+export const isSupplied = (o: { purpose: string }) => o.purpose === "disco-token" || o.purpose === "bill";
 
 /** The settings still to add or fix before Disco sales can start. Names only, never values. */
 export function discoMissing(): string[] {
@@ -65,14 +70,20 @@ export async function canSupply(naira: number): Promise<boolean> {
   if (balance === null) return false;
   const [{ owed }] = await db().sql<{ owed: number }>`
     SELECT COALESCE(SUM(amount_kobo - service_charge_kobo), 0)::float / 100 AS owed FROM orders
-    WHERE purpose = 'disco-token' AND status = 'paid' AND metadata->'disco'->>'state' = 'queued'`;
+    WHERE purpose IN ('disco-token', 'bill') AND status = 'paid' AND metadata->'disco'->>'state' = 'queued'`;
   return balance - owed >= naira;
 }
 
+export type BillKind = "airtime" | "data" | "tv" | "internet" | "exam";
 export type Supply = {
-  id: string; name: string; type: MeterType; holder: string; state?: "queued" | "buying" | "delivered" | "stuck";
+  id: string; name: string; holder: string; state?: "queued" | "buying" | "delivered" | "stuck";
   requestId?: string; refusals?: number; checkedAt?: string; startedAt?: string; token?: string; units?: string;
+  /** Electricity only. */
+  type?: MeterType;
+  /** Bills only: what was bought, for which number, and what VTpass is sent. */
+  kind?: BillKind; account?: string; plan?: string; fields?: Record<string, unknown>; needsPin?: boolean; pins?: Pin[];
 };
+export const accountOf = (o: OrderRow) => o.meter_number || supplyOf(o).account || "";
 export const supplyOf = (o: OrderRow) => o.metadata?.disco as Supply;
 
 /** Moves an order from one supply state to the next. Only one caller can win each move. */
@@ -87,19 +98,39 @@ async function move(order: OrderRow, from: string, change: Partial<Supply>): Pro
 
 async function tellStaff(order: OrderRow, title: string, notes: string[]) {
   const s = supplyOf(order);
-  const m = receipt(title, [["Order", order.reference], ["Disco", s.name], ["Meter", order.meter_number], ["Token value", `₦${faceNaira(order).toLocaleString("en-NG")}`], ["VTpass request", s.requestId || "none"]], notes);
+  const m = receipt(title, [["Order", order.reference], [s.kind ? "Service" : "Disco", s.name], [s.kind ? "For" : "Meter", accountOf(order)], ["Value", `₦${faceNaira(order).toLocaleString("en-NG")}`], ["VTpass request", s.requestId || "none"]], notes);
   await sendEmail(STAFF_EMAIL, `${title}: ${order.reference}`, m.html, m.text);
 }
 
 const faceNaira = (o: OrderRow) => (o.amount_kobo - o.service_charge_kobo) / 100;
 const now = () => new Date().toISOString();
 
+const DONE: Record<BillKind, string> = {
+  airtime: "Your airtime has been sent", data: "Your data has been sent", tv: "Your TV subscription is paid",
+  internet: "Your internet plan is paid", exam: "Your exam PIN is ready",
+};
+async function billReceipt(order: OrderRow) {
+  const s = supplyOf(order);
+  const title = DONE[s.kind!];
+  const rows: [string, string][] = [
+    ...(s.pins ?? []).flatMap((p): [string, string][] => [["PIN", p.pin], ...(p.serial ? [["Serial number", p.serial] as [string, string]] : []), ...(p.expires ? [["Use before", p.expires] as [string, string]] : [])]),
+    ["Service", s.name], ...(s.plan ? [["Plan", s.plan] as [string, string]] : []), ...(s.account ? [["For", s.account] as [string, string]] : []),
+    ["Paid", `₦${(order.amount_kobo / 100).toLocaleString("en-NG")}`], ["Reference", order.reference],
+  ];
+  const m = receipt(title, rows, [s.pins ? "Keep the PIN private. Anyone who has it can use it." : "Keep the reference in case you need help."]);
+  await sendEmail(order.email, `${title} ${order.reference}`, m.html, m.text);
+}
+
 async function finish(order: OrderRow, sale: Sale): Promise<void> {
   const s = supplyOf(order);
-  if (sale.state === "delivered" && (sale.token || s.type === "postpaid")) {
-    const done = await move(order, "buying", { state: "delivered", token: sale.token, units: sale.units, checkedAt: now() });
+  // "Delivered" without the token or PIN the customer paid for isn't finished: it is asked about again below.
+  const complete = sale.state === "delivered" && (s.kind ? !s.needsPin || sale.pins.length > 0 : Boolean(sale.token) || s.type === "postpaid");
+  if (sale.state === "delivered" && complete) {
+    const got = s.kind ? (s.needsPin ? { pins: sale.pins } : {}) : { token: sale.token, units: sale.units };
+    const done = await move(order, "buying", { state: "delivered", ...got, checkedAt: now() });
     if (!done) return;
     await logEvent(order, "vtpass", "delivered", { requestId: s.requestId });
+    if (s.kind) return billReceipt(done);
     const m = receipt(sale.token ? "Your electricity token" : "Your electricity bill is paid", [
       ...(sale.token ? [["Token", sale.token] as [string, string]] : []),
       ...(sale.units ? [["Units", `${sale.units} kWh`] as [string, string]] : []),
@@ -115,7 +146,7 @@ async function finish(order: OrderRow, sale: Sale): Promise<void> {
     if (!row) return;
     await logEvent(order, "vtpass", "refused", { requestId: s.requestId, code: sale.code });
     if (refusals === 1 || stuck) {
-      await tellStaff(row, stuck ? "Disco token needs a person" : "Disco token refused", [
+      await tellStaff(row, s.kind ? (stuck ? "Bill needs a person" : "Bill refused") : stuck ? "Disco token needs a person" : "Disco token refused", [
         `VTpass answered with code ${sale.code}${sale.code === "018" ? " (the VTpass wallet is low: add money)" : ""}. Nothing was bought.`,
         stuck ? "We have stopped trying. Contact VTpass, then the customer." : "The site tries again by itself.",
       ]);
@@ -129,14 +160,14 @@ async function finish(order: OrderRow, sale: Sale): Promise<void> {
   const row = await move(order, "buying", { state: stuck ? "stuck" : "buying", checkedAt: now() });
   if (row && stuck) {
     await logEvent(order, "vtpass", "stuck", { requestId: s.requestId, code: sale.code });
-    await tellStaff(row, "Disco token needs a person", ["VTpass hasn't confirmed this purchase after an hour. It may have been sold, so ask VTpass about the request above before buying it again or paying the customer back."]);
+    await tellStaff(row, s.kind ? "Bill needs a person" : "Disco token needs a person", ["VTpass hasn't confirmed this purchase after an hour. It may have been sold, so ask VTpass about the request above before buying it again or paying the customer back."]);
   }
 }
 
-/** Takes a paid order one step further: buys the token, or asks what became of the purchase. */
+/** Takes a paid order one step further: buys what was paid for, or asks what became of the purchase. */
 export async function supply(order: OrderRow): Promise<void> {
   const s = supplyOf(order);
-  if (order.purpose !== "disco-token" || order.status !== "paid" || !discoEnabled()) return;
+  if (!isSupplied(order) || order.status !== "paid" || !supplierReady()) return;
   // An order paid for with test money must never get a real token, even if live keys are added later.
   if (Boolean(order.metadata?.live) !== vtpassLive()) return;
   if (s.state === "buying") {
@@ -150,10 +181,35 @@ export async function supply(order: OrderRow): Promise<void> {
   const claimed = await move(order, "queued", { state: "buying", requestId: requestId(order.reference), startedAt: now(), checkedAt: now() });
   if (!claimed) return;
   const c = supplyOf(claimed);
-  await finish(claimed, await buy({ requestId: c.requestId!, serviceID: c.id, meterNumber: order.meter_number, type: c.type, naira: faceNaira(order), phone: order.phone }));
+  await finish(claimed, c.kind ? await pay(c.requestId!, c.fields!)
+    : await buy({ requestId: c.requestId!, serviceID: c.id, meterNumber: order.meter_number, type: c.type!, naira: faceNaira(order), phone: order.phone }));
 }
 
-/** Marks a Disco order paid and buys its token. Returns true when this call settled it. */
+/** Records an order for something VTpass supplies and opens its Paystack page. Everything must have been checked first. */
+export async function openSupplied(req: Request, o: { purpose: "disco-token" | "bill"; email: string; phone: string; meterNumber: string; kobo: number; feeKobo: number; supply: Supply; productName?: string }): Promise<Response> {
+  const sql = db().sql;
+  const ref = reference("ENA", 10);
+  const [order] = await sql<OrderRow>`
+    INSERT INTO orders (reference, email, phone, meter_number, purpose, amount_kobo, service_charge_kobo, units_kwh_milli, provider, metadata)
+    VALUES (${ref}, ${o.email}, ${o.phone}, ${o.meterNumber}, ${o.purpose}, ${o.kobo + o.feeKobo}, ${o.feeKobo}, 0, 'paystack',
+            ${JSON.stringify({ disco: o.supply, live: vtpassLive(), productName: o.productName })}::jsonb)
+    RETURNING *`;
+  const page = await initialize({
+    email: o.email, amountKobo: order.amount_kobo, reference: ref,
+    callbackUrl: `${new URL(req.url).origin}/pay/return.html?reference=${encodeURIComponent(ref)}`,
+    metadata: { purpose: o.purpose, service: o.supply.id, ...(o.meterNumber ? { meterNumber: o.meterNumber } : {}) },
+  });
+  if (!page.url) {
+    await sql`UPDATE orders SET status = 'failed' WHERE id = ${order.id}`;
+    await logEvent(order, "paystack", "initialize-failed", { httpStatus: page.status, message: page.message });
+    return fail("We couldn't reach the payment provider just now. Please try again in a moment.", 502);
+  }
+  await sql`UPDATE orders SET authorization_url = ${page.url} WHERE id = ${order.id}`;
+  await logEvent(order, "paystack", "initialized", { amountKobo: order.amount_kobo });
+  return json({ reference: ref, authorizationUrl: page.url }, 201);
+}
+
+/** Marks a Disco or bill order paid and buys it. Returns true when this call settled it. */
 export async function settleDisco(order: OrderRow, details: Record<string, unknown>, paymentRef: string, log: unknown): Promise<boolean> {
   const [row] = await db().sql<OrderRow>`
     UPDATE orders SET status = 'paid', paid_at = now(), provider_ref = ${paymentRef},
@@ -166,11 +222,11 @@ export async function settleDisco(order: OrderRow, details: Record<string, unkno
   return true;
 }
 
-/** Works through paid orders still waiting for a token. */
+/** Works through paid orders still waiting for what they bought. */
 export async function supplyWaiting(): Promise<number> {
-  if (!discoEnabled()) return 0;
+  if (!supplierReady()) return 0;
   const orders = await db().sql<OrderRow>`
-    SELECT * FROM orders WHERE purpose = 'disco-token' AND status = 'paid' AND metadata->'disco'->>'state' IN ('queued', 'buying')
+    SELECT * FROM orders WHERE purpose IN ('disco-token', 'bill') AND status = 'paid' AND metadata->'disco'->>'state' IN ('queued', 'buying')
     ORDER BY random() LIMIT 20`;
   await Promise.allSettled(orders.map(supply));
   return orders.length;
@@ -182,7 +238,7 @@ export async function supplyWaiting(): Promise<number> {
  */
 export async function recheck(order: OrderRow): Promise<"delivered" | "trying" | "unknown" | "refused"> {
   const s = supplyOf(order);
-  if (order.status !== "paid" || !discoEnabled() || Boolean(order.metadata?.live) !== vtpassLive()) return "refused";
+  if (order.status !== "paid" || !supplierReady() || Boolean(order.metadata?.live) !== vtpassLive()) return "refused";
   if (s.state === "delivered") return "delivered";
   if (s.state !== "stuck") return "trying";
   const last = await requery(s.requestId!);
@@ -202,5 +258,6 @@ export async function recheck(order: OrderRow): Promise<"delivered" | "trying" |
 /** What the receipt page shows. */
 export function shapeSupply(o: OrderRow) {
   const s = supplyOf(o);
+  if (s.kind) return { kind: s.kind, name: s.name, plan: s.plan ?? null, account: s.account ?? "", holder: s.holder, state: s.state ?? null, pins: s.pins ?? [] };
   return { name: s.name, type: s.type, holder: s.holder, state: s.state ?? null, token: s.token || null, units: s.units || null };
 }
