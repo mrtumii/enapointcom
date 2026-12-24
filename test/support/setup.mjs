@@ -76,6 +76,7 @@ globalThis.fetch = async (url, init = {}) => {
         ? { Customer_Name: "ADA OKAFOR", Address: "1 Secret Street", Min_Purchase_Amount: 500, WrongBillersCode: false }
         : { error: "This meter is not correct", WrongBillersCode: true } });
     }
+    if (v.answer === "duplicate" && (action === "pay" || action === "requery")) return Response.json({ code: "019" }); // sells nothing
     const bill = b.serviceID ?? v.sold[b.request_id]?.serviceID;
     if (bill && !/electric$/.test(bill) && v.answer !== "refused" && action !== "balance") {
       const got = { code: "000", content: { transactions: { status: v.pending ? "pending" : "delivered" } }, purchased_code: "",

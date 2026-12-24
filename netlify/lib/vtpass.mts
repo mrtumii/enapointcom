@@ -131,7 +131,8 @@ export type Pin = { pin: string; serial: string; expires: string };
 export type Sale = { state: "delivered"; token: string; units: string; pins: Pin[] } | { state: "refused"; code: string } | { state: "unknown"; code: string };
 
 // Codes VTpass gives when nothing was sold. Every other answer, and silence, may still be a sale.
-const REFUSED = ["010", "011", "012", "013", "016", "017", "018", "021", "022", "023", "024", "027", "028", "030", "031", "032", "034", "035", "040", "085", "087", "091"];
+// 019 is for one number or meter buying twice within 30 seconds: VTpass refuses the second for good (checked 2026-12-24).
+const REFUSED = ["010", "011", "012", "013", "016", "017", "018", "019", "021", "022", "023", "024", "027", "028", "030", "031", "032", "034", "035", "040", "085", "087", "091"];
 
 /** Exam and internet PINs. Each service names these fields differently too. */
 function readPins(r: Reply): Pin[] {

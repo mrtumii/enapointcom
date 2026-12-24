@@ -18,7 +18,7 @@ const TEST = { meterNumber: "1111111111111", phone: "08011111111", naira: 5000 }
  *   /api/disco/selftest?step=plans&service=mtn-data   how many plans VTpass lists, and the first few
  *   /api/disco/selftest?step=find&service=dstv        VTpass's test decoder or JAMB profile
  *   /api/disco/selftest?step=bill&service=mtn-data    buys the cheapest plan, or ₦100 of airtime (add &renew=1 for DStv and GOtv)
- * Add &disco=ikeja-electric to try another company. A purchase that takes over 7 seconds answers
+ * Add &disco=ikeja-electric to try another company, and &naira=2000 for another amount. A purchase that takes over 7 seconds answers
  * "still waiting" with its requestId; the result goes to the function log, or ask with step=requery.
  * It doesn't exist on the live site and buys only in the VTpass sandbox. When the sandbox refuses
  * the keys, it asks the real account for its wallet once, only to tell whose keys they are.
@@ -82,7 +82,7 @@ export default async (req: Request, context?: Context) => {
     }
     case "buy": {
       const id = requestId("SELFTEST");
-      return soon("buy", id, buy({ requestId: id, serviceID: disco.id, type: "prepaid", ...TEST })
+      return soon("buy", id, buy({ requestId: id, serviceID: disco.id, type: "prepaid", ...TEST, naira: Math.min(Number(params.get("naira")) || TEST.naira, 20_000) })
         .then((sale) => reply("buy", sale.state === "delivered" && Boolean(sale.token), { requestId: id, sale })));
     }
     case "requery": {

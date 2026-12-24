@@ -145,7 +145,8 @@ async function finish(order: OrderRow, sale: Sale): Promise<void> {
     const row = await move(order, "buying", { state: stuck ? "stuck" : "queued", refusals, checkedAt: now() });
     if (!row) return;
     await logEvent(order, "vtpass", "refused", { requestId: s.requestId, code: sale.code });
-    if (refusals === 1 || stuck) {
+    // 019 only means the same number or meter bought something seconds ago, so staff needn't hear about the first one.
+    if ((refusals === 1 && sale.code !== "019") || stuck) {
       await tellStaff(row, s.kind ? (stuck ? "Bill needs a person" : "Bill refused") : stuck ? "Disco token needs a person" : "Disco token refused", [
         `VTpass answered with code ${sale.code}${sale.code === "018" ? " (the VTpass wallet is low: add money)" : ""}. Nothing was bought.`,
         stuck ? "We have stopped trying. Contact VTpass, then the customer." : "The site tries again by itself.",

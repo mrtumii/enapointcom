@@ -171,6 +171,20 @@ test("someone who paid still gets it after the owner takes that kind off sale", 
   assert.equal((await receipt(reference)).bill.state, "delivered");
 });
 
+test("airtime then data for one number: VTpass's duplicate refusal is tried again, without a word to staff", async () => {
+  world.vtpass.answer = "duplicate";
+  const { reference } = await order({ service: "mtn-data", account: "08031112222", plan: "mtn-1gb-600" });
+  await pay(reference);
+  world.vtpass.answer = "delivered";
+  const before = sent().length;
+  await supplyWaiting(); // too soon
+  assert.equal(sent().length, before);
+  await age(reference, 5);
+  await supplyWaiting();
+  assert.equal((await receipt(reference)).bill.state, "delivered");
+  assert.ok(!world.emails.some((e) => /refused/i.test(e.subject)));
+});
+
 test("help on a bill tells staff what it was", async () => {
   const { reference } = await order({ service: "dstv", account: "1212121212", renew: true });
   assert.match((await post(help, { reference, message: "Still no picture" })).caseNumber, /^HELP-/);
