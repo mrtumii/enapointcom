@@ -18,7 +18,7 @@ Each answers a complaint in `ena-point-app/complaints.md`. They outrank every ne
 | 2 | Nothing stands between you and buying | No account, password or code. Works on a 360 px phone with a weak signal |
 | 3 | A person can always be reached | "Get help" on an order gives a case number straight away. Reply within one working day |
 | 4 | No speed we haven't measured | Never write "instant" or "in seconds" until delivery has been timed on real purchases |
-| 5 | Your money is never trapped | Pay for the thing itself. No wallet to fund |
+| 5 | Your money is never trapped | Pay for the thing itself. No wallet to fund. If a token or unit is never delivered, the money goes back to the customer |
 
 ## 3. What is on sale
 **The server decides, not this file and not the app.** Open <https://www.enapoint.com/api/shop> to see the truth right now.
@@ -44,6 +44,12 @@ Try these after any change that touches them.
 5. **Get help:** one message, one case number, no second payment.
 
 If we already know we can't deliver, we refuse **before** the payment page opens.
+
+**When a token or unit is never delivered** (owner, 2026-12-24): the customer's money is returned to them or kept for them in a wallet. ENA has no wallet today, so it is **returned the way they paid**.
+- First ask the supplier, and refund only when it confirms nothing was sold. Otherwise the customer could get both.
+- The owner makes the refund in Paystack or Stripe. Agents never do.
+- If a wallet is ever built, the customer chooses it, and can withdraw the money to a bank at any time.
+- This is for undelivered electricity and bills. Products are still replaced, not refunded.
 
 ## 5. One product, three platforms
 | | Website | iPhone | Android |
@@ -88,6 +94,6 @@ Store rules change. Read the current [App Review Guidelines](https://developer.a
 - [ ] After release: buy one real item and check that it settles. A green test isn't a sale
 
 ## 9. Not decided
-- `[ASK OWNER: what happens to the money when a unit or token can never be delivered]`
+- `[ASK OWNER: does a refund for an undelivered token include our fee? Suggested: yes, the full amount]`
 - `[ASK OWNER: support hours and WhatsApp number]`
 - `[ASK OWNER: warranty for everything except batteries (5 years)]`
