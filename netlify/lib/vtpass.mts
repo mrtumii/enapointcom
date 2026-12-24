@@ -61,12 +61,12 @@ export async function walletBalance(): Promise<number | null> {
   return Number.isFinite(n) ? n : null;
 }
 
-/** What VTpass answers to a wallet request, for finding out why it can't be read. Never includes a key. */
-export async function diagnose(): Promise<{ status: number | null; answer: string }> {
+/** VTpass's raw answer to a request, for finding out why it can't be used. Never includes a key. */
+export async function diagnose(path: string, body?: Record<string, unknown>): Promise<{ status: number | null; answer: string }> {
   const keys = ["VTPASS_API_KEY", "VTPASS_PUBLIC_KEY", "VTPASS_SECRET_KEY"].map(env).filter(Boolean);
   const clean = (s: string) => keys.reduce((t, k) => t.replaceAll(k, "[key]"), s).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
   try {
-    const { status, raw } = await send("balance");
+    const { status, raw } = await send(path, body);
     return { status, answer: clean(raw) };
   } catch (e) {
     const cause = e instanceof Error ? `${e.message} ${(e.cause as any)?.code ?? ""}` : String(e);

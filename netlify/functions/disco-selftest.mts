@@ -33,7 +33,9 @@ export default async (req: Request) => {
     meter: holder && holder !== "unavailable" ? { found: true, name: maskName(holder.name), minNaira: holder.minNaira } : { found: false, reason: holder ?? "no such meter" },
     purchase: bought,
     askedAgain: asked,
-    ...(wallet === null ? { walletAnswer: await diagnose(), keys: await keyClues() } : {}),
+    ...(wallet === null ? { walletAnswer: await diagnose("balance"), // api-key + public-key
+      meterAnswer: await diagnose("merchant-verify", { serviceID: disco.id, billersCode: TEST.meterNumber, type: "prepaid" }), // api-key + secret-key
+      keys: await keyClues() } : {}),
     missing: discoMissing(),
   });
 };
