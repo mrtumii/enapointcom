@@ -4,6 +4,9 @@ export const SITE = "https://www.enapoint.com";
 
 const cap = globalThis.Capacitor;
 export const isNative = Boolean(cap?.isNativePlatform?.());
+const android = cap?.getPlatform?.() === "android";
+/** What to call this phone in a sentence. */
+export const PHONE = android ? "Android" : "iPhone";
 const plugin = (name) => (isNative ? cap.Plugins?.[name] : null);
 
 export class ApiError extends Error {
@@ -44,7 +47,7 @@ export function payUrl(url) {
   } catch { return null; }
 }
 
-/** Opens a page in the in-app Safari sheet, where the address and the padlock are visible. */
+/** Opens a page in the in-app Safari sheet (a Chrome tab on Android), where the address and the padlock are visible. */
 export async function openPage(url, onClose) {
   const browser = plugin("Browser");
   if (!browser) { window.open(url, "_blank", "noopener"); onClose?.(); return; }
@@ -55,7 +58,7 @@ export async function openPage(url, onClose) {
   await browser.open({ url, presentationStyle: "fullscreen", toolbarColor: "#ffffff" });
 }
 export async function closePage() {
-  try { await plugin("Browser")?.close(); } catch { /* already closed */ }
+  try { await plugin("Browser")?.close(); } catch { /* already closed, or Android, where only the customer can close it */ }
 }
 
 // Saved on this phone only.
@@ -95,6 +98,7 @@ export async function setReminder(id, meterLabel, on) {
   if ((await p.requestPermissions()).display !== "granted") return false;
   await p.schedule({ notifications: [{
     id, title: "Check your meter", body: `See how many units are left on ${meterLabel}.`,
+    isExactNotification: false, // the hour is close enough, and Android asks for a special permission to do better
     schedule: { on: { weekday: new Date().getDay() + 1, hour: 18, minute: 0 } },
   }] });
   return true;
@@ -107,4 +111,21 @@ export function onResume(fn) {
   const p = plugin("App");
   if (p) p.addListener("appStateChange", (s) => { if (s.isActive) fn(); });
   else document.addEventListener("visibilitychange", () => { if (!document.hidden) fn(); });
+}
+
+/** Android's own back button or swipe. `goBack` answers false when there is nowhere left to go, and the app steps aside. */
+export function onBack(goBack) {
+  const p = android && plugin("App");
+  if (p) p.addListener("backButton", () => { if (!goBack()) p.minimizeApp(); });
+}
+
+/** On Android the keyboard squeezes the page, so the tabs make room for the form while someone is typing. */
+export function onKeyboard(fn) {
+  if (!android) return;
+  let tallest = innerHeight, width = innerWidth;
+  addEventListener("resize", () => {
+    if (innerWidth !== width) { width = innerWidth; tallest = innerHeight; }
+    tallest = Math.max(tallest, innerHeight);
+    fn(innerHeight < tallest * 0.8);
+  });
 }

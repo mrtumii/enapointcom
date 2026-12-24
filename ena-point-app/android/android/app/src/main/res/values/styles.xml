@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/ena_graphite</item>
+        <item name="colorPrimaryDark">@color/ena_graphite</item>
+        <item name="colorAccent">@color/ena_flame</item>
+        <!-- Shows behind the status bar on older phones, where the page can't reach it. -->
+        <item name="android:windowBackground">@color/ena_graphite</item>
+    </style>
+
+    <!-- The opening screen: the ENA mark on graphite, as on the iPhone. -->
+    <style name="AppTheme.Launch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ena_graphite</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/AppTheme</item>
+    </style>
+</resources>

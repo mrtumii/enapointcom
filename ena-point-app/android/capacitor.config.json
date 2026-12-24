@@ -1,0 +1,27 @@
+{
+  "appId": "com.enapoint.app",
+  "appName": "ENA Point",
+  "webDir": "../ios/web",
+  "android": {
+    "backgroundColor": "#16181b",
+    "minWebViewVersion": 89
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "backgroundColor": "#16181b",
+      "showSpinner": false
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK"
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_ena",
+      "iconColor": "#F26B1D"
+    }
+  },
+  "server": {
+    "errorPath": "old.html"
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ENA Point</string>
+    <string name="title_activity_main">ENA Point</string>
+    <string name="package_name">com.enapoint.app</string>
+    <string name="custom_url_scheme">com.enapoint.app</string>
+</resources>

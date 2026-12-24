@@ -1,4 +1,4 @@
-/* ENA Point for iPhone. The graphite, white and flame of enapoint.com: graphite carries the name, flame marks the next step. */
+/* ENA Point for iPhone and Android. The graphite, white and flame of enapoint.com: graphite carries the name, flame marks the next step. */
 @font-face { font-family: Schibsted; src: url(fonts/schibsted-grotesk-latin-wght-normal.woff2) format("woff2"); font-weight: 400 900; }
 @font-face { font-family: Schibsted; src: url(fonts/schibsted-grotesk-latin-ext-wght-normal.woff2) format("woff2"); font-weight: 400 900; unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0; }
 :root {
@@ -33,6 +33,7 @@ small, .fine { font-size: 15px; color: var(--steel); }
 .lead { font-size: 19px; }
 
 #tabs { position: fixed; z-index: 2; inset: auto 0 0; display: flex; background: #fff; box-shadow: 0 -1px 0 var(--line); padding: 6px 8px calc(var(--bottom) + 4px); }
+.typing #tabs { display: none; } /* Android, while the keyboard is up */
 #tabs button { flex: 1; display: grid; justify-items: center; gap: 2px; min-height: 48px; padding: 4px 0; font-size: 12px; font-weight: 600; color: var(--steel); }
 #tabs [aria-current] { color: #c5380a; }
 #tabs [aria-current] svg { fill: rgb(242 107 29 / .16); }

@@ -25,7 +25,7 @@ test.after(async () => { await browser?.close(); server.close(); server.closeAll
 
 const bridge = () => {
   const native = (window.__native = { opened: [], reminders: [], shared: [], offline: false, listeners: {} });
-  window.Capacitor = { isNativePlatform: () => true, Plugins: {
+  window.Capacitor = { isNativePlatform: () => true, getPlatform: () => window.__platform ?? "ios", Plugins: {
     CapacitorHttp: { request: async ({ url, method, headers, data }) => {
       if (native.offline) throw new Error("offline");
       if (!url.startsWith("https://www.enapoint.com/")) throw new Error("wrong host " + url);
@@ -38,15 +38,16 @@ const bridge = () => {
     Preferences: { get: async ({ key }) => ({ value: localStorage.getItem(key) }), set: async ({ key, value }) => localStorage.setItem(key, value), clear: async () => localStorage.clear() },
     Share: { share: async (o) => { native.shared.push(o.text); } },
     LocalNotifications: { requestPermissions: async () => ({ display: native.deny ? "denied" : "granted" }), schedule: async (o) => native.reminders.push(o), cancel: async () => {} },
-    App: { addListener: () => {} },
+    App: { addListener: (n, f) => { native.listeners[n] = f; }, minimizeApp: () => { native.away = true; } },
   } };
 };
-async function phone(size = { width: 440, height: 956 }) {
+async function phone(size = { width: 440, height: 956 }, platform = "ios") {
   const context = await browser.newContext({ viewport: size, deviceScaleFactor: SHOTS ? 3 : 1, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/status of 4\d\d/.test(m.text())) page.errors.push(m.text()); });
+  await page.addInitScript((p) => { window.__platform = p; }, platform);
   await page.addInitScript(bridge);
   await page.goto(base);
   page.shot = async (name) => { if (SHOTS) { await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(300); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
@@ -310,4 +311,45 @@ test("no screen scrolls sideways on the smallest iPhone, and every control is ea
   for (const t of ["Shop", "Orders", "Help"]) { await page.locator("#tabs").getByRole("button", { name: t }).click(); await check(); }
   await page.locator("#tabs").getByRole("button", { name: "Shop" }).click();
   await page.getByText("ENA Lithium Battery 1 kWh").click(); await check();
+});
+
+test("Android: the phone's back button, the keyboard and the wording", opts, async () => {
+  shopIs({ units: false });
+  const page = await phone({ width: 360, height: 800 }, "android");
+  const pressBack = () => page.evaluate(() => window.__native.listeners.backButton());
+  const away = () => page.evaluate(() => Boolean(window.__native.away));
+  await page.getByRole("heading", { name: "Power made where you use it" }).waitFor();
+  await page.locator("#tabs").getByRole("button", { name: "Help" }).click();
+  await page.tap1(/Write to us/);
+  await page.setViewportSize({ width: 360, height: 480 }); // the keyboard opens
+  await page.locator("#tabs").waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.locator("#tabs").waitFor({ state: "visible" });
+  await page.getByLabel("Your name").fill("Ada"); await page.getByLabel("Email").fill("ada@example.com"); await page.getByLabel("Message").fill("Hello");
+  const [sent] = await Promise.all([page.waitForRequest(/\/api\/contact/), page.tap1("Send")]);
+  assert.match(sent.postDataJSON().message, /ENA Point Android app/);
+  await page.getByText("Message sent").waitFor();
+  await pressBack(); await pressBack(); // the message, then Help
+  await page.getByText("Common questions").waitFor();
+  assert.equal(await away(), false);
+  await pressBack();
+  await page.getByRole("heading", { name: "Power made where you use it" }).waitFor(); // the first tab
+  assert.equal(await away(), false);
+  await pressBack();
+  assert.equal(await away(), true); // only then does the app step aside
+  await page.locator("#tabs").getByRole("button", { name: "Meters" }).click();
+  await addMeter(page, "4512889023", "Home");
+  await page.tap1(/Home/);
+  await page.evaluate(() => { window.__native.deny = true; });
+  await page.getByRole("switch").click();
+  await page.getByText("Turn them on in the phone's Settings.").waitFor();
+  assert.deepEqual(page.errors, []);
+});
+
+test("iPhone: the tabs stay put when the page changes height", opts, async () => {
+  shopIs({ units: false });
+  const page = await phone();
+  await page.setViewportSize({ width: 440, height: 500 });
+  await page.waitForTimeout(200);
+  assert.equal(await page.locator("#tabs").isVisible(), true);
 });
