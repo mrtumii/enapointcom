@@ -174,3 +174,17 @@ test("a test copy names the settings that are missing, without values, and the l
   Object.assign(process.env, { PAYSTACK_SECRET_KEY: TEST_KEY, VTPASS_API_KEY: "unit", DISCO_FEE_NAIRA: "100" });
   assert.deepEqual([(await read()).discosMissing, (await read()).discos.feeKobo], [[], 10000]);
 });
+
+test("the VTpass self-test runs on test copies with the sandbox only", async () => {
+  const selftest = (await import("../netlify/functions/disco-selftest.mts")).default;
+  const run = () => selftest(new Request("https://preview.test/api/disco/selftest"));
+  assert.equal((await run()).status, 404);
+  process.env.CONTEXT = "deploy-preview";
+  assert.equal((await run()).status, 404, "never with a live VTpass account");
+  assert.equal(world.calls.length, 0);
+  process.env.VTPASS_LIVE = "";
+  const r = await (await run()).json();
+  assert.equal(r.ok, true);
+  assert.equal(r.purchase.token, "2636-2054-4059-8275-7802");
+  assert.ok(world.calls.every((c) => c.url.startsWith("https://sandbox.vtpass.com/")));
+});
