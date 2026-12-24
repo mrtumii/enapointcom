@@ -14,12 +14,13 @@ export const vtpassConfigured = () =>
 type Reply = Record<string, any>;
 
 /** Sends one request. Throws only when there was no answer at all. */
-async function send(path: string, body?: Record<string, unknown>, live = vtpassLive()): Promise<{ status: number; raw: string }> {
+async function send(path: string, body?: Record<string, unknown>, live = vtpassLive(), headers: Record<string, string> = {}): Promise<{ status: number; raw: string }> {
   const res = await fetch(`https://${live ? "" : "sandbox."}vtpass.com/api/${path}`, {
     method: body ? "POST" : "GET",
     headers: {
       accept: "application/json", "content-type": "application/json", "api-key": env("VTPASS_API_KEY"),
       ...(body ? { "secret-key": env("VTPASS_SECRET_KEY") } : { "public-key": env("VTPASS_PUBLIC_KEY") }),
+      ...headers,
     },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(20_000),
@@ -80,12 +81,17 @@ export async function diagnose(path: string, body?: Record<string, unknown>): Pr
  */
 export async function keyClues() {
   const other = await send("balance", undefined, !vtpassLive()).catch(() => null);
+  // The same request with one key made up. A different answer means VTpass knows the real one.
+  const short = (r: { status: number; raw: string } | null) => (r ? `${r.status} ${r.raw.slice(0, 80)}` : "no answer");
+  const madeUp = async (name: string, value: string) => short(await send("balance", undefined, vtpassLive(), { [name]: value }).catch(() => null));
   const looks = (name: string, prefix: string) => {
     const v = env(name);
     return v.startsWith(prefix) ? "ok" : /^(PK_|SK_)/.test(v) ? "this is a different key" : /["'\s]/.test(v) ? "has quotes or spaces in it" : `doesn't start with ${prefix}`;
   };
   return {
     acceptedBy: other?.status === 200 && /"balance"/.test(other.raw) ? (vtpassLive() ? "the test account" : "the real account") : "neither account",
+    withMadeUpApiKey: await madeUp("api-key", "0".repeat(32)),
+    withMadeUpPublicKey: await madeUp("public-key", `PK_${"0".repeat(60)}`),
     VTPASS_API_KEY: /^(PK_|SK_)/.test(env("VTPASS_API_KEY")) ? "this is a different key" : `${env("VTPASS_API_KEY").length} characters`,
     VTPASS_PUBLIC_KEY: looks("VTPASS_PUBLIC_KEY", "PK_"),
     VTPASS_SECRET_KEY: looks("VTPASS_SECRET_KEY", "SK_"),
