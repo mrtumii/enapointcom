@@ -28,13 +28,15 @@ Its app has a wallet, sign-in, custom meter names, refer-and-earn, and "Buy Agai
 ## Switching it on (owner)
 1. Finish the steps in `disco.md` first; the keys, wallet and Paystack are shared.
 2. In VTpass, Product Settings, tick every service above, on the test account and later on the live one. An unticked service refuses the purchase after the customer has paid (code 028).
-3. In Netlify, set `BILLS_FEES`, for example `airtime=0, data=0, tv=100, internet=100, exam=100`. That is naira added to each purchase. A kind you leave out isn't sold. Deploy Previews first, then Production.
+3. In Netlify, set `BILLS_FEES` to `airtime=0, data=0, tv=100, internet=100, exam=100`. That is naira added to each purchase. A kind you leave out isn't sold. Deploy Previews first, then Production.
 4. On a preview, open `/api/disco/selftest?step=bill&service=mtn` (then `mtn-data`, `dstv`, `gotv`, `startimes`, `smile-direct`, `spectranet`, `waec`, `jamb`). Each buys something pretend.
 5. Get VTpass's written confirmation (see `disco.md`) to cover these services too.
 6. For the app: once Apple has approved 1.0, set `SELLS_UNITS` in `ios/web/js/version.js`, raise the version, and use the notes in `growth/store-page.md`.
 
 ## Fees
-`[ASK OWNER: fee for each kind]` Paystack takes 1.5%, plus ₦100 from ₦2,500 up. VTpass's sample answers show 3.5% commission on MTN airtime and 1.5% on DStv, but the real rates are in the live account. On those figures, with no fee:
+**The owner chose on 2026-12-24:** ₦0 on airtime and data, ₦100 on TV, internet and exam PINs. So `BILLS_FEES` is `airtime=0, data=0, tv=100, internet=100, exam=100`. Check it against the real commission rates in the live VTpass account before launch.
+
+Paystack takes 1.5%, plus ₦100 from ₦2,500 up. VTpass's sample answers show 3.5% commission on MTN airtime and 1.5% on DStv, but the real rates are in the live account. On those figures, with no fee:
 
 | Sale | Commission | Paystack | Left |
 |---|---|---|---|
