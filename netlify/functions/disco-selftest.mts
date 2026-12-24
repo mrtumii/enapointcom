@@ -3,7 +3,7 @@ import { discoMissing, findDisco } from "../lib/disco.mts";
 import { maskName } from "../lib/holder.mts";
 import { fail, json } from "../lib/http.mts";
 import { onLiveSite } from "../lib/shop.mts";
-import { buy, diagnose, lookupMeter, requery, requestId, vtpassConfigured, vtpassLive, walletBalance } from "../lib/vtpass.mts";
+import { buy, diagnose, keyClues, lookupMeter, requery, requestId, vtpassConfigured, vtpassLive, walletBalance } from "../lib/vtpass.mts";
 
 // VTpass's own test meter and phone numbers, from its documentation.
 const TEST = { meterNumber: "1111111111111", phone: "08011111111", naira: 1000 };
@@ -12,7 +12,8 @@ const TEST = { meterNumber: "1111111111111", phone: "08011111111", naira: 1000 }
  * Checks the VTpass connection on a test copy of the site, without Paystack: reads the
  * wallet, looks up VTpass's test meter, buys a pretend token and asks about it again.
  * Open /api/disco/selftest?disco=ikeja-electric to try another company.
- * It doesn't exist on the live site, and it only ever uses the VTpass sandbox.
+ * It doesn't exist on the live site and buys only in the VTpass sandbox. When the sandbox refuses
+ * the keys, it asks the real account for its wallet once, only to tell whose keys they are.
  */
 export default async (req: Request) => {
   if (onLiveSite() || vtpassLive()) return fail("Not found.", 404);
@@ -32,7 +33,7 @@ export default async (req: Request) => {
     meter: holder && holder !== "unavailable" ? { found: true, name: maskName(holder.name), minNaira: holder.minNaira } : { found: false, reason: holder ?? "no such meter" },
     purchase: bought,
     askedAgain: asked,
-    ...(wallet === null ? { walletAnswer: await diagnose() } : {}),
+    ...(wallet === null ? { walletAnswer: await diagnose(), keys: await keyClues() } : {}),
     missing: discoMissing(),
   });
 };

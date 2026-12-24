@@ -14,8 +14,8 @@ export const vtpassConfigured = () =>
 type Reply = Record<string, any>;
 
 /** Sends one request. Throws only when there was no answer at all. */
-async function send(path: string, body?: Record<string, unknown>): Promise<{ status: number; raw: string }> {
-  const res = await fetch(`https://${vtpassLive() ? "" : "sandbox."}vtpass.com/api/${path}`, {
+async function send(path: string, body?: Record<string, unknown>, live = vtpassLive()): Promise<{ status: number; raw: string }> {
+  const res = await fetch(`https://${live ? "" : "sandbox."}vtpass.com/api/${path}`, {
     method: body ? "POST" : "GET",
     headers: {
       accept: "application/json", "content-type": "application/json", "api-key": env("VTPASS_API_KEY"),
@@ -72,6 +72,24 @@ export async function diagnose(): Promise<{ status: number | null; answer: strin
     const cause = e instanceof Error ? `${e.message} ${(e.cause as any)?.code ?? ""}` : String(e);
     return { status: null, answer: clean(cause) };
   }
+}
+
+/**
+ * Why VTpass refuses the keys: whether they belong to the other account (asked with a wallet
+ * request, which changes nothing), and whether each looks like the key it should be.
+ */
+export async function keyClues() {
+  const other = await send("balance", undefined, !vtpassLive()).catch(() => null);
+  const looks = (name: string, prefix: string) => {
+    const v = env(name);
+    return v.startsWith(prefix) ? "ok" : /^(PK_|SK_)/.test(v) ? "this is a different key" : /["'\s]/.test(v) ? "has quotes or spaces in it" : `doesn't start with ${prefix}`;
+  };
+  return {
+    acceptedBy: other?.status === 200 && /"balance"/.test(other.raw) ? (vtpassLive() ? "the test account" : "the real account") : "neither account",
+    VTPASS_API_KEY: /^(PK_|SK_)/.test(env("VTPASS_API_KEY")) ? "this is a different key" : `${env("VTPASS_API_KEY").length} characters`,
+    VTPASS_PUBLIC_KEY: looks("VTPASS_PUBLIC_KEY", "PK_"),
+    VTPASS_SECRET_KEY: looks("VTPASS_SECRET_KEY", "SK_"),
+  };
 }
 
 /** VTpass needs an ID that starts with the Lagos date and time as YYYYMMDDHHmm. */
