@@ -1,10 +1,10 @@
 import type { Config, Context } from "@netlify/functions";
 import { json } from "../lib/http.mts";
-import { DISCOS, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, discoEnabled, discoFee } from "../lib/disco.mts";
+import { DISCOS, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, discoEnabled, discoFee, discoMissing } from "../lib/disco.mts";
 import { topupProvider, TOPUP_AMOUNTS } from "../lib/payments.mts";
 import { isPaystackTestKey, paystackSecret } from "../lib/paystack.mts";
 import {
-  MAX_MINOR, MAX_QUANTITY, NGN_PER_USD, POLICY, canBuy, checkoutEnabled, config as shop, defaultCurrency, isTestKey, products, unitMinor,
+  MAX_MINOR, MAX_QUANTITY, NGN_PER_USD, POLICY, canBuy, checkoutEnabled, config as shop, defaultCurrency, isTestKey, onLiveSite, products, unitMinor,
 } from "../lib/shop.mts";
 
 // The catalogue as the pages render it. "providers" says who takes each currency, or null
@@ -27,6 +27,8 @@ export default async (_req: Request, context: Context) => {
     topups: { provider: topupProvider(), amounts: TOPUP_AMOUNTS },
     // Disco tokens. null until a supplier is connected, and the pages don't mention them.
     discos: discoEnabled() ? { feeKobo: discoFee()! * 100, minNaira: MIN_DISCO_NAIRA, maxNaira: MAX_DISCO_NAIRA, list: DISCOS } : null,
+    // On test copies only: what is still to set up.
+    ...(onLiveSite() ? {} : { discosMissing: discoMissing() }),
     products: products().map((p) => {
       const { sku: _sku, ...shown } = p;
       return {

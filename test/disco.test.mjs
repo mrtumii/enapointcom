@@ -163,3 +163,14 @@ test("'Check and try again' buys once more only when nothing was sold", async ()
   assert.equal((await receipt(reference)).disco.state, "delivered");
   assert.equal(Object.keys(world.vtpass.sold).length, 1);
 });
+
+test("a test copy names the settings that are missing, without values, and the live site says nothing", async () => {
+  const read = async () => (await shop(new Request("https://preview.test/api/shop"), geo)).json();
+  assert.equal("discosMissing" in (await read()), false);
+  Object.assign(process.env, { CONTEXT: "deploy-preview", VTPASS_LIVE: "", VTPASS_API_KEY: "", VTPASS_SECRET_KEY: "visible", DISCO_FEE_NAIRA: "₦100" });
+  const d = await read();
+  assert.deepEqual(d.discosMissing, ["VTPASS_API_KEY", "PAYSTACK_SECRET_KEY must be a test key here", "DISCO_FEE_NAIRA (a plain number)"]);
+  assert.doesNotMatch(JSON.stringify(d), /visible/);
+  Object.assign(process.env, { PAYSTACK_SECRET_KEY: TEST_KEY, VTPASS_API_KEY: "unit", DISCO_FEE_NAIRA: "100" });
+  assert.deepEqual([(await read()).discosMissing, (await read()).discos.feeKobo], [[], 10000]);
+});
