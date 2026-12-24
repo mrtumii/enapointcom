@@ -74,3 +74,27 @@ test("the shop's prices for search engines are the prices charged", () => {
   assert.deepEqual(list.map((l) => [l.item.sku, l.item.offers.price]), buyable.map((p) => [p.sku, p.priceNgn]));
   assert.ok(data(off["index.html"]).some((x) => x["@type"] === "Organization"));
 });
+
+test("ENA meters can be found and asked for from every page people start on", () => {
+  for (const dir of ["", "fr/", "ar/"]) {
+    const link = new RegExp(`href="${dir ? `/${dir}` : "/"}meter#buy"`);
+    for (const page of ["index", "meter", "products", "contact"]) assert.match(off[`${dir}${page}.html`], link, dir + page);
+    for (const page of ["meter", "products"]) assert.equal(off[`${dir}${page}.html`].match(/class="card product-card meter-card"/g)?.length, 2, dir + page);
+    assert.match(off[`${dir}meter.html`], /id="buy"/);
+  }
+  assert.match(off["shop.html"], /meter-card/);
+});
+
+test("the electricity companies are listed as coming soon until tokens are on sale", () => {
+  const names = [...fs.readFileSync(path.join(root, "netlify/lib/disco.mts"), "utf8").matchAll(/^ {2}\{ id: "[^"]+", name: "([^"]+)" \}/gm)].map((m) => m[1]);
+  const disco = build({ ...OFF, sellsDisco: true });
+  const soon = { "": "Coming soon", "fr/": "Bientôt disponible", "ar/": "قريبًا" };
+  assert.equal(names.length, 12);
+  for (const [dir, words] of Object.entries(soon)) {
+    for (const n of names) assert.ok(off[`${dir}meter.html`].includes(`>${n}<`), dir + n);
+    for (const page of ["index", "meter"]) {
+      assert.ok(off[`${dir}${page}.html`].includes(`<span class="tag warn">${words}</span>`), dir + page);
+      assert.ok(!disco[`${dir}${page}.html`].includes(`<span class="tag warn">${words}</span>`), dir + page);
+    }
+  }
+});

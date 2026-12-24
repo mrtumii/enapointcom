@@ -126,7 +126,9 @@ p:last-child { margin-bottom: 0; }
   .header-actions .link { display: none; }
   .site-nav .nav-extra { display: block; }
 }
-@media (max-width: 1439px) { .header-actions .link.buy { display: none; } }
+@media (max-width: 1439px) { .header-actions .link.buy + .link { display: none; } }
+[lang="fr"] .header-actions .link.buy + .link { display: none; } /* French labels are longer: both would wrap */
+.header-actions .link { white-space: nowrap; }
 .site-nav .nav-extra { display: none; }
 
 /* Join the grid: the one flame-coloured button in the header. */
@@ -373,6 +375,20 @@ p:last-child { margin-bottom: 0; }
 .product-card { display: flex; flex-direction: column; gap: 6px; }
 .product-card h3 { margin-top: 10px !important; }
 .units-card { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; margin-bottom: 24px; }
+/* Meters: the three services on the home page, the meters for sale, the electricity companies. */
+.service { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.service p { color: var(--steel); margin-bottom: 14px; }
+.service .btn { margin-top: auto; }
+.meter-card { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr); gap: 20px 28px; align-items: center; }
+.head .tag { justify-self: start; }
+.meter-card .art { text-align: center; }
+.meter-card .art svg { display: block; width: 100%; max-width: 240px; margin: 0 auto 6px; }
+.meter-card .product-actions { flex-wrap: wrap; }
+@media (max-width: 1100px) { .meter-card { grid-template-columns: 1fr; } .meter-card .art svg { max-width: 180px; } }
+.companies { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 0 28px; }
+.companies li { padding: 12px 0; border-bottom: 1px solid var(--line); font-weight: 600; text-align: start; }
+[dir="rtl"] .companies li { text-align: right; }
+@media (max-width: 560px) { .companies { grid-template-columns: 1fr 1fr; gap: 0 16px; } .companies li { font-size: var(--t-s); } }
 .product-summary { margin: 0; }
 .product-price { font-size: var(--t-l); font-variant-numeric: tabular-nums; }
 .product-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); }
