@@ -18,3 +18,4 @@
 | 2026-12-23 | builder + tester | opus | App redesigned to match the website: ENA name on every tab, one battery card with a size picker, pay bar, sharp icon and opening screen. Lesson: products that differ only in size belong on one card | this PR |
 | 2026-12-23 | builder + tester | opus | ENA Point for Android from the same screens, opened on Android 12 and 16 emulators, with Google Play page and steps. Lesson: read what a plugin does by default; the reminder would have sent Android users to a settings page | this PR |
 | 2026-12-24 | builder + tester | opus | Test copies name the Disco settings still missing. Lesson: "it is off" doesn't tell the owner which of six settings to fix | this PR |
+| 2026-12-24 | builder + tester | opus | First pretend Disco token bought through VTpass on a test copy, without Paystack. Lesson: VTpass can take over 10 seconds or not answer at all, so a slow purchase must be asked about, never sent again | this PR |
