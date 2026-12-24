@@ -19,7 +19,12 @@ export type ShopProduct = RawProduct & { priceUsd: number | null };
 export const NGN_PER_USD = Number(config.ngnPerUsd);
 export const toUsd = (naira: number) => Math.round(naira / NGN_PER_USD);
 
-const rawKey = () => (process.env.ENA_STRIPE_SECRET_KEY || "").trim();
+// Only a real secret key counts. Stripe also shows a key's ID (mk_...), and with that saved
+// here the shop offered Pay and then failed for every customer.
+const rawKey = () => {
+  const key = (process.env.ENA_STRIPE_SECRET_KEY || "").trim();
+  return /^(sk|rk)_(live|test)_/.test(key) ? key : "";
+};
 export const isTestKey = () => /^(sk|rk)_test_/.test(rawKey());
 
 /** "production", "deploy-preview", "branch-deploy" or "dev". */
