@@ -109,4 +109,4 @@ An order link shows a token, so treat a reference like a receipt: random, long, 
 - [ ] No key, token or customer detail in the logs
 - [ ] A test for each of these that applies, and `npm test` passes
 
-Run `npm test` yourself before merging: GitHub tests the apps automatically, but not yet the website's payment tests.
+Run `npm test` before you open a pull request, and never merge one with a failed check on GitHub.
