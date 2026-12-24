@@ -1,7 +1,7 @@
 import type { Config, Context } from "@netlify/functions";
 import { json } from "../lib/http.mts";
 import { discosOnSale, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, discoEnabled, discoFee, discoMissing } from "../lib/disco.mts";
-import { billsOnSale } from "../lib/bills.mts";
+import { billFees, billsOnSale } from "../lib/bills.mts";
 import { topupProvider, TOPUP_AMOUNTS } from "../lib/payments.mts";
 import { isPaystackTestKey, paystackSecret } from "../lib/paystack.mts";
 import {
@@ -30,8 +30,8 @@ export default async (_req: Request, context: Context) => {
     discos: discoEnabled() ? { feeKobo: discoFee()! * 100, minNaira: MIN_DISCO_NAIRA, maxNaira: MAX_DISCO_NAIRA, list: discosOnSale() } : null,
     // Airtime, data, TV, internet and exam PINs. null until the owner sets a fee for at least one.
     bills: billsOnSale(),
-    // On test copies only: what is still to set up.
-    ...(onLiveSite() ? {} : { discosMissing: discoMissing() }),
+    // On test copies only: what is still to set up, and the fees that are.
+    ...(onLiveSite() ? {} : { discosMissing: discoMissing(), feesSet: { disco: discoFee(), bills: billFees() } }),
     products: products().map((p) => {
       const { sku: _sku, ...shown } = p;
       return {
