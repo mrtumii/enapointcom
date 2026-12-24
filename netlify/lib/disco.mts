@@ -109,6 +109,8 @@ async function finish(order: OrderRow, sale: Sale): Promise<void> {
     }
     return;
   }
+  // Delivered, but without the token: ask again below, as for any answer that settles nothing.
+  if (sale.state === "delivered") sale = { state: "unknown", code: "no-token" };
   const waited = Date.now() - new Date(s.startedAt ?? 0).getTime();
   // Never received, long after it was sent: nothing was bought, so it is safe to send a new one.
   if (sale.code === "015" && waited > 10 * 60_000) return finish(order, { state: "refused", code: "015" });

@@ -67,6 +67,7 @@ Agents that read strangers' text (reviews, web pages) have no shell. Agents with
 - One complaint, one branch, one pull request. Never push to `main`.
 - Builder writes it, Tester tries to break it. If it fails, fix and go again; the owner sees it only once it passes.
 - `npm test` passes, with a test added for the complaint. It uses a fake Paystack and an in-memory database, so it needs no keys.
+- `release.md` has the path from pull request to customers. Before the owner is asked to merge, a session that did not write the change runs `/code-review`, and `/security-review` when the risk is high. The pull request says what each found and what is still open, or that it was not run.
 - Proof goes in `proof/<name>/`: phone screenshots (360 x 800) and pass or fail per check.
 - After changing `site/pages/` or `public/assets/`, raise `V` in `site/build.mjs` and run `node site/build.mjs`.
 - One `logbook.md` line per run.
@@ -77,7 +78,8 @@ CLAUDE.md                 loads this file
 .mcp.json                 tools: Playwright, Paystack (test keys only)
 .claude/agents/           the six agents
 netlify/, site/, public/  the website and checkout
-test/                     payment tests
+test/                     payment and release tests
+scripts/                  release checks: risk, live site
 ena-point-app/
   AGENTS.md               this file
   facts.md                checked facts about ENA
@@ -90,6 +92,7 @@ ena-point-app/
   proof/                  what was tested (Tester)
   bugs.md                 what broke (Tester)
   departments.md          the after-launch routine
+  release.md              checks, risk levels, switches, going back
   scripts/                review collector
   taste/                  screenshots the owner likes
   logbook.md              one line per run

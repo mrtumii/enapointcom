@@ -1,0 +1,39 @@
+name: after-merge
+# After each merge: test main as it now is, wait for Netlify to publish it, then open the live site and check it.
+# It looks again every 3 hours. If something is wrong it opens one issue, and closes it when the site is well again.
+# It only reads the site. It never publishes, rolls back or buys anything.
+on:
+  push: { branches: [main] }
+  schedule: [{ cron: '20 */3 * * *' }]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: after-merge, cancel-in-progress: true } # a newer merge replaces the version being waited for
+
+jobs:
+  tests:
+    name: Main, after the merge
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/tests.yml
+
+  live:
+    name: The live site
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, issues: write }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: Open it as a customer would
+        id: look
+        env: { REPORT: '${{ runner.temp }}/report.md' }
+        run: node scripts/check-live.mjs https://www.enapoint.com "$GITHUB_SHA"
+      - name: Tell the owner, once
+        if: always() && steps.look.outcome != 'cancelled' && steps.look.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ steps.look.outcome }}
+          REPORT: ${{ runner.temp }}/report.md
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash scripts/tell-owner.sh
