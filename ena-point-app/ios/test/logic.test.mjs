@@ -53,6 +53,10 @@ test("a bill is never shown as delivered before it is", () => {
   assert.deepEqual([orderState({ status: "paid", bill: { ...bill, state: "buying" } })].map((s) => [s.tone, s.poll]), [["wait", true]]);
   assert.equal(orderState({ status: "paid", bill: { ...bill, state: "stuck" } }).label, "Being checked");
   assert.equal(orderState({ status: "paid", bill: { ...bill, state: "delivered" } }).title, "Airtime sent");
+  for (const kind of ["bill", "disco"]) {
+    assert.equal(orderState({ status: "paid", [kind]: { state: "refunding" } }).label, "Money coming back");
+    assert.equal(orderState({ status: "paid", [kind]: { state: "refunded" } }).label, "Money sent back");
+  }
 });
 
 test("'Buy again' offers each paid thing once, and only while it is on sale", () => {

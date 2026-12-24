@@ -43,6 +43,9 @@ export function orderState(result) {
   if (status === "expired") return { tone: "bad", label: "Not paid", title: "This payment page closed before it was paid", text: "No money was taken. You can start again.", poll: false };
   if (status === "failed") return { tone: "bad", label: "Not completed", title: "The payment didn't go through", text: "If money left your account, don't pay again. Tap Get help and we'll trace it.", poll: false, canPay: true };
   if (status !== "paid") return { tone: "wait", label: "Not confirmed", title: "Waiting for your payment", text: "Bank transfers can take a few minutes. If you've paid, don't pay again: this page updates by itself.", poll: true, canPay: status === "pending" };
+  const bought = bill ?? disco;
+  if (bought?.state === "refunding") return { tone: "wait", label: "Money coming back", title: "We're sending your money back", text: "We couldn't deliver this, so the full amount is going back to the way you paid. It can take up to 10 working days to show in your account.", poll: true };
+  if (bought?.state === "refunded") return { tone: "ok", label: "Money sent back", title: "Your money was sent back", text: "We couldn't deliver this. The full amount went back to the way you paid, and can take up to 10 working days to show in your account.", poll: false };
   if (bill) {
     if (bill.state === "delivered") {
       return bill.pins?.length ? { tone: "ok", label: "PIN ready", title: "Your PIN is ready", text: "Keep it private. Anyone who has it can use it.", poll: false }

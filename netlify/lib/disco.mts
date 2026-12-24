@@ -1,7 +1,7 @@
 import { db, fail, json, reference } from "./http.mts";
 import { receipt, sendEmail } from "./email.mts";
 import { logEvent, type OrderRow } from "./payments.mts";
-import { initialize, isPaystackTestKey, paystackSecret } from "./paystack.mts";
+import { createRefund, initialize, isPaystackTestKey, listRefunds, paystackSecret, type Refund } from "./paystack.mts";
 import { onLiveSite } from "./shop.mts";
 import { buy, pay, requery, requestId, vtpassConfigured, vtpassLive, walletBalance, type MeterType, type Pin, type Sale } from "./vtpass.mts";
 
@@ -15,7 +15,10 @@ import { buy, pay, requery, requestId, vtpassConfigured, vtpassLive, walletBalan
  * An order's supply state lives in metadata.disco:
  *   queued   paid, nothing bought (new, or the supplier refused and we try again)
  *   buying   a purchase was sent and its result isn't known. It is only ever asked about, never sent again
- *   delivered / stuck (a person has to look at it)
+ *   delivered
+ *   stuck    nobody knows whether it was sold. A person is told, and VTpass is still asked every half hour
+ *   refunding / refunded   VTpass confirmed that nothing was sold, so the customer gets the whole payment back,
+ *            the way they paid (owner's rule, 2026-12-24). It is never bought again after this
  */
 
 export const DISCOS = [
@@ -48,6 +51,7 @@ export const MIN_DISCO_NAIRA = 1000;
 export const MAX_DISCO_NAIRA = 200000;
 const STAFF_EMAIL = "info@enapoint.com";
 const MAX_REFUSALS = 5;
+const SLOW_CHECK = 30 * 60_000;
 
 /** ENA's fee per purchase in naira, or null until the owner sets one. */
 export function discoFee(): number | null {
@@ -86,8 +90,10 @@ export async function canSupply(naira: number): Promise<boolean> {
 
 export type BillKind = "airtime" | "data" | "tv" | "internet" | "exam";
 export type Supply = {
-  id: string; name: string; holder: string; state?: "queued" | "buying" | "delivered" | "stuck";
-  requestId?: string; refusals?: number; checkedAt?: string; startedAt?: string; token?: string; units?: string;
+  id: string; name: string; holder: string; state?: "queued" | "buying" | "delivered" | "stuck" | "refunding" | "refunded";
+  requestId?: string; refusals?: number; refusedCode?: string;
+  /** What Paystack last said about the refund, or "blocked" while it won't start one. */
+  refund?: string; refundTries?: number; refundTold?: boolean; checkedAt?: string; startedAt?: string; token?: string; units?: string;
   /** Electricity only. */
   type?: MeterType;
   /** Bills only: what was bought, for which number, and what VTpass is sent. */
@@ -131,13 +137,83 @@ async function billReceipt(order: OrderRow) {
   await sendEmail(order.email, `${title} ${order.reference}`, m.html, m.text);
 }
 
-async function finish(order: OrderRow, sale: Sale): Promise<void> {
+const WANTS_STAFF = ["blocked", "failed", "needs-attention"];
+/** Whether a refund has stopped until a person does something in Paystack. */
+export const refundWantsStaff = (s: Supply) => s.state === "refunding" && WANTS_STAFF.includes(s.refund ?? "");
+
+/** Records what Paystack says about the refund, and tells the customer once, and staff when it needs them. */
+async function noteRefund(order: OrderRow, refund: string, message = ""): Promise<void> {
   const s = supplyOf(order);
+  if (s.refund === refund) return;
+  const help = WANTS_STAFF.includes(refund);
+  const row = await move(order, "refunding", { refund, checkedAt: now(), ...(help ? {} : { refundTold: true }), ...(refund === "processed" ? { state: "refunded" } : {}) });
+  if (!row) return;
+  await logEvent(order, "paystack", `refund-${refund}`, { message });
+  const amount = `₦${(order.amount_kobo / 100).toLocaleString("en-NG")}`;
+  if (help) {
+    return tellStaff(row, "Refund needs a person", [
+      `${amount} must go back to the customer, and Paystack ${refund === "failed" ? "couldn't send it" : refund === "blocked" ? `won't start it: "${message}"` : "needs their bank details, or only part of it was sent"}.`,
+      refund === "blocked" ? "The site tries again every hour. If the balance is low, add money in Paystack." : "Open the payment in Paystack and finish it there. The order updates by itself.",
+    ]);
+  }
+  if (s.refundTold) return;
+  const m = receipt("We're sending your money back", [["Amount", amount], ["For", `${s.name}${accountOf(order) ? `, ${accountOf(order)}` : ""}`], ["Reference", order.reference]],
+    ["We couldn't deliver what you paid for, so the full amount is going back to the way you paid. It can take up to 10 working days to show in your account.", "You don't need to do anything."]);
+  await sendEmail(order.email, `Your money is coming back ${order.reference}`, m.html, m.text);
+}
+
+/** The refund that returns the whole payment. "needs-attention" also covers a refund of only part of it. */
+const refundStatus = (order: OrderRow, refunds: Refund[]) => {
+  const whole = refunds.filter((r) => Number(r.amount) >= order.amount_kobo);
+  if (!whole.length) return "needs-attention";
+  return String((whole.find((r) => r.status !== "failed") ?? whole[0]).status || "pending");
+};
+
+/** Returns the money of an order nothing was bought for. Paystack is always asked what it has already sent back first. */
+async function giveBack(order: OrderRow): Promise<void> {
+  const s = supplyOf(order), tries = s.refundTries ?? 0;
+  if (!order.provider_ref) return;
+  const wait = !tries ? 0 : s.refund && s.refund !== "blocked" ? SLOW_CHECK : Math.min(2 ** tries, 60) * 60_000;
+  if (Date.now() - new Date(s.checkedAt ?? 0).getTime() < wait) return;
+  const mine = await move(order, "refunding", { checkedAt: now(), refundTries: tries + 1 });
+  if (!mine) return;
+  const refunds = await listRefunds(order.provider_ref);
+  if (!refunds) return;
+  if (refunds.length) return noteRefund(mine, refundStatus(order, refunds));
+  const r = await createRefund({ transactionId: order.provider_ref, reference: `${order.reference}-BACK`, amountKobo: order.amount_kobo, note: "Not delivered: the supplier sold nothing" });
+  if (r.ok) return noteRefund(mine, String(r.data?.status || "pending"));
+  // No answer, or "already exists": the refund may be there, so the next round asks. Anything else is a refusal.
+  if (r.status >= 400 && r.status < 500 && r.status !== 409 && r.status !== 429) await noteRefund(mine, "blocked", r.message);
+}
+
+/**
+ * Paystack says something happened to a refund of this order, perhaps one staff made in its dashboard.
+ * Returns false when Paystack couldn't be asked, so its webhook is sent again.
+ */
+export async function refundChanged(order: OrderRow): Promise<boolean> {
+  const s = supplyOf(order);
+  if (order.status !== "paid" || !order.provider_ref || !["queued", "stuck", "refunding"].includes(s.state ?? "")) return true;
+  const refunds = await listRefunds(order.provider_ref);
+  if (!refunds) return false;
+  if (!refunds.length) return true;
+  const status = refundStatus(order, refunds);
+  if (s.state === "refunding") await noteRefund(order, status);
+  else if (!WANTS_STAFF.includes(status)) {
+    // The money is already on its way back, so this order must never be bought.
+    const row = await move(order, s.state!, { state: "refunding", refundTries: 1, checkedAt: now() });
+    if (!row) return false;
+    await noteRefund(row, status);
+  }
+  return true;
+}
+
+async function finish(order: OrderRow, sale: Sale): Promise<void> {
+  const s = supplyOf(order), from = s.state!;
   // "Delivered" without the token or PIN the customer paid for isn't finished: it is asked about again below.
   const complete = sale.state === "delivered" && (s.kind ? !s.needsPin || sale.pins.length > 0 : Boolean(sale.token) || s.type === "postpaid");
   if (sale.state === "delivered" && complete) {
     const got = s.kind ? (s.needsPin ? { pins: sale.pins } : {}) : { token: sale.token, units: sale.units };
-    const done = await move(order, "buying", { state: "delivered", ...got, checkedAt: now() });
+    const done = await move(order, from, { state: "delivered", ...got, checkedAt: now() });
     if (!done) return;
     await logEvent(order, "vtpass", "delivered", { requestId: s.requestId });
     if (s.kind) return billReceipt(done);
@@ -149,40 +225,62 @@ async function finish(order: OrderRow, sale: Sale): Promise<void> {
     await sendEmail(order.email, `${sale.token ? "Your electricity token" : "Electricity bill paid"} ${order.reference}`, m.html, m.text);
     return;
   }
+  const waited = Date.now() - new Date(s.startedAt ?? 0).getTime();
   if (sale.state === "refused") {
     const refusals = (s.refusals ?? 0) + 1;
-    const stuck = refusals >= MAX_REFUSALS;
-    const row = await move(order, "buying", { state: stuck ? "stuck" : "queued", refusals, checkedAt: now() });
+    // Enough tries, or the customer has waited too long already: the money goes back instead.
+    const over = refusals >= MAX_REFUSALS || from === "stuck" || waited > 60 * 60_000;
+    if (over) {
+      // One last question before the money moves: a sold token must never be refunded as well.
+      const last = await requery(s.requestId!);
+      if (last.state === "delivered") return finish(order, last);
+      const sure = last.state === "refused" || last.code === "015" || last.code === sale.code;
+      const row = await move(order, from, { state: sure ? "refunding" : "stuck", refusals, refusedCode: sale.code, checkedAt: now() });
+      if (!row) return;
+      await logEvent(order, "vtpass", sure ? "gave-up" : "stuck", { requestId: s.requestId, code: sale.code, last: last.code });
+      if (from !== "stuck" || sure) {
+        await tellStaff(row, sure ? "Not delivered, refunding" : s.kind ? "Bill needs a person" : "Disco token needs a person", [
+          `VTpass answered with code ${sale.code}${sale.code === "018" ? " (the VTpass wallet is low: add money)" : ""}.`,
+          sure ? "Nothing was bought, so the site is sending the customer's money back through Paystack. Don't refund it again." : "It then gave a different answer when asked again, so no money has been sent back. Contact VTpass.",
+        ]);
+      }
+      return sure ? giveBack(row) : undefined;
+    }
+    const row = await move(order, from, { state: "queued", refusals, checkedAt: now() });
     if (!row) return;
     await logEvent(order, "vtpass", "refused", { requestId: s.requestId, code: sale.code });
     // 019 only means the same number or meter bought something seconds ago, so staff needn't hear about the first one.
-    if ((refusals === 1 && sale.code !== "019") || stuck) {
-      await tellStaff(row, s.kind ? (stuck ? "Bill needs a person" : "Bill refused") : stuck ? "Disco token needs a person" : "Disco token refused", [
+    if (refusals === 1 && sale.code !== "019") {
+      await tellStaff(row, s.kind ? "Bill refused" : "Disco token refused", [
         `VTpass answered with code ${sale.code}${sale.code === "018" ? " (the VTpass wallet is low: add money)" : ""}. Nothing was bought.`,
-        stuck ? "We have stopped trying. Contact VTpass, then the customer." : "The site tries again by itself.",
+        "The site tries again by itself, and sends the money back if it still can't buy it after about half an hour.",
       ]);
     }
     return;
   }
-  const waited = Date.now() - new Date(s.startedAt ?? 0).getTime();
-  // Never received, long after it was sent: nothing was bought, so it is safe to send a new one.
-  if (sale.code === "015" && waited > 10 * 60_000) return finish(order, { state: "refused", code: "015" });
+  // Never received, long after it was sent, or the same refusal as before: nothing was bought.
+  if (sale.state === "unknown" && ((sale.code === "015" && waited > 10 * 60_000) || (s.refusedCode && sale.code === s.refusedCode))) {
+    return finish(order, { state: "refused", code: sale.code });
+  }
   const stuck = waited > 60 * 60_000;
-  const row = await move(order, "buying", { state: stuck ? "stuck" : "buying", checkedAt: now() });
-  if (row && stuck) {
-    await logEvent(order, "vtpass", "stuck", { requestId: s.requestId, code: sale.code });
-    await tellStaff(row, s.kind ? "Bill needs a person" : "Disco token needs a person", ["VTpass hasn't confirmed this purchase after an hour. It may have been sold, so ask VTpass about the request above before buying it again or paying the customer back."]);
+  const row = await move(order, from, { state: stuck ? "stuck" : from, checkedAt: now() });
+  if (row && stuck && from !== "stuck") {
+    await logEvent(order, "vtpass", "stuck", { requestId: s.requestId, code: sale.state === "unknown" ? sale.code : "incomplete" });
+    await tellStaff(row, s.kind ? "Bill needs a person" : "Disco token needs a person", ["VTpass hasn't confirmed this purchase after an hour. It may have been sold, so ask VTpass about the request above before buying it again or paying the customer back.", "The site keeps asking. If VTpass says it failed, the money goes back by itself."]);
   }
 }
 
 /** Takes a paid order one step further: buys what was paid for, or asks what became of the purchase. */
 export async function supply(order: OrderRow): Promise<void> {
   const s = supplyOf(order);
-  if (!isSupplied(order) || order.status !== "paid" || !supplierReady()) return;
+  if (!isSupplied(order) || order.status !== "paid" || !paystackSecret()) return;
   // An order paid for with test money must never get a real token, even if live keys are added later.
-  if (Boolean(order.metadata?.live) !== vtpassLive()) return;
-  if (s.state === "buying") {
-    if (Date.now() - new Date(s.checkedAt ?? 0).getTime() < 10_000) return;
+  if (Boolean(order.metadata?.live) === isPaystackTestKey()) return;
+  // A refund doesn't need the supplier.
+  if (s.state === "refunding") return giveBack(order);
+  if (!supplierReady()) return;
+  if (s.state === "buying" || s.state === "stuck") {
+    if (Date.now() - new Date(s.checkedAt ?? 0).getTime() < (s.state === "stuck" ? SLOW_CHECK : 10_000)) return;
     return finish(order, await requery(s.requestId!));
   }
   if (s.state !== "queued") return;
@@ -233,11 +331,15 @@ export async function settleDisco(order: OrderRow, details: Record<string, unkno
   return true;
 }
 
-/** Works through paid orders still waiting for what they bought. */
+/** Works through paid orders still waiting for what they bought, or for their money back. */
 export async function supplyWaiting(): Promise<number> {
-  if (!supplierReady()) return 0;
+  if (!paystackSecret()) return 0;
+  const slow = new Date(Date.now() - SLOW_CHECK).toISOString();
   const orders = await db().sql<OrderRow>`
-    SELECT * FROM orders WHERE purpose IN ('disco-token', 'bill') AND status = 'paid' AND metadata->'disco'->>'state' IN ('queued', 'buying')
+    SELECT * FROM orders WHERE purpose IN ('disco-token', 'bill') AND status = 'paid'
+      AND (metadata->'disco'->>'state' IN ('queued', 'buying')
+        OR (metadata->'disco'->>'state' = 'refunding' AND COALESCE(metadata->'disco'->>'refund', 'blocked') = 'blocked')
+        OR (metadata->'disco'->>'state' IN ('stuck', 'refunding') AND COALESCE(metadata->'disco'->>'checkedAt', '') < ${slow}))
     ORDER BY random() LIMIT 20`;
   await Promise.allSettled(orders.map(supply));
   return orders.length;
@@ -247,13 +349,14 @@ export async function supplyWaiting(): Promise<number> {
  * Staff's "Check and try again" on an order that needs a person. VTpass is always asked about the last purchase
  * first, and a new one is sent only when it says that one sold nothing, so this can't buy a token twice.
  */
-export async function recheck(order: OrderRow): Promise<"delivered" | "trying" | "unknown" | "refused"> {
+export async function recheck(order: OrderRow): Promise<"delivered" | "trying" | "unknown" | "refused" | "refunding"> {
   const s = supplyOf(order);
   if (order.status !== "paid" || !supplierReady() || Boolean(order.metadata?.live) !== vtpassLive()) return "refused";
   if (s.state === "delivered") return "delivered";
+  if (s.state === "refunding" || s.state === "refunded") return "refunding";
   if (s.state !== "stuck") return "trying";
   const last = await requery(s.requestId!);
-  if (last.state === "unknown" && last.code !== "015") return "unknown";
+  if (last.state === "unknown" && last.code !== "015" && last.code !== s.refusedCode) return "unknown";
   const open = await move(order, "stuck", { state: "buying", checkedAt: now() });
   if (!open) return "trying";
   await logEvent(order, "console", "disco-recheck", { requestId: s.requestId, answer: last.state });
@@ -263,7 +366,8 @@ export async function recheck(order: OrderRow): Promise<"delivered" | "trying" |
     if (again) await supply(again);
   }
   const [after] = await db().sql<OrderRow>`SELECT * FROM orders WHERE id = ${order.id}`;
-  return supplyOf(after).state === "delivered" ? "delivered" : "trying";
+  const state = supplyOf(after).state;
+  return state === "delivered" ? "delivered" : state === "refunding" || state === "refunded" ? "refunding" : "trying";
 }
 
 /** What the receipt page shows. */

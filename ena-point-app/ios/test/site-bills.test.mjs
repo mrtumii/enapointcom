@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import { serveSite, server, shopIs } from "./server.mjs";
-import { world } from "../../../test/support/setup.mjs";
+import { pg, world } from "../../../test/support/setup.mjs";
 
 let chromium;
 try { ({ chromium } = createRequire(import.meta.url)("playwright")); } catch { /* not installed here */ }
@@ -179,4 +179,30 @@ test("internet and exam PINs show the PIN on the page", opts, async () => {
     await page.getByText(pin, { exact: true }).waitFor();
     await fits(page);
   }
+});
+
+test("a token that never comes: the page says the money is going back, then that it went", opts, async () => {
+  shopIs({ units: false, disco: true, bills: true });
+  const page = await open("/bills");
+  await page.getByLabel("Who supplies this meter?").selectOption("ikeja-electric");
+  await page.getByLabel("Meter number").fill("1111111111111");
+  await page.getByLabel("Email for the receipt").fill("ada@example.com");
+  await page.getByLabel("Phone for alerts").fill("08030000000");
+  await page.press1("Continue");
+  await page.getByText("AD••• OK•••").waitFor();
+  world.vtpass.answer = "refused";
+  await page.press1("Pay ₦5,100");
+  await page.payNow();
+  await page.getByText("Getting your token").waitFor();
+  const reference = new URL(page.url()).searchParams.get("reference");
+  const put = (state) => pg.query(`UPDATE orders SET metadata = jsonb_set(metadata, '{disco}', (metadata->'disco') || $2::jsonb) WHERE reference = $1`, [reference, JSON.stringify({ state, refund: "pending", refundTries: 1, checkedAt: new Date().toISOString() })]);
+  await put("refunding");
+  await page.reload();
+  await page.getByText("you get the full amount back").waitFor();
+  await page.shot("money-back");
+  await fits(page);
+  await put("refunded");
+  await page.reload();
+  await page.getByText("Money sent back").waitFor();
+  world.vtpass.answer = "delivered";
 });

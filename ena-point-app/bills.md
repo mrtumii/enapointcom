@@ -39,6 +39,9 @@ Its app has a wallet, sign-in, custom meter names, refer-and-earn, and "Buy Agai
 Delivered: ten electricity companies with a token, airtime and data on all four networks, DStv and GOtv renewals, StarTimes, Smile and Spectranet (with its PIN).
 **Aba** failed on all four tries (code 016), and **Kano** came back without a token, as in VTpass's own documentation. The live site leaves both out until a real purchase has worked; then list them in Netlify as `DISCO_PROVEN` = `kano-electric, aba-electric`. Test copies still sell them, so they can be tried again.
 
+## When it can't be delivered
+The customer gets the whole payment back, as in `disco.md`. A real purchase to a wrong but working number is delivered, so it isn't refunded.
+
 ## Fees
 **The owner chose on 2026-12-24:** ₦0 on airtime and data, ₦100 on TV, internet and exam PINs. So `BILLS_FEES` is `airtime=0, data=0, tv=100, internet=100, exam=100`. Check it against the real commission rates in the live VTpass account before launch.
 

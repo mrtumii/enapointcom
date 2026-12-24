@@ -34,7 +34,7 @@ const PLANS = {
 };
 
 /** What the fake providers hold, and every request they saw. */
-export const world = { transactions: {}, paystackDown: false, calls: [], emails: [], meters: {}, credits: {}, metersDown: false,
+export const world = { transactions: {}, refunds: [], refundAnswer: "pending", paystackDown: false, calls: [], emails: [], meters: {}, credits: {}, metersDown: false,
   vtpass: { balance: 1e6, sold: {}, answer: "delivered" } };
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
@@ -46,6 +46,19 @@ globalThis.fetch = async (url, init = {}) => {
       const b = JSON.parse(body);
       world.transactions[b.reference] = { id: Object.keys(world.transactions).length + 1000, reference: b.reference, amount: b.amount, currency: "NGN", status: "abandoned" };
       return Response.json({ status: true, data: { authorization_url: `https://checkout.paystack.com/${b.reference}`, access_code: "x" } });
+    }
+    if (u.endsWith("/refund")) {
+      const b = JSON.parse(body), { refundAnswer } = world;
+      if (refundAnswer === "low balance") return Response.json({ status: false, message: "Insufficient balance to fulfill this refund. Please top up." }, { status: 400 });
+      if (world.refunds.some((r) => r.reference === b.reference)) return Response.json({ status: false, message: "already exists" }, { status: 409 });
+      const refund = { id: world.refunds.length + 1, transaction: Number(b.transaction), reference: b.reference, amount: b.amount, status: refundAnswer === "lost" ? "pending" : refundAnswer };
+      world.refunds.push(refund);
+      if (refundAnswer === "lost") throw new Error("timeout");
+      return Response.json({ status: true, data: refund });
+    }
+    if (u.includes("/refund?")) {
+      const id = Number(new URL(u).searchParams.get("transaction"));
+      return Response.json({ status: true, data: world.refunds.filter((r) => r.transaction === id) });
     }
     const tx = world.transactions[decodeURIComponent(u.split("/verify/")[1])];
     return tx ? Response.json({ status: true, data: tx }) : Response.json({ status: false, message: "not found" }, { status: 404 });
@@ -88,7 +101,7 @@ globalThis.fetch = async (url, init = {}) => {
       return Response.json(got);
     }
     const receipt = { code: "000", content: { transactions: { status: "delivered" } }, purchased_code: "Token : 26362054405982757802", Units: "13.3" };
-    if (action === "requery") return Response.json(v.sold[b.request_id] ? receipt : { code: "015" });
+    if (action === "requery") return Response.json(v.requery ? { code: v.requery } : v.sold[b.request_id] ? receipt : { code: "015" });
     // pay: "timeout" sells the token but the answer is lost; "refused" sells nothing.
     if (v.answer === "refused") return Response.json({ code: "018" });
     v.sold[b.request_id] = b;

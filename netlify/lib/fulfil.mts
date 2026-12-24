@@ -174,7 +174,7 @@ async function complete(order: OrderRow, payment: Payment): Promise<Outcome> {
       token?.status === "delivered"
         ? "The units have been sent to your meter."
         : "Your payment is safe, but the units haven't reached your meter yet. Our team will credit it. If you need help, email info@enapoint.com with the reference above.",
-      "Top-ups are not refundable.",
+      "Units that were delivered can't be refunded. If we can't deliver yours, you get your money back.",
     ]);
     await sendEmail(who.email || order.email, `ENA top-up receipt ${order.reference}`, html, text);
     await announce(order.id, {

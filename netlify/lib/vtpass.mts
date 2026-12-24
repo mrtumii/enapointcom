@@ -161,5 +161,12 @@ export const pay = async (id: string, fields: Record<string, unknown>) => read(a
 export const buy = (o: { requestId: string; serviceID: string; meterNumber: string; type: MeterType; naira: number; phone: string }) =>
   pay(o.requestId, { serviceID: o.serviceID, billersCode: o.meterNumber, variation_code: o.type, amount: o.naira, phone: o.phone });
 
-/** Asks what became of a purchase. Code 015 means VTpass never received it. */
-export const requery = async (id: string) => read(await call("requery", { request_id: id }));
+/**
+ * Asks what became of a purchase. Only 016 (failed) and 040 (reversed) are about the purchase itself. Any other
+ * refusal may only be about the question (a wrong key, a blocked address), so it proves nothing: "unknown".
+ * Code 015 means VTpass never received the purchase.
+ */
+export async function requery(id: string): Promise<Sale> {
+  const sale = read(await call("requery", { request_id: id }));
+  return sale.state === "refused" && !["016", "040"].includes(sale.code) ? { state: "unknown", code: sale.code } : sale;
+}

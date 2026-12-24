@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions";
 import { guardAdmin } from "../lib/auth.mts";
 import { billFees } from "../lib/bills.mts";
-import { accountOf, discoEnabled, discoFee, recheck, supplyOf } from "../lib/disco.mts";
+import { accountOf, discoEnabled, discoFee, recheck, refundWantsStaff, supplyOf } from "../lib/disco.mts";
 import { db, fail, json, readBody, text } from "../lib/http.mts";
 import type { OrderRow } from "../lib/payments.mts";
 import { isPaystackTestKey, paystackSecret } from "../lib/paystack.mts";
@@ -11,6 +11,7 @@ const REPLIES = {
   delivered: "It has been delivered.",
   trying: "Nothing was sold the last time, so the site is trying again.",
   unknown: "VTpass still can't say whether it sold this. Contact VTpass with the request number in the email before doing anything else.",
+  refunding: "Nothing was sold and the customer's money is going back, so it won't be bought again.",
   refused: "The supplier is off, or this order was paid in the other mode (test or real), so nothing was done.",
 };
 
@@ -37,7 +38,7 @@ export default async (req: Request) => {
   const matching = paystack && connected && vtpassLive() === !isPaystackTestKey();
   const orders = await sql<OrderRow>`
     SELECT * FROM orders WHERE purpose IN ('disco-token', 'bill') AND status = 'paid'
-    ORDER BY (metadata->'disco'->>'state' = 'stuck') DESC, paid_at DESC LIMIT 50`;
+    ORDER BY (metadata->'disco'->>'state' = 'stuck' OR (metadata->'disco'->>'state' = 'refunding' AND metadata->'disco'->>'refund' IN ('blocked', 'failed', 'needs-attention'))) DESC, paid_at DESC LIMIT 50`;
 
   return json({
     on: discoEnabled(),
@@ -52,7 +53,7 @@ export default async (req: Request) => {
     ],
     orders: orders.map((o) => ({
       reference: o.reference, paidAt: o.paid_at, email: o.email, meterNumber: accountOf(o), amountKobo: o.amount_kobo,
-      disco: supplyOf(o).name, state: supplyOf(o).state,
+      disco: supplyOf(o).name, state: refundWantsStaff(supplyOf(o)) ? "refund-help" : supplyOf(o).state,
     })),
   });
 };

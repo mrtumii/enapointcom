@@ -19,7 +19,7 @@ test.beforeEach(async () => {
     CONTEXT: "production", PAYSTACK_SECRET_KEY: LIVE_KEY, RESEND_API_KEY: "unit", DISCO_FEE_NAIRA: "100", BILLS_FEES: "airtime=0",
     VTPASS_LIVE: "true", VTPASS_API_KEY: "unit", VTPASS_SECRET_KEY: "unit", VTPASS_PUBLIC_KEY: "unit",
   });
-  Object.assign(world, { transactions: {}, calls: [], emails: [], vtpass: { balance: 1e6, sold: {}, answer: "delivered" } });
+  Object.assign(world, { transactions: {}, refunds: [], refundAnswer: "pending", paystackDown: false, calls: [], emails: [], vtpass: { balance: 1e6, sold: {}, answer: "delivered" } });
   await pg.query("DELETE FROM orders WHERE purpose = 'disco-token'");
 });
 

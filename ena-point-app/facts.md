@@ -26,7 +26,7 @@ Agents: only use facts from this file or enapoint.com. Lines marked [ASK OWNER] 
 
 ## Selling rules
 - Buy online in naira or US dollars. Prices include Nigerian VAT. Delivery quoted separately and paid by the customer.
-- No refunds, only replacement. Delivery: 1 week within West Africa; 2 weeks outside West Africa and Europe; batteries delivered in West Africa only.
+- Products: no refunds, only replacement. Electricity tokens and bills that are never delivered: the full amount goes back to the way the customer paid (owner, 2026-12-24). Delivery: 1 week within West Africa; 2 weeks outside West Africa and Europe; batteries delivered in West Africa only.
 - States where ENA installs outside FCT Abuja: [ASK OWNER].
 
 ## Prepaid metering (from /meter and /contact)

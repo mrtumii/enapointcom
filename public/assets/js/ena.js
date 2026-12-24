@@ -701,6 +701,8 @@
         setTimeout(poll, 4000);
         return;
       }
+      var bought = data.disco || data.bill;
+      if (bought && (bought.state === "refunding" || bought.state === "refunded")) return renderReturned(data, bought);
       if (data.disco) return renderDisco(data);
       if (data.bill) return renderBill(data);
       var sent = Boolean(data.token && data.token.status === "delivered");
@@ -759,6 +761,19 @@
       if (copy) copy.addEventListener("click", function () {
         navigator.clipboard.writeText(d.token.replace(/\D/g, "")).then(function () { copy.textContent = "Copied"; }).catch(function () { copy.textContent = "Press and hold the token to copy it"; });
       });
+    }
+
+    // Paid but never delivered: the money goes back the way it came.
+    function renderReturned(data, bought) {
+      var sent = bought.state === "refunded";
+      if (!sent && waits++ < 6) setTimeout(poll, 10000);
+      out.innerHTML =
+        '<div class="badge"><span class="dot"></span>' + (sent ? "Money sent back" : "Sending your money back") + "</div>" +
+        '<p style="margin:18px 0"><b>We couldn\'t deliver this, so ' + (sent ? "we sent back the full amount." : "you get the full amount back.") + "</b></p>" +
+        '<div class="spec-row"><span class="k">Amount</span><span class="v">' + naira(data.order.amountKobo) + "</span></div>" +
+        '<div class="spec-row"><span class="k">Service</span><span class="v">' + escapeHtml(bought.name) + "</span></div>" +
+        '<div class="spec-row"><span class="k">Reference</span><span class="v mono">' + escapeHtml(data.order.reference) + "</span></div>" +
+        '<p class="small" style="margin-top:16px">It goes back to the way you paid and can take up to 10 working days to show in your account. You don\'t need to do anything.</p>';
     }
 
     function poll() {
