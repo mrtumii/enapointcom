@@ -1,0 +1,51 @@
+name: after-merge
+# After each merge: test main as it now is, wait for Netlify to publish it, then open the live site and check it.
+# It looks again every 3 hours. If something is wrong it opens an issue, adds to it if
+# something else breaks, and closes it when all is well again.
+# It only reads the site. It never publishes, rolls back or buys anything.
+on:
+  push: { branches: [main] }
+  schedule: [{ cron: '20 */3 * * *' }]
+  workflow_dispatch:
+permissions: { contents: read }
+# A newer merge replaces the version being waited for. The 3-hourly look waits its turn instead.
+concurrency: { group: after-merge, cancel-in-progress: "${{ github.event_name == 'push' }}" }
+
+jobs:
+  tests:
+    name: Main, after the merge
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/tests.yml
+
+  live:
+    name: The live site
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs: { report: '${{ steps.look.outputs.report }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: Open it as a customer would
+        id: look
+        run: node scripts/check-live.mjs https://www.enapoint.com "$GITHUB_SHA"
+
+  tell:
+    name: Tell the owner
+    needs: [tests, live]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions: { contents: read, issues: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: About the live site
+        env: { TITLE: The live site needs a look, RESULT: '${{ needs.live.result }}', REPORT: '${{ needs.live.outputs.report }}' }
+        run: bash scripts/tell-owner.sh
+      - name: About the tests
+        if: ${{ !cancelled() && needs.tests.result != 'skipped' }} # they run only after a merge
+        env: { TITLE: The tests fail on main, RESULT: '${{ needs.tests.result }}', REPORT: '- A test that passed in the pull request fails now that it is merged. Two changes may not fit together.' }
+        run: bash scripts/tell-owner.sh

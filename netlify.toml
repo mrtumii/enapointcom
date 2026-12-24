@@ -1,5 +1,7 @@
 [build]
   publish = "public"
+  # Says which commit a copy of the site runs, so the release check can wait for it. The pages themselves are already built.
+  command = "echo $COMMIT_REF > public/version.txt"
 
 # Netlify's secret scanner fails the build when an environment variable's value
 # appears anywhere in the repo. These four currently hold short placeholder-style
