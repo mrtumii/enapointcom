@@ -9,19 +9,25 @@ import { pathToFileURL } from "node:url";
 import { pg, world } from "../../../test/support/setup.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../..");
-const web = path.resolve(import.meta.dirname, "../web");
+const app = path.resolve(import.meta.dirname, "../web");
+let web = app;
+/** Serves the website's own pages instead of the app's screens. For the preview: ENA_SERVE=site npm run preview */
+export const serveSite = () => { web = path.join(root, "public"); };
+if (process.env.ENA_SERVE === "site") serveSite();
 const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", webp: "image/webp", svg: "image/svg+xml", woff2: "font/woff2" };
 const fake = (kind) => ["sk", kind, "unit"].join("_"); // made up, only shaped like a key
 
 let sellsUnits = true;
-/** units: ENA top-ups on. disco: Disco tokens on. app: whether the app version may sell them. */
-export function shopIs({ units = true, disco = false, paystack = true, app = true } = {}) {
+/** units: ENA top-ups on. disco: Disco tokens on. bills: airtime, data, TV, internet and exam PINs on. app: whether the app version may sell them. */
+export function shopIs({ units = true, disco = false, bills = false, paystack = true, app = true } = {}) {
   sellsUnits = app;
-  for (const k of ["PAYSTACK_SECRET_KEY", "ENA_STRIPE_SECRET_KEY", "ENA_METER_BACKEND_URL", "ENA_METER_BACKEND_KEY", "DISCO_FEE_NAIRA", "VTPASS_LIVE", "VTPASS_API_KEY", "VTPASS_SECRET_KEY", "VTPASS_PUBLIC_KEY"]) delete process.env[k];
+  for (const k of ["PAYSTACK_SECRET_KEY", "ENA_STRIPE_SECRET_KEY", "ENA_METER_BACKEND_URL", "ENA_METER_BACKEND_KEY", "DISCO_FEE_NAIRA", "BILLS_FEES", "VTPASS_LIVE", "VTPASS_API_KEY", "VTPASS_SECRET_KEY", "VTPASS_PUBLIC_KEY"]) delete process.env[k];
   Object.assign(process.env, { CONTEXT: "production", RESEND_API_KEY: "unit" });
   if (paystack) process.env.PAYSTACK_SECRET_KEY = fake("live"); else process.env.ENA_STRIPE_SECRET_KEY = fake("live");
   if (units) Object.assign(process.env, { ENA_METER_BACKEND_URL: "https://meters.test", ENA_METER_BACKEND_KEY: "unit" });
-  if (disco) Object.assign(process.env, { DISCO_FEE_NAIRA: "100", VTPASS_LIVE: "true", VTPASS_API_KEY: "unit", VTPASS_SECRET_KEY: "unit", VTPASS_PUBLIC_KEY: "unit" });
+  if (disco) process.env.DISCO_FEE_NAIRA = "100";
+  if (bills) process.env.BILLS_FEES = "airtime=0, data=0, tv=100, internet=100, exam=100";
+  if (disco || bills) Object.assign(process.env, { VTPASS_LIVE: "true", VTPASS_API_KEY: "unit", VTPASS_SECRET_KEY: "unit", VTPASS_PUBLIC_KEY: "unit" });
 }
 
 export async function seed() {
@@ -52,14 +58,15 @@ export const server = http.createServer(async (req, res) => {
       const m = r.re.exec(url.pathname);
       if (!m || (r.methods && !r.methods.includes(req.method))) continue;
       const chunks = []; for await (const c of req) chunks.push(c);
-      const answer = await r.fn(new Request(url, { method: req.method, headers: { "content-type": "application/json" }, body: chunks.length ? Buffer.concat(chunks) : undefined }),
+      const answer = await r.fn(new Request(url, { method: req.method, headers: { "content-type": "application/json", cookie: req.headers.cookie ?? "" }, body: chunks.length ? Buffer.concat(chunks) : undefined }),
         { params: Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])])), geo: { country: { code: "NG" } } });
-      res.writeHead(answer.status, { "content-type": "application/json" });
+      res.writeHead(answer.status, { "content-type": "application/json", ...(answer.headers.get("set-cookie") ? { "set-cookie": answer.headers.get("set-cookie") } : {}) });
       return res.end(await answer.text());
     }
     res.writeHead(404); return res.end("not found");
   }
-  const file = path.join(web, url.pathname === "/" ? "index.html" : path.normalize(url.pathname));
+  const asked = path.join(web, url.pathname.endsWith("/") ? `${url.pathname}index.html` : path.normalize(url.pathname));
+  const file = web !== app && !path.extname(asked) ? `${asked}.html` : asked; // the website's addresses have no .html
   if (!file.startsWith(web) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { "content-type": TYPES[file.split(".").pop()] ?? "application/octet-stream" });
   const text = fs.readFileSync(file);
@@ -67,7 +74,7 @@ export const server = http.createServer(async (req, res) => {
 });
 
 if (process.argv[1] === import.meta.filename) {
-  shopIs({ units: true });
+  shopIs({ units: true, disco: true, bills: true });
   await seed();
   server.listen(4599, () => console.log("http://localhost:4599"));
 }

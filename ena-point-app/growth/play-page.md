@@ -29,6 +29,8 @@ Version 1.0 is a shop and meter checker, the same as on the iPhone (`store-page.
 - Not collected: payment info (typed on Paystack's or Stripe's page), location, contacts, photos, app activity, diagnostics, device IDs.
 - Shared: No. Paystack, Stripe and our other providers handle data for us, which Google doesn't count as sharing.
 
+When bills go on sale (`bills.md`), "other info" also covers smartcard numbers and JAMB profile codes, the reviewer's note must list what is sold, and the Financial features answer needs another look.
+
 These must say the same as `/privacy` and the App Store answers. Change all three together.
 
 ## Note for the reviewer
