@@ -78,6 +78,10 @@ async function busy(form, label, work) {
   button.textContent = before;
 }
 
+/** Shows fresh data, but never over a form somebody is filling in or waiting for. */
+function redrawIfFree() {
+  if (!state.busy && document.activeElement?.name !== "amount" && ["power", "meter", "order", "shop"].includes(now().name)) draw();
+}
 /** Whether the page is still as it was when a question was sent. Going away and back, or choosing something else, draws it again. */
 function samePage() { const top = view.firstElementChild; return () => top.isConnected; }
 
@@ -577,7 +581,7 @@ const ACTIONS = {
   places: () => go("places"),
   place: (key) => { choosePlace(key); tab("power"); },
   dropplace: async (key, button) => {
-    if (!button.dataset.sure) { button.dataset.sure = "1"; button.textContent = "Remove?"; return; } // a double tap must not take the next one too
+    if (!button.dataset.sure) { button.dataset.sure = "1"; button.setAttribute("aria-label", button.getAttribute("aria-label").replace("Remove", "Tap again to remove")); button.textContent = "Remove?"; return; } // a double tap must not take the next one too
     state.places = state.places.filter((p) => placeKey(p) !== key);
     await Promise.all([store.set("places", state.places), hidePlace(key)]); // hidden, or a paid order would bring it back
     if (places().length) draw(); else tab("power");
@@ -595,7 +599,7 @@ const ACTIONS = {
     if (a.kind === "power") { state.buy = { amount: a.amount }; choosePlace(placeKey({ ...a, number: a.meterNumber })); tab("power"); }
     else { state.bill = { kind: a.kind, service: a.service, account: a.account, amount: a.amount, last: a.plan }; go("bill", { kind: a.kind }); }
   },
-  only: (g) => { now().only = g; const y = scrollY; draw(); scrollTo(0, y); },
+  only: (g) => { if (state.asking) return; now().only = g; const y = scrollY; draw(); scrollTo(0, y); },
   plan: async (code, el) => {
     if (state.asking) return; // one tap, one question
     state.asking = true;
@@ -616,7 +620,7 @@ const ACTIONS = {
   meter: (n) => { if (now().name !== "meter") go("meter", { number: n }); },
   refresh: async (n) => { delete state.live[n]; draw(); },
   register: () => go("register", { number: now().number }),
-  retry: async () => { await loadShop(); state.live = {}; draw(); },
+  retry: async () => { await loadShop(); state.live = {}; redrawIfFree(); },
   product: (id) => go("product", { id }),
   size: (id) => { state.pick = id; if (now().name === "product") now().id = id; draw(); },
   quote: () => go("write", { kind: "sales", about: product(now().id).name }),
@@ -806,7 +810,6 @@ await loadShop();
 if (state.stack.length === 1) { if (state.tab === first) tab(homeTab()); else draw(); }
 onResume(async () => {
   await loadShop();
-  // Never redraw over a form somebody is filling in or waiting for.
-  if (!state.busy && document.activeElement?.name !== "amount" && ["power", "meter", "order", "shop"].includes(now().name)) draw();
+  redrawIfFree();
 });
 if (isNative) document.documentElement.classList.add("native");
