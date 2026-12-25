@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ago, esc, groupMeter, money, networkOf, orderState, phoneNumber, planLength, recents, sales, validMeter } from "../web/js/logic.js";
+import { amountOf, places, withCommas, ago, esc, groupMeter, money, networkOf, orderState, phoneNumber, planLength, recents, sales, validMeter } from "../web/js/logic.js";
 import { payUrl } from "../web/js/native.js";
 
 test("units are only for sale when the website's server says so", () => {
@@ -66,4 +66,18 @@ test("'Buy again' offers each paid thing once, and only while it is on sale", ()
   const bills = { kinds: [{ kind: "tv", services: [{ id: "dstv" }] }] }, discos = { list: [{ id: "x" }] };
   assert.deepEqual(recents(orders, { discos, bills }).map((x) => x.ref), ["a", "c"]);
   assert.deepEqual(recents(orders, { discos, bills: null }).map((x) => x.ref), ["a"]);
+});
+
+test("the amount on the home page is read as the customer meant it", () => {
+  for (const [typed, naira] of [["7,500", 7500], ["₦7500", 7500], ["7500.00", 7500], ["", 0], ["abc", 0], ["0", 0]]) assert.equal(amountOf(typed), naira, typed);
+  assert.equal(withCommas(33000000), "33,000,000");
+});
+
+test("the home page knows each meter once, the last used first, and only while its company is on sale", () => {
+  const on = { ena: true, discos: { list: [{ id: "ikeja-electric", name: "Ikeja Electric" }] } };
+  const power = (n, disco, paid = true) => ({ paid, again: { kind: "power", disco, type: "prepaid", meterNumber: n } });
+  const known = { places: [{ disco: "ikeja-electric", type: "prepaid", number: "222222", label: "Shop" }],
+    orders: [power("222222", "ikeja-electric"), power("333333", "eko-electric"), power("444444", "ikeja-electric", false), power("555555", "")], meters: [{ number: "555555", label: "Home" }, { number: "666666", label: "" }] };
+  assert.deepEqual(places(known, on).map((p) => [p.number, p.supplier, p.label]), [["222222", "Ikeja Electric", "Shop"], ["555555", "ENA", "Home"], ["666666", "ENA", ""]]);
+  assert.deepEqual(places(known, { ena: false, discos: null }), []);
 });

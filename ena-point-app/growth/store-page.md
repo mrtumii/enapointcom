@@ -1,4 +1,6 @@
-# App Store page (draft)
+# App Store page
+
+**1.0 is live (2026-12-25).** Its page is below; the draft for 1.1 is at the end.
 
 The owner decided on 2026-12-22 to launch the app now and add units later. So version 1.0 is a **shop and meter checker**, and this page must not promise units. The wording for later is at the end.
 
@@ -56,10 +58,36 @@ Answer **None** or **No** to every content question. Encryption: already declare
 >
 > Meters: owners of ENA prepaid meters can register a meter and see its last report. Only meters connected to our network show a reading. This version does not sell electricity.
 
-## Later, when units are on sale
-Only after a real top-up has reached a real meter. Version 1.0 can't sell units, even after the website does. Set `SELLS_UNITS` in `ios/web/js/version.js`, raise the version, and submit it with new notes: Apple's [guideline 2.3.1](https://developer.apple.com/app-store/review/guidelines/) forbids features the reviewer wasn't told about.
-- **Name:** ENA Point: Buy Power & Solar. **Subtitle:** Units straight to your meter. **Category:** Utilities
-- **First lines:** Buy units for your ENA prepaid meter, and see what's left before it runs out. Enter your meter number. Check the name and the price. Pay by card, bank transfer or USSD. Then follow your units until they are sent to your meter.
-- **Pictures:** meters, order "sent to your meter", buy units, check before you pay, case number, shop.
-- With bills on (`bills.md`), say in the notes for the reviewer: "New in this version: electricity tokens for Nigerian electricity companies, airtime, mobile data, TV subscriptions (DStv, GOtv, StarTimes), home internet and exam PINs (WAEC, JAMB). All are used outside the app, so payments use Paystack under guideline 3.1.3(e)." Apple decides; exam PINs are the likeliest question. In the privacy answers, "other data" then also covers smartcard numbers and JAMB profile codes. New pictures: home, token ready, data plans, TV renewal, check before you pay.
-- Say "For ENA prepaid meters only", unless Disco tokens are on too (`disco.md`).
+## Version 1.1: utilities (draft, for the owner to approve)
+Owner, 2026-12-25: the app sells only utilities, and products are adverts. So 1.1 sells electricity, airtime, data, TV, internet and exam PINs, and shows batteries and solar without a Pay button. Send it to Apple only once the live site really sells them: the app sells nothing until `/api/shop` lists them (`bills.md`). If something is not on sale that day, take it out of the words below.
+
+- **Name (30 of 30):** ENA Point: Electricity & Bills
+- **Subtitle (27 of 30):** Units, airtime, data and TV
+- **Category:** Utilities. Second: Shopping
+- **Keywords (90 of 100):** `prepaid,meter,token,light,power,recharge,topup,internet,exam,pin,solar,battery,kwh,nigeria`
+- **What's new:** Buy electricity, airtime, data, TV, internet and exam PINs. A new, simpler look: the amount is on the first screen, and your meter is remembered. Batteries and solar are now sold on our website, and orders you already made stay in Orders.
+
+**Description:**
+
+> Buy electricity for your prepaid meter, and pay for airtime, data, TV, internet and exam PINs.
+>
+> • Choose an amount and your meter. You see the name on the meter and the full price before you pay
+> • Your token shows in the app and stays in your orders
+> • No account, no password and no wallet to fund
+> • Pay by card, bank transfer or USSD on Paystack's page. We never see your card details
+> • If we can't deliver, our team approves a full refund to the way you paid
+> • Get help from any order and receive a case number straight away
+>
+> Have an ENA prepaid meter? Save it to see its last reported balance.
+>
+> You can also look through ENA batteries, portable power and solar. They are sold on enapoint.com, not in the app.
+
+**Notes for the reviewer:**
+
+> New in this version: electricity tokens for Nigerian electricity companies, airtime, mobile data, TV subscriptions (DStv, GOtv, StarTimes), home internet and exam PINs (WAEC, JAMB). All are used outside the app, so payments use Paystack under guideline 3.1.3(e). Nothing used inside the app is sold.
+>
+> Physical products are no longer sold in the app. The Products tab shows them, with a contact form and a link to our website.
+>
+> There are no accounts, so no login is needed. To see a purchase: Home > Continue > add a meter > Continue > Pay. Orders are real, so please stop at the payment page.
+
+Apple decides; exam PINs are the likeliest question. In the privacy answers, "other data" then also covers smartcard numbers and JAMB profile codes. **New pictures are needed:** home, check before you pay, token ready, data plans, TV renewal, orders.

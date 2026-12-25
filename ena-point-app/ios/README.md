@@ -1,8 +1,8 @@
 # ENA Point for iPhone
 
-The app is a set of screens in `web/`, packed into a native iPhone app with Capacitor 8 (the same way as Howfar). It has no keys and sets no prices: it calls the API at www.enapoint.com, and the server decides what is on sale. Version 1.0 has the shop, orders, help and meter checking. The screens for buying units are built and tested but switched off in `web/js/version.js`, because Apple must review them first.
+The app is a set of screens in `web/`, packed into a native iPhone app with Capacitor 8 (the same way as Howfar). It has no keys and sets no prices: it calls the API at www.enapoint.com, and the server decides what is on sale. Version 1.1 sells electricity and bills, once the server has switched them on, and shows ENA products as adverts. Version 1.0, on the App Store since 2026-12-25, sells products and no electricity.
 
-App ID `com.enapoint.app`, version 1.0.0, iPhone only, iOS 15 or later.
+App ID `com.enapoint.app`, version 1.1.0, iPhone only, iOS 15 or later.
 
 ## Get it onto the App Store (owner)
 

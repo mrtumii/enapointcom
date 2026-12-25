@@ -31,7 +31,7 @@ Its app has a wallet, sign-in, custom meter names, refer-and-earn, and "Buy Agai
 3. In Netlify, set `BILLS_FEES` to `airtime=0, data=0, tv=100, internet=100`. Add `exam=100` once a WAEC and a JAMB PIN have been bought in the test system: on 2026-12-24 both were refused because they weren't ticked. That is naira added to each purchase. A kind you leave out isn't sold. Deploy Previews first, then Production.
 4. On a preview, open `/api/disco/selftest?step=bill&service=mtn` (then `mtn-data`, `dstv`, `gotv`, `startimes`, `smile-direct`, `spectranet`, `waec`, `jamb`). Each buys something pretend.
 5. Get VTpass's written confirmation (see `disco.md`) to cover these services too.
-6. For the app: once Apple has approved 1.0, set `SELLS_UNITS` in `ios/web/js/version.js`, raise the version, and use the notes in `growth/store-page.md`.
+6. For the app: version 1.1 may sell (`SELLS_UNITS` in `ios/web/js/version.js`). Send it to Apple once the live site sells, with the notes in `growth/store-page.md`.
 
 7. The website needs no new version. As soon as the live settings are in, `/bills` sells, and electricity and bills lead the home page and the menu. After the first real purchase, set `sellsDisco` to true in `site/settings.json`, run `node site/build.mjs` and publish, so Google lists the page too.
 

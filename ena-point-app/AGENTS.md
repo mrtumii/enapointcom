@@ -42,7 +42,8 @@ Owner and approver: Yusuf Tumi Abubakar. Agents draft; the owner approves.
 10. Prices are in naira or US dollars and include Nigerian VAT.
 
 ## 4. Apple rules (the iPhone app)
-- The server decides what is on sale (`/api/shop`). The app never offers units or Disco tokens the server hasn't switched on, and version 1.0 doesn't sell them at all (`ios/web/js/version.js`): Apple must review that first.
+- The server decides what is on sale (`/api/shop`). The app never offers units or Disco tokens the server hasn't switched on, and version 1.0 doesn't sell them at all: 1.1 is the first version that may (`ios/web/js/version.js`), and Apple must review it.
+- **The app sells only utilities** (units and bills). Products are adverts there, with no Pay button; the website sells them (owner, 2026-12-25). Version 1.0 is on customers' phones and still sells products, so the server must keep working with it.
 - Only the owner sends a build to TestFlight or submits it. `ios/README.md` has the steps.
 - When the app or site collects something new, change `ios/ios/App/App/PrivacyInfo.xcprivacy`, `site/pages/privacy.html` and the App Store and Google Play answers (`growth/`) together.
 - Power and hardware are used outside the app, so App Store guideline 3.1.3(e) applies: use Paystack, not in-app purchase.
