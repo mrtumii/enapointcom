@@ -4,7 +4,7 @@
   "webDir": "web",
   "ios": { "contentInset": "never", "scheme": "App" },
   "plugins": {
-    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#16181b", "showSpinner": false },
-    "StatusBar": { "style": "DARK", "overlaysWebView": true }
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#ffffff", "showSpinner": false },
+    "StatusBar": { "style": "LIGHT", "overlaysWebView": true }
   }
 }
