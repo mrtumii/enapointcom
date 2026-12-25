@@ -342,6 +342,28 @@ test("what is paid is what the page showed, whatever was tapped while the price 
   letGo(); await answered; await page.waitForTimeout(300);
   await page.getByText("Common questions").waitFor();
   assert.equal(await page.locator(".youpay").count(), 0);
+  // Away and back, with that meter removed meanwhile.
+  await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
+  await page.unroute("**/api/meters/check");
+  letGo = await slow(page, "**/api/meters/check");
+  await page.tap1("Continue");
+  await page.tap1(/Mum/);
+  await page.getByRole("button", { name: "Remove Mum" }).dblclick();
+  await page.tap1("Back");
+  const again = page.waitForResponse("**/api/meters/check");
+  letGo(); await again; await page.waitForTimeout(300);
+  await page.getByText("How much power do you need?").waitFor();
+  assert.equal(await page.locator(".youpay").count(), 0);
+  // Another exam chosen while the first one's prices load.
+  await page.tap1("Exam PINs");
+  await page.getByRole("radio", { name: "WAEC result checker" }).check();
+  letGo = await slow(page, "**/api/bills/plans*");
+  await page.tap1("See plans and prices");
+  await page.getByRole("radio", { name: "JAMB" }).check();
+  const prices = page.waitForResponse("**/api/bills/plans*");
+  letGo(); await prices; await page.waitForTimeout(300);
+  await page.getByLabel("JAMB profile code").waitFor();
+  assert.equal(await page.locator(".plans").count(), 0);
   // The same for a bill.
   await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
   await page.tap1("Airtime");
@@ -371,6 +393,10 @@ test("5000.00 typed key by key is five thousand", opts, async () => {
   await amount.press("2");
   assert.equal(await amount.inputValue(), "72,500");
   assert.equal(await amount.evaluate((e) => e.selectionStart), 2);
+  await amount.fill("7500");
+  await amount.evaluate((e) => e.setSelectionRange(0, 1));
+  await amount.press("Backspace"); await amount.press("8");
+  assert.equal(await amount.inputValue(), "8,500");
   assert.deepEqual(page.errors, []);
 });
 
@@ -388,12 +414,25 @@ test("the app opens on the meter paid for last, and a removed meter stays away",
   await page.reload();
   await page.getByRole("button", { name: /Shop\s*Abuja Electric/ }).click();
   await page.shot("which-meter");
-  await page.tap1("Remove Shop");
+  await page.getByRole("button", { name: "Remove Shop" }).dblclick();
+  assert.equal(await page.getByRole("button", { name: /Mum\s*Ikeja Electric/ }).count(), 1); // one, not two
   assert.equal(await page.getByText(/Abuja Electric/).count(), 0); // though it was paid for
   await page.reload();
   await page.getByRole("button", { name: /Mum\s*Ikeja Electric/ }).waitFor();
   await page.tap1("Orders"); await page.tap1(/Abuja Electric/); await page.tap1("Buy again");
   await page.getByRole("button", { name: /Abuja Electric/ }).first().waitFor(); // asked for by name, so it is back
+  assert.deepEqual(page.errors, []);
+});
+
+test("an ENA meter removed and added again can be paid for", opts, async () => {
+  shopIs(on);
+  const page = await phone();
+  await addMeter(page, "4512889023", "Home");
+  await page.tap1(/84\.6/);
+  await page.tap1("Remove this meter from the phone");
+  await page.getByText("Add your meter").waitFor();
+  await addMeter(page, "4512889023", "Home");
+  await page.getByRole("button", { name: /Home\s*ENA, meter ending 9023/ }).waitFor();
   assert.deepEqual(page.errors, []);
 });
 
