@@ -111,14 +111,14 @@ export function recents(orders, on, max = 4) {
 }
 
 /* ---------------------------------------------------------------- the amount and the meters on the home page */
-/** "7,500" or "₦7500" as 7500. Anything after a dot is dropped, so 5000.00 can't become 500000. */
+/** "7,500" or "₦7500" as 7500. Anything after a dot is dropped. */
 export const amountOf = (v) => Number(String(v ?? "").replace(/\..*$/, "").replace(/\D/g, ""));
 export const withCommas = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
 export const placeKey = (p) => [p.disco || "ena", p.disco ? p.type || "prepaid" : "prepaid", p.number].join("|");
 
-/** Every meter this phone knows that can be paid for now, once each: the last used first, then paid orders, then saved ENA meters. */
-export function places({ places: used = [], orders = [], meters = [] }, on) {
-  const seen = new Set();
+/** Every meter this phone knows that can be paid for now, once each: the last used first, then paid orders, then saved ENA meters. Not the ones they removed. */
+export function places({ places: used = [], orders = [], meters = [], hidden = [] }, on) {
+  const seen = new Set(hidden);
   const paid = orders.filter((o) => o.paid && o.again?.kind === "power").map(({ again: a }) => ({ disco: a.disco, type: a.type, number: a.meterNumber }));
   return [...used, ...paid, ...meters].flatMap((p) => {
     const disco = p.disco || "", company = disco ? on.discos?.list.find((d) => d.id === disco) : on.ena && { name: "ENA" };

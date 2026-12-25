@@ -155,6 +155,7 @@ test("wrong meter, wrong amount and no signal are explained, and nothing is char
   await page.getByText(/Enter an amount between/).waitFor();
   await page.tap1("Back");
   await amount.fill("7500.00"); // not 750,000
+  await amount.blur();
   assert.equal(await amount.inputValue(), "7,500");
   await page.tap1("Continue");
   assert.equal(await page.getByLabel("Meter number").inputValue(), "9999 9999"); // what was typed is still there
@@ -304,6 +305,118 @@ test("a balance arriving while the amount is typed doesn't lose it", opts, async
   await page.getByText("84.6").waitFor();
   assert.equal(await page.getByLabel("Amount in naira").inputValue(), "12,345");
   assert.equal(await page.evaluate(() => document.activeElement.name), "amount");
+  assert.deepEqual(page.errors, []);
+});
+
+/** Holds one kind of request until let go, as a slow network does. */
+async function slow(page, path) {
+  let open; const gate = new Promise((r) => { open = r; });
+  await page.route(path, async (route) => { await gate; await route.continue(); });
+  return () => open();
+}
+const known = { me: { email: "buyer@example.com", phone: "08030000000" }, places: [{ disco: "ikeja-electric", type: "prepaid", number: "1111111111111", label: "Mum" }, { disco: "abuja-electric", type: "prepaid", number: "1111111111111", label: "Shop" }] };
+const returning = async (page, saved = known) => {
+  await page.evaluate((s) => { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, JSON.stringify(v)); }, saved);
+  await page.reload();
+  await page.getByLabel("Amount in naira").waitFor();
+};
+
+test("what is paid is what the page showed, whatever was tapped while the price loaded", opts, async () => {
+  shopIs(on);
+  const page = await phone();
+  await returning(page);
+  let letGo = await slow(page, "**/api/meters/check");
+  await page.tap1("Continue");
+  await page.tap1("₦20,000");
+  letGo();
+  await page.tap1("Pay ₦5,100");
+  await page.getByText("Waiting for your payment").waitFor();
+  assert.equal(world.transactions[await lastRef(page)].amount, 510000);
+  await page.unroute("**/api/meters/check");
+  // Going elsewhere: the price doesn't jump in, and the next meter isn't mixed up with it.
+  await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
+  letGo = await slow(page, "**/api/meters/check");
+  await page.tap1("Continue");
+  await page.locator("#tabs").getByRole("button", { name: "Help" }).click();
+  const answered = page.waitForResponse("**/api/meters/check");
+  letGo(); await answered; await page.waitForTimeout(300);
+  await page.getByText("Common questions").waitFor();
+  assert.equal(await page.locator(".youpay").count(), 0);
+  // The same for a bill.
+  await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
+  await page.tap1("Airtime");
+  await page.getByLabel("Phone number").fill("08031112222");
+  await page.getByRole("radio", { name: "₦500" }).check();
+  letGo = await slow(page, "**/api/bills/check");
+  await page.tap1("Continue");
+  await page.getByRole("radio", { name: "₦5,000" }).check();
+  letGo();
+  await page.tap1("Pay ₦500");
+  await page.getByText("Waiting for your payment").waitFor();
+  assert.equal(world.transactions[await lastRef(page)].amount, 50000);
+  assert.deepEqual(page.errors, []);
+});
+
+test("5000.00 typed key by key is five thousand", opts, async () => {
+  shopIs(on);
+  const page = await phone();
+  const amount = page.getByLabel("Amount in naira");
+  await amount.fill("");
+  await amount.pressSequentially("5000.00");
+  assert.equal(await amount.inputValue(), "5,000.00");
+  await amount.blur();
+  assert.equal(await amount.inputValue(), "5,000");
+  await amount.fill("7500");
+  await amount.evaluate((e) => e.setSelectionRange(1, 1)); // after the 7
+  await amount.press("2");
+  assert.equal(await amount.inputValue(), "72,500");
+  assert.equal(await amount.evaluate((e) => e.selectionStart), 2);
+  assert.deepEqual(page.errors, []);
+});
+
+test("the app opens on the meter paid for last, and a removed meter stays away", opts, async () => {
+  shopIs(on);
+  const page = await phone();
+  await returning(page);
+  await page.tap1(/Mum/);
+  await page.tap1(/^AE\s*Shop|^Shop/);
+  await page.tap1("Continue");
+  await page.tap1("Pay ₦5,100");
+  await page.getByText("Waiting for your payment").waitFor();
+  paid(await lastRef(page));
+  await page.getByText("Your token is ready").waitFor({ timeout: 15000 });
+  await page.reload();
+  await page.getByRole("button", { name: /Shop\s*Abuja Electric/ }).click();
+  await page.shot("which-meter");
+  await page.tap1("Remove Shop");
+  assert.equal(await page.getByText(/Abuja Electric/).count(), 0); // though it was paid for
+  await page.reload();
+  await page.getByRole("button", { name: /Mum\s*Ikeja Electric/ }).waitFor();
+  await page.tap1("Orders"); await page.tap1(/Abuja Electric/); await page.tap1("Buy again");
+  await page.getByRole("button", { name: /Abuja Electric/ }).first().waitFor(); // asked for by name, so it is back
+  assert.deepEqual(page.errors, []);
+});
+
+test("a balance arriving during the price check doesn't hide the answer", opts, async () => {
+  shopIs(on);
+  const page = await phone();
+  await page.evaluate(() => localStorage.setItem("meters", JSON.stringify([{ number: "4512889023", label: "Home", id: 1 }])));
+  await returning(page);
+  await page.getByText("84.6").waitFor();
+  const balance = await slow(page, "**/live"), price = await slow(page, "**/api/meters/check");
+  await page.reload();
+  await page.getByText("Reading the meter…").waitFor();
+  await page.tap1("Continue");
+  balance();
+  await page.getByText("84.6").waitFor();
+  assert.equal(await page.getByRole("button", { name: "One moment…" }).isDisabled(), true);
+  await page.evaluate(() => { window.__native.listeners.appStateChange?.({ isActive: true }); window.__native.listeners.resume?.(); });
+  await page.evaluate(() => { window.__native.offline = true; });
+  await page.unroute("**/api/meters/check"); price();
+  await page.getByRole("button", { name: "Pay ₦5,100" }).waitFor();
+  await page.tap1("Back");
+  await page.tap1("Continue");
+  await page.locator("form").getByText(/can't reach Enapoint/).waitFor();
   assert.deepEqual(page.errors, []);
 });
 

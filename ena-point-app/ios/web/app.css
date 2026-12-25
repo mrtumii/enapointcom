@@ -169,3 +169,4 @@ details p { padding-bottom: 14px; color: var(--steel); }
 .tile svg { width: 28px; height: 28px; } .tile:active, .item:active { opacity: .7; }
 .item strong { font-weight: 700; white-space: nowrap; } .plans .item b { font-weight: 500; } .item.asking { opacity: .45; }
 .pick { margin: 0; } .pick [aria-pressed=true] { background: #fff; color: var(--link); box-shadow: inset 0 0 0 2px var(--act); }
+.pickrow { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; min-height: 48px; } .pickrow > span { display: grid; gap: 1px; } .remove { width: 44px; height: 44px; margin-right: -10px; display: grid; place-items: center; flex: none; }

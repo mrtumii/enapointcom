@@ -6,8 +6,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
 
 const state = {
-  shop: null, shopError: "", live: {}, meters: [], places: [], place: "", orders: [], me: {},
-  tab: "power", stack: [{ name: "power" }], buy: { amount: 5000 }, bill: {}, asking: false, polling: 0,
+  shop: null, shopError: "", live: {}, meters: [], places: [], hidden: [], place: "", orders: [], me: {},
+  tab: "power", stack: [{ name: "power" }], buy: { amount: 5000 }, bill: {}, asking: false, busy: 0, polling: 0,
 };
 const now = () => state.stack[state.stack.length - 1];
 
@@ -67,11 +67,13 @@ async function busy(form, label, work) {
   const before = button.textContent;
   button.disabled = true;
   button.textContent = label;
+  state.busy++;
   fail(form, "");
   try { await work(); } catch (e) {
     if (!(e instanceof ApiError)) console.error(e);
     fail(form, e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
   }
+  state.busy--;
   button.disabled = false;
   button.textContent = before;
 }
@@ -161,6 +163,15 @@ const KINDS = {
 /** Meters paid for or saved on this phone, and the one the home page is set to. */
 const places = () => placesOf(state, onSale());
 const currentPlace = () => { const all = places(); return all.find((p) => p.key === state.place) ?? all[0]; };
+/** Sets the home page to a meter, even one that was removed from the list. */
+function choosePlace(key) { state.place = key; state.hidden = state.hidden.filter((k) => k !== key); store.set("hidden", state.hidden); }
+/** Puts a meter first, so the app opens on it next time. */
+async function usedPlace({ disco, type, meterNumber: number, label }) {
+  const place = { disco, type, number, label }, key = placeKey(place);
+  choosePlace(key);
+  state.places = [place, ...state.places.filter((p) => placeKey(p) !== key)].slice(0, 20);
+  await store.set("places", state.places);
+}
 const placeRow = (p) => who(p.supplier, p.label || p.supplier, `${p.label ? `${p.supplier}, ` : ""}meter ending ${p.number.slice(-4)}`);
 
 /** Electricity first, with the amount already on the page, then everything else. */
@@ -184,16 +195,17 @@ function amountForm(s) {
     <div class="presets" role="group" aria-label="Quick amounts">${(state.shop?.topups?.amounts ?? []).map((n) => `<button type="button" data-act="amount:${n}" aria-pressed="${n === state.buy.amount}" aria-label="₦${withCommas(n)}">${withCommas(n)}</button>`).join("")}</div>
     ${errorBox}<button class="btn" type="submit">Continue</button><p class="fine mid">Pay for units directly. No wallet to fund.</p></form>`;
 }
-function setAmount(n) {
+/** `kobo` keeps ".00" on the screen while it is typed. Dropping the dot would turn 5000.00 into 500,000. */
+function setAmount(n, kobo = "") {
   state.buy.amount = n;
   const box = $(".amount"), input = $("input", box);
-  input.value = withCommas(n || "");
+  input.value = withCommas(n || "") + kobo;
   box.classList.toggle("long", input.value.length > 6);
   document.querySelectorAll(".presets button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.act === `amount:${n}`));
 }
 function placesPage() {
-  const now = currentPlace();
-  return `${head("Which meter?", true)}<div class="list">${places().map((p) => `<button class="item" data-act="place:${esc(p.key)}">${placeRow(p)}${p === now || p.key === now?.key ? `<i class="ok">${icon("ok")}</i>` : ""}</button>`).join("")}</div>
+  const picked = currentPlace();
+  return `${head("Which meter?", true)}<div class="list">${places().map((p) => `<div class="item"><button class="pickrow" data-act="place:${esc(p.key)}">${placeRow(p)}${p.key === picked.key ? `<i class="ok">${icon("ok")}</i>` : ""}</button><button class="remove" data-act="dropplace:${esc(p.key)}" aria-label="Remove ${esc(p.label || `meter ending ${p.number.slice(-4)}`)}">${icon("bin")}</button></div>`).join("")}</div>
     <button class="btn ghost" data-act="newplace">Add another meter</button>`;
 }
 
@@ -253,8 +265,7 @@ const payPage = (form, total, body, promise) => `${backBar}<form data-form="${fo
     <div class="paybar">${errorBox}<button class="btn" type="submit">Pay ${money(total)}</button>
     <p class="fine mid">${state.shop?.providers?.NGN === "paystack" ? "Card, transfer or USSD on Paystack's page. " : "The payment page opens inside the app. "}We never see your card details.</p></div></form>`;
 
-function billreview({ quote }) {
-  const b = state.bill;
+function billreview({ quote, bill: b }) {
   const sent = ["airtime", "data"].includes(b.kind);
   return payPage("paybill", quote.totalKobo, `<dl class="sheet">
     ${row("You're buying", quote.title)}${quote.plan ? row("Plan", quote.plan) : ""}${quote.account ? row(sent ? "Phone number" : "Number", quote.account) : ""}${quote.holder ? row("Name", quote.holder) : ""}
@@ -264,9 +275,9 @@ function billreview({ quote }) {
 }
 /** Asks the server for the price of what was chosen, then shows it. */
 async function reviewBill(choice) {
-  const b = state.bill;
-  b.choice = choice;
-  go("billreview", { quote: await api("/api/bills/check", { service: b.service, account: b.account, ...choice }) });
+  const page = now(), b = { ...state.bill, choice }; // a copy: what is paid for is what this price is for
+  const quote = await api("/api/bills/check", { service: b.service, account: b.account, ...choice });
+  if (now() === page) go("billreview", { quote, bill: b });
 }
 
 /* ---------------------------------------------------------------- electricity */
@@ -311,8 +322,15 @@ function lookUp(form) {
   }, 300));
 }
 
-function review({ quote }) {
-  const b = state.buy;
+/** Asks for the price and shows it. The page gets its own copy of the purchase, so nothing tapped meanwhile can change what is paid for. */
+async function showPrice(then) {
+  const page = now(), b = { ...state.buy }, quote = await checkUnits(b);
+  if (now() !== page) return; // they went elsewhere while we asked
+  await then?.(b);
+  if (now() === page) go("review", { quote, buy: b });
+}
+
+function review({ quote, buy: b }) {
   const ena = !b.disco, bill = b.type === "postpaid" && b.disco;
   return payPage("pay", quote.totalKobo, `<dl class="sheet">${row(bill ? "Electricity bill" : "Electricity", money(quote.totalKobo - quote.serviceChargeKobo))}${row("Service charge", money(quote.serviceChargeKobo))}
     ${quote.unitsKwhMilli ? row("Units you get", `${kwh(quote.unitsKwhMilli / 1000)} kWh`) : ""}</dl>
@@ -540,8 +558,9 @@ async function readMeters(numbers) {
   const page = now();
   await Promise.all(due.map(loadLive));
   if (now() !== page) return;
-  if (document.activeElement?.name !== "amount") return draw();
-  numbers.forEach((n) => { $(`[data-act="meter:${n}"]`).outerHTML = meterCard(state.meters.find((m) => m.number === n)); }); // leaves the amount being typed alone
+  if (!$("form", view)) return draw();
+  // Only the cards change: the amount being typed, or a price being checked, must not be lost.
+  for (const m of state.meters) { const card = $(`[data-act="meter:${m.number}"]`); if (card) card.outerHTML = meterCard(m); }
 }
 
 /* ---------------------------------------------------------------- taps */
@@ -549,7 +568,13 @@ const ACTIONS = {
   back, home: () => tab(state.tab), tab, add: () => go("add"),
   amount: (n) => setAmount(Number(n)),
   places: () => go("places"),
-  place: (key) => { state.place = key; tab("power"); },
+  place: (key) => { choosePlace(key); tab("power"); },
+  dropplace: async (key) => {
+    state.places = state.places.filter((p) => placeKey(p) !== key);
+    state.hidden.push(key); // a paid order would bring it back
+    await Promise.all([store.set("places", state.places), store.set("hidden", state.hidden)]);
+    if (places().length) draw(); else tab("power");
+  },
   newplace: () => { const { amount, ...b } = state.buy; state.buy = currentPlace() ? { amount } : { amount, ...b }; go("buy"); },
   allcompanies: () => { keepPlace($("form", view)); now().all = true; const y = scrollY; draw(); scrollTo(0, y); },
   bill: (kind) => {
@@ -560,7 +585,7 @@ const ACTIONS = {
   },
   again: (ref) => {
     const a = state.orders.find((o) => o.ref === ref).again;
-    if (a.kind === "power") { state.buy = { amount: a.amount }; state.place = placeKey({ ...a, number: a.meterNumber }); tab("power"); }
+    if (a.kind === "power") { state.buy = { amount: a.amount }; choosePlace(placeKey({ ...a, number: a.meterNumber })); tab("power"); }
     else { state.bill = { kind: a.kind, service: a.service, account: a.account, amount: a.amount, last: a.plan }; go("bill", { kind: a.kind }); }
   },
   only: (g) => { now().only = g; const y = scrollY; draw(); scrollTo(0, y); },
@@ -580,7 +605,7 @@ const ACTIONS = {
     try { await navigator.clipboard.writeText(i ? o.pins[i].pin : o.token.replace(/\D/g, "")); el.textContent = "Copied"; }
     catch { el.textContent = "Press and hold the number to copy it"; }
   },
-  buyfor: (n) => { state.place = placeKey({ number: n }); tab("power"); },
+  buyfor: (n) => { choosePlace(placeKey({ number: n })); tab("power"); },
   meter: (n) => { if (now().name !== "meter") go("meter", { number: n }); },
   refresh: async (n) => { delete state.live[n]; draw(); },
   register: () => go("register", { number: now().number }),
@@ -601,13 +626,15 @@ const ACTIONS = {
     const m = state.meters.find((x) => x.number === n);
     if (m?.remind) await clearReminders([m.id]);
     state.meters = state.meters.filter((x) => x.number !== n);
-    await saveMeters(); tab("power");
+    state.places = state.places.filter((x) => x.disco || x.number !== n);
+    state.hidden.push(placeKey({ number: n }));
+    await Promise.all([saveMeters(), store.set("places", state.places), store.set("hidden", state.hidden)]); tab("power");
   },
   wipe: (_, button) => {
     if (!button.dataset.sure) { button.dataset.sure = "1"; button.textContent = "Tap again to clear meters, orders and details"; return; }
     clearReminders(state.meters.filter((m) => m.remind).map((m) => m.id));
     store.clear();
-    Object.assign(state, { meters: [], places: [], place: "", orders: [], me: {}, live: {}, buy: { amount: 5000 }, bill: {} });
+    Object.assign(state, { meters: [], places: [], hidden: [], place: "", orders: [], me: {}, live: {}, buy: { amount: 5000 }, bill: {} });
     tab("power");
   },
 };
@@ -620,6 +647,7 @@ document.addEventListener("click", (e) => {
 
 document.addEventListener("change", async (e) => {
   const el = e.target;
+  if (now().name === "power" && el.name === "amount") setAmount(amountOf(el.value));
   if (el.name === "disco") $("[data-type]").hidden = !el.value;
   if (now().name === "buy" && ["disco", "type", "meterNumber"].includes(el.name)) {
     keepPlace(el.form);
@@ -637,7 +665,14 @@ document.addEventListener("change", async (e) => {
   }
 });
 document.addEventListener("input", (e) => {
-  if (now().name === "power" && e.target.name === "amount") return setAmount(amountOf(e.target.value));
+  if (now().name === "power" && e.target.name === "amount") {
+    const box = e.target, kept = (t) => t.replace(/[^\d.]/g, "").length;
+    const before = kept(box.value.slice(0, box.selectionStart ?? box.value.length));
+    setAmount(amountOf(box.value), /\.\d{0,2}/.exec(box.value)?.[0]);
+    let at = 0; while (at < box.value.length && kept(box.value.slice(0, at)) < before) at++;
+    if (before) box.setSelectionRange(at, at); // the commas move, the cursor stays by its digit
+    return;
+  }
   if (e.target.name === "account" && ["airtime", "data"].includes(now().kind)) {
     const name = networkOf(e.target.value);
     const k = name && billKind(now().kind).services.find((x) => x.name.startsWith(name));
@@ -675,7 +710,7 @@ const FORMS = {
     const { email = "", phone = "" } = state.me;
     state.buy = { amount, disco: p.disco, type: p.type, meterNumber: p.number, label: p.label, email, phone };
     if (!validEmail(email) || (p.disco && phone.replace(/\D/g, "").length < 10)) return go("buy"); // still needed once
-    go("review", { quote: await checkUnits(state.buy) });
+    await showPrice();
   },
   async review() {
     const form = $("form", view), b = state.buy;
@@ -686,23 +721,18 @@ const FORMS = {
     if (!validMeter(b.meterNumber)) throw new ApiError("The meter number should be 6 to 20 digits.");
     if (!validEmail(b.email)) throw new ApiError("Please enter a valid email address for your receipt.");
     if (b.disco && b.phone.replace(/\D/g, "").length < 10) throw new ApiError("Please enter your phone number. The electricity company asks for it.");
-    const quote = await checkUnits(b);
-    await rememberMe({ email: b.email, phone: b.phone });
-    const place = { disco: b.disco, type: b.type, number: b.meterNumber, label: b.label };
-    state.place = placeKey(place);
-    state.places = [place, ...state.places.filter((p) => placeKey(p) !== state.place)].slice(0, 20);
-    await store.set("places", state.places);
-    go("review", { quote });
+    await showPrice(async (checked) => { await rememberMe({ email: checked.email, phone: checked.phone }); await usedPlace(checked); });
   },
   async pay() {
-    const b = state.buy, { quote } = now();
+    const { quote, buy: b } = now();
     const body = { meterNumber: b.meterNumber, amountNaira: b.amount, email: b.email, phone: b.phone };
     const r = b.disco ? await api("/api/disco/initialize", { ...body, disco: b.disco, type: b.type }) : await api("/api/payments/initialize", body);
+    await usedPlace(b);
     const again = { kind: "power", disco: b.disco, type: b.type, meterNumber: b.meterNumber, amount: b.amount };
     await startOrder({ again, ref: r.reference, title: b.type === "postpaid" && b.disco ? `${quote.supplier} bill` : `${quote.supplier} units`, meter: b.meterNumber, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
   },
   async bill(f) {
-    const { kind } = now(), b = state.bill;
+    const page = now(), { kind } = page, b = state.bill;
     keepBill($("form", view));
     const service = billKind(kind)?.services.find((x) => x.id === f.service);
     if (!service) throw new ApiError(kind === "airtime" || kind === "data" ? "Choose the network." : "Choose one first.");
@@ -723,10 +753,10 @@ const FORMS = {
       api(`/api/bills/plans?service=${encodeURIComponent(service.id)}`),
       kind === "tv" ? api("/api/bills/check", { service: service.id, account: b.account, find: true }) : null,
     ]);
-    go("plans", { kind, plans: list.plans, found });
+    if (now() === page) go("plans", { kind, plans: list.plans, found });
   },
   async paybill() {
-    const b = state.bill, { quote } = now();
+    const { quote, bill: b } = now();
     const r = await api("/api/bills/initialize", { service: b.service, account: b.account, email: b.email, phone: b.phone, totalKobo: quote.totalKobo, ...b.choice });
     const again = { kind: b.kind, service: b.service, account: b.account, plan: b.choice.plan, amount: b.choice.amountNaira };
     await startOrder({ again, ref: r.reference, title: quote.title, plan: quote.plan, to: quote.account, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
@@ -752,8 +782,8 @@ document.addEventListener("submit", (e) => {
 });
 
 /* ---------------------------------------------------------------- start */
-[state.meters, state.orders, state.me, state.places] = await Promise.all([
-  store.get("meters", []), store.get("orders", []), store.get("me", {}), store.get("places", []),
+[state.meters, state.orders, state.me, state.places, state.hidden] = await Promise.all([
+  store.get("meters", []), store.get("orders", []), store.get("me", {}), store.get("places", []), store.get("hidden", []),
 ]);
 onBack(() => {
   if (state.stack.length > 1) back();
@@ -768,7 +798,7 @@ await loadShop();
 if (state.stack.length === 1) { if (state.tab === first) tab(homeTab()); else draw(); }
 onResume(async () => {
   await loadShop();
-  // Never redraw over a form somebody is filling in.
-  if (["power", "meter", "order", "shop"].includes(now().name)) draw();
+  // Never redraw over a form somebody is filling in or waiting for.
+  if (!state.busy && document.activeElement?.name !== "amount" && ["power", "meter", "order", "shop"].includes(now().name)) draw();
 });
 if (isNative) document.documentElement.classList.add("native");

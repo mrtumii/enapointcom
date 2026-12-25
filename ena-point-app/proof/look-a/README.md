@@ -10,6 +10,8 @@
 | A balance arriving while the amount is typed doesn't lose it | Pass |
 | A double tap makes one order | Pass |
 | Wrong meter, wrong amount, no signal: explained, nothing charged | Pass |
+| Tapping another amount, meter or page while the price loads can't change what is paid | Pass, after a fix |
+| The app opens on the meter paid for last; a removed meter stays away | Pass, after a fix |
 | Products show sizes and prices, and nothing starts a checkout | Pass |
 | A product order made in 1.0 is still there, with help | Pass |
 | With nothing on sale, the app opens on the products and offers no payment | Pass |
