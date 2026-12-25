@@ -31,8 +31,8 @@ test("the pages in public/ are the ones site/build.mjs makes", () => {
 test("while units aren't on sale, no title, description or link offers them", () => {
   for (const [file, html] of Object.entries(off)) {
     assert.doesNotMatch(title(html) + description(html), /buy (prepaid |electricity |units|tokens)|top.?up|recharge[rz] votre|crédit d'électricité|اشحن|وحدات كهرباء/i, file);
-    // The home page has one button that ena.js shows only when the server sells units.
-    assert.doesNotMatch(html.replace(/<a [^>]*data-units-cta hidden>/, ""), /href="[^"]*\/meter#topup"/, file);
+    // The home page has one button and one list of services that ena.js shows only when the server sells units.
+    assert.doesNotMatch(html.replace(/<a [^>]*data-units-cta hidden>/, "").replace(/<nav class="sell"[^>]* hidden>[\s\S]*?<\/nav>/, ""), /href="[^"]*\/meter#topup"/, file);
   }
 });
 
@@ -42,7 +42,7 @@ test("the titles change once units or Disco tokens are on sale", () => {
   for (const dir of ["", "fr/", "ar/"]) {
     const all = [off, units, disco].map((s) => title(s[`${dir}meter.html`]));
     assert.equal(new Set(all).size, 3, all.join(" / "));
-    assert.match(units[`${dir}index.html`], /class="link buy" href="[^"]*\/meter#topup"/);
+    assert.match(units[`${dir}index.html`], /class="link buy" data-buy-link href="[^"]*\/meter#topup"/);
   }
   assert.match(title(disco["meter.html"]), /Electricity Tokens/);
   assert.doesNotMatch(disco["meter.html"], /goes straight to your ENA meter/);
@@ -73,4 +73,44 @@ test("the shop's prices for search engines are the prices charged", () => {
   const buyable = shop.products.filter((p) => p.mode === "buy");
   assert.deepEqual(list.map((l) => [l.item.sku, l.item.offers.price]), buyable.map((p) => [p.sku, p.priceNgn]));
   assert.ok(data(off["index.html"]).some((x) => x["@type"] === "Organization"));
+});
+
+test("ENA meters can be found and asked for from every page people start on", () => {
+  for (const dir of ["", "fr/", "ar/"]) {
+    const link = new RegExp(`href="${dir ? `/${dir}` : "/"}meter#buy"`);
+    for (const page of ["index", "meter", "products", "contact"]) assert.match(off[`${dir}${page}.html`], link, dir + page);
+    for (const page of ["meter", "products"]) assert.equal(off[`${dir}${page}.html`].match(/class="card product-card meter-card"/g)?.length, 2, dir + page);
+    assert.match(off[`${dir}meter.html`], /id="buy"/);
+  }
+  assert.match(off["shop.html"], /meter-card/);
+});
+
+test("the electricity companies are listed as coming soon until tokens are on sale", () => {
+  const names = [...fs.readFileSync(path.join(root, "netlify/lib/disco.mts"), "utf8").matchAll(/^ {2}\{ id: "[^"]+", name: "([^"]+)" \}/gm)].map((m) => m[1]);
+  const disco = build({ ...OFF, sellsDisco: true });
+  const soon = { "": "Coming soon", "fr/": "Bientôt disponible", "ar/": "قريبًا" };
+  assert.equal(names.length, 12);
+  // Aba and Kano aren't sold until a real purchase has worked, so the page doesn't offer them then either.
+  for (const n of ["Aba Power", "Kano Electric (KEDCO)"]) assert.ok(!disco["meter.html"].includes(`>${n}<`), n);
+  assert.match(disco["index.html"], /for 10 electricity companies/);
+  for (const [dir, words] of Object.entries(soon)) {
+    for (const n of names) assert.ok(off[`${dir}meter.html`].includes(`>${n}<`), dir + n);
+    for (const page of ["index", "meter"]) {
+      assert.ok(off[`${dir}${page}.html`].includes(`<span class="tag warn">${words}</span>`), dir + page);
+      assert.ok(!disco[`${dir}${page}.html`].includes(`<span class="tag warn">${words}</span>`), dir + page);
+    }
+  }
+});
+
+test("one page sells electricity and every bill, and search engines see it only once it does", () => {
+  const disco = build({ ...OFF, sellsDisco: true });
+  assert.match(off["bills.html"], /content="noindex"/);
+  assert.doesNotMatch(disco["bills.html"], /content="noindex"/);
+  assert.match(title(disco["bills.html"]), /Electricity Tokens, Airtime/);
+  assert.match(off["bills.html"], /<form class="card raised" data-topup>/);
+  for (const dir of ["", "fr/", "ar/"]) {
+    const kinds = [...off[`${dir}index.html`].matchAll(/data-sell-kind="(\w+)"/g)].map((m) => m[1]);
+    assert.deepEqual(kinds, ["electricity", "airtime", "data", "tv", "internet", "exam"]);
+    assert.match(off[`${dir}index.html`], /data-sell [^>]*hidden/);
+  }
 });

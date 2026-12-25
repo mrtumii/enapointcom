@@ -1,8 +1,8 @@
 # ENA Point for Android
 
-The same app as on the iPhone: the screens are in [`../ios/web`](../ios/web), packed here into a native Android app with Capacitor 8. A change there changes both apps. It has no keys and sets no prices, and version 1.0 doesn't sell units (`../ios/web/js/version.js`).
+The same app as on the iPhone: the screens are in [`../ios/web`](../ios/web), packed here into a native Android app with Capacitor 8. A change there changes both apps. It has no keys and sets no prices, and it sells only the electricity and bills the server has switched on (`../ios/web/js/version.js`).
 
-App ID `com.enapoint.app`, version 1.0.0, Android 7 or later, built for Android 16 (API 36), which [Google Play has required since 31 August 2026](https://developer.android.com/google/play/requirements/target-sdk).
+App ID `com.enapoint.app`, version 1.1.0, Android 7 or later, built for Android 16 (API 36), which [Google Play has required since 31 August 2026](https://developer.android.com/google/play/requirements/target-sdk).
 
 ## Get it onto Google Play (owner)
 

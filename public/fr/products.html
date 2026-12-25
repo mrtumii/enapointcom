@@ -27,20 +27,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/site.css?v=20261223a">
+<link rel="stylesheet" href="/assets/css/site.css?v=20261225b">
+<meta name="apple-itunes-app" content="app-id=6850918003">
 </head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
 <header class="site-header">
   <div class="wrap bar-in">
     <a class="brand" href="/fr/" aria-label="Accueil ENA Plus"><img src="/assets/img/brand/ena-mark-sm.webp" alt="" width="26" height="27"><span>ENA <b>Plus</b></span></a>
-    <nav class="site-nav" id="site-nav" aria-label="Principal"><a href="/fr/products" aria-current="page">Énergie</a><a href="/fr/meter">Compteurs</a><a href="/fr/grid">Centrales</a><a href="/fr/platform">Plateforme</a><a href="/fr/about">Entreprise</a><a class="nav-extra" href="/fr/meter#live">Consulter un compteur</a><a class="nav-extra" href="/fr/contact?topic=sales">Demander un devis</a></nav>
+    <nav class="site-nav" id="site-nav" aria-label="Principal"><a href="/fr/products" aria-current="page">Énergie</a><a href="/fr/meter">Compteurs</a><a href="/fr/grid">Centrales</a><a href="/fr/platform">Plateforme</a><a href="/fr/about">Entreprise</a><a class="nav-extra" data-buy-link href="/fr/meter#buy">Acheter un compteur</a><a class="nav-extra" href="/fr/meter#live">Consulter un compteur</a><a class="nav-extra" href="/fr/contact?topic=sales">Demander un devis</a></nav>
     <div class="header-actions">
       <details class="lang-switch" data-lang-switch>
         <summary aria-label="Langue"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></svg><span>FR</span></summary>
         <div class="lang-menu"><a href="/products" hreflang="en" lang="en" data-set-lang="en">English</a><a href="/fr/products" hreflang="fr" lang="fr" data-set-lang="fr" aria-current="true">Français</a><a href="/ar/products" hreflang="ar" lang="ar" data-set-lang="ar">العربية</a></div>
       </details>
-      <a class="link buy" href="/fr/meter#live">Consulter un compteur</a>
+      <a class="link buy" data-buy-link href="/fr/meter#buy">Acheter un compteur</a>
       <a class="link" href="/fr/contact?topic=sales">Demander un devis</a>
       <a class="btn join" href="/fr/join">Rejoindre le réseau</a>
       <button class="nav-toggle" data-nav-toggle type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Ouvrir le menu"><span aria-hidden="true"></span></button>
@@ -58,7 +59,7 @@
 
 <nav class="subnav" aria-label="Rubriques produits">
   <div class="wrap">
-    <a href="#solar">Solaire</a><a href="#storage">Stockage</a><a href="#conversion">Onduleurs</a><a href="#portable">Énergie portable</a><a href="#ev">Recharge VE</a><a href="#catalogue">Prix et disponibilité</a>
+    <a href="#solar">Solaire</a><a href="#storage">Stockage</a><a href="#conversion">Onduleurs</a><a href="#portable">Énergie portable</a><a href="#ev">Recharge VE</a><a href="#meters">Compteurs prépayés</a><a href="#catalogue">Prix et disponibilité</a>
   </div>
 </nav>
 
@@ -157,6 +158,13 @@
   </div>
 </section>
 
+<section class="section paper" id="meters">
+  <div class="wrap">
+    <div class="head"><h2>Compteurs prépayés</h2><p>Un seul compteur ou toute une résidence. Demandez un prix, nous répondons sous un jour ouvré.</p></div>
+    <div class="grid g2"><article class="card product-card meter-card"><div class="art"><svg viewBox="0 0 260 220" aria-hidden="true"><rect x="55" y="22" width="150" height="176" rx="12" fill="#fff" stroke="#5c636b" stroke-width="2"/><rect x="73" y="42" width="114" height="50" rx="6" fill="#16181b"/><text x="130" y="75" text-anchor="middle" direction="ltr" font-size="22" font-weight="700" fill="#fff">kWh</text><circle cx="116" cy="116" r="4" fill="#f26b1d"/><circle cx="144" cy="116" r="4" fill="#c9cdd2"/><path d="M55 154h150" stroke="#5c636b" stroke-width="2"/><g fill="none" stroke="#5c636b" stroke-width="2"><circle cx="73.75" cy="176" r="5"/><circle cx="111.25" cy="176" r="5"/><circle cx="148.75" cy="176" r="5"/><circle cx="186.25" cy="176" r="5"/></g></svg><span class="tiny">Dessin, et non une photo du compteur</span></div><div><h3>Compteur ENA monophasé</h3><p class="small">Pour un logement, une boutique ou un locataire.</p><div class="spec-row"><span class="k">Paiement</span><span class="v">Prépayé</span></div><div class="spec-row"><span class="k">Précision</span><span class="v">Classe 1</span></div><div class="spec-row"><span class="k">Réseau</span><span class="v">NB-IoT, avec secours GPRS</span></div><div class="product-actions"><b>Prix sur demande</b><a class="btn" href="/fr/contact?product=Compteur%20ENA%20monophas%C3%A9" aria-label="Demander un prix: Compteur ENA monophasé">Demander un prix</a></div></div></article><article class="card product-card meter-card"><div class="art"><svg viewBox="0 0 260 220" aria-hidden="true"><rect x="15" y="22" width="230" height="176" rx="12" fill="#fff" stroke="#5c636b" stroke-width="2"/><rect x="33" y="42" width="194" height="50" rx="6" fill="#16181b"/><text x="130" y="75" text-anchor="middle" direction="ltr" font-size="22" font-weight="700" fill="#fff">kWh</text><circle cx="116" cy="116" r="4" fill="#f26b1d"/><circle cx="144" cy="116" r="4" fill="#c9cdd2"/><path d="M15 154h230" stroke="#5c636b" stroke-width="2"/><g fill="none" stroke="#5c636b" stroke-width="2"><circle cx="29.375" cy="176" r="5"/><circle cx="58.125" cy="176" r="5"/><circle cx="86.875" cy="176" r="5"/><circle cx="115.625" cy="176" r="5"/><circle cx="144.375" cy="176" r="5"/><circle cx="173.125" cy="176" r="5"/><circle cx="201.875" cy="176" r="5"/><circle cx="230.625" cy="176" r="5"/></g></svg><span class="tiny">Dessin, et non une photo du compteur</span></div><div><h3>Compteur ENA triphasé</h3><p class="small">Pour les grands logements, les entreprises et les sites.</p><div class="spec-row"><span class="k">Paiement</span><span class="v">Prépayé</span></div><div class="spec-row"><span class="k">Précision</span><span class="v">Classe 1</span></div><div class="spec-row"><span class="k">Réseau</span><span class="v">NB-IoT, avec secours GPRS</span></div><div class="product-actions"><b>Prix sur demande</b><a class="btn" href="/fr/contact?product=Compteur%20ENA%20triphas%C3%A9" aria-label="Demander un prix: Compteur ENA triphasé">Demander un prix</a></div></div></article></div><p class="small" style="margin-top:20px">Dites-nous combien de compteurs il vous faut et où. Si un distributeur vous alimente déjà, consultez-le avant de remplacer son compteur.</p>
+  </div>
+</section>
+
 <section class="section" id="catalogue">
   <div class="wrap">
     <div class="head">
@@ -171,8 +179,8 @@
 <aside class="app-strip" aria-label="Application ENA Point">
   <div class="wrap">
     <img src="/assets/img/app/1-shop.webp" alt="" width="660" height="1434" loading="lazy">
-    <div><h2>ENA Point, l’application iPhone</h2><p>Achetez, gardez vos commandes et consultez votre compteur ENA depuis votre téléphone. Bientôt sur l’App Store.</p>
-      <div class="actions"><a class="btn light" href="/app">Voir l’application</a></div></div>
+    <div><h2>ENA Point, l’application iPhone</h2><p>Achetez, gardez vos commandes et consultez votre compteur ENA depuis votre téléphone.</p>
+      <div class="actions"><a class="btn light" href="https://apps.apple.com/app/id6850918003">Télécharger dans l’App Store</a><a class="btn glass" href="/app">Voir l’application</a></div></div>
   </div>
 </aside>
 <footer class="site-footer">
@@ -188,7 +196,7 @@
           <li><a href="/fr/products#conversion">Onduleurs</a></li><li><a href="/fr/products#portable">Énergie portable</a></li>
           <li><a href="/fr/products#ev">Recharge VE</a></li></ul></div>
         <div><h4>Compteurs</h4><ul>
-          <li><a href="/fr/meter#live">Consulter un compteur</a></li>
+          <li><a href="/fr/meter#buy">Acheter un compteur</a></li><li><a href="/fr/meter#live">Consulter un compteur</a></li>
           <li><a href="/fr/register">Enregistrer un compteur</a></li><li><a href="/fr/meter#backend">Plateforme compteurs</a></li>
           <li><a href="/prepaid-meter-help">Aide compteur (anglais)</a></li>
           <li><a href="/founding50">Founding 50</a></li></ul></div>
@@ -213,9 +221,9 @@
     </div>
   </div>
 </footer>
-<script src="/assets/js/i18n.js?v=20261223a"></script>
-<script src="/assets/js/ena.js?v=20261223a"></script>
-<script src="/assets/js/site.js?v=20261223a"></script>
-<script src="/assets/js/shop.js?v=20261223a"></script>
+<script src="/assets/js/i18n.js?v=20261225b"></script>
+<script src="/assets/js/ena.js?v=20261225b"></script>
+<script src="/assets/js/site.js?v=20261225b"></script>
+<script src="/assets/js/shop.js?v=20261225b"></script>
 </body>
 </html>
