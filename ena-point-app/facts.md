@@ -24,6 +24,10 @@ Agents: only use facts from this file or enapoint.com. Lines marked [ASK OWNER] 
 - Founding 50 home system (same kit for every home): 10 kVA hybrid inverter, 15 kWh LiFePO4, 4.76 kWp solar (8 × 595 W), 2 smart meters with remote monitoring. Runs AC, fridge and freezer, water pump, lights, fans, TV, Wi-Fi, home office. Lease-to-own: 30% deposit, balance over 24 months, written agreement signed before install. Price: [ASK OWNER].
 - Warranty: batteries 5 years (/shop/terms). Every other product: [ASK OWNER].
 
+## ENA Point app
+- iPhone: on the App Store since 2026-12-25, https://apps.apple.com/app/id6850918003. Free, iOS 15 or later. Version 1.0 has the shop, orders, help and ENA meter checking. It does not sell units or Disco tokens.
+- Android: not on Google Play yet (2026-12-25).
+
 ## Selling rules
 - Buy online in naira or US dollars. Prices include Nigerian VAT. Delivery quoted separately and paid by the customer.
 - No refunds, only replacement. Delivery: 1 week within West Africa; 2 weeks outside West Africa and Europe; batteries delivered in West Africa only.
