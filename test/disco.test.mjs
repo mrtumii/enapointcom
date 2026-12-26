@@ -16,10 +16,10 @@ await pg.query("INSERT INTO meters (meter_number, status, holder_name) VALUES ('
 test.beforeEach(async () => {
   for (const k of ["PAYSTACK_WEBHOOK_SECRET", "ENA_STRIPE_SECRET_KEY", "ENA_METER_BACKEND_URL", "ENA_METER_BACKEND_KEY"]) delete process.env[k];
   Object.assign(process.env, {
-    CONTEXT: "production", PAYSTACK_SECRET_KEY: LIVE_KEY, RESEND_API_KEY: "unit", DISCO_FEE_NAIRA: "100",
+    CONTEXT: "production", PAYSTACK_SECRET_KEY: LIVE_KEY, RESEND_API_KEY: "unit", DISCO_FEE_NAIRA: "100", BILLS_FEES: "airtime=0",
     VTPASS_LIVE: "true", VTPASS_API_KEY: "unit", VTPASS_SECRET_KEY: "unit", VTPASS_PUBLIC_KEY: "unit",
   });
-  Object.assign(world, { transactions: {}, calls: [], emails: [], vtpass: { balance: 1e6, sold: {}, answer: "delivered" } });
+  Object.assign(world, { transactions: {}, refunds: [], refundAnswer: "pending", paystackDown: false, calls: [], emails: [], vtpass: { balance: 1e6, sold: {}, answer: "delivered" } });
   await pg.query("DELETE FROM orders WHERE purpose = 'disco-token'");
 });
 
@@ -101,7 +101,7 @@ test("no payment page opens when our supplier wallet can't cover the token", asy
 });
 
 test("Disco sales stay off without a fee, without a supplier, and when test and real money would mix", async () => {
-  assert.equal((await discos()).list.length, 12);
+  assert.equal((await discos()).list.length, 10);
   for (const change of [{ DISCO_FEE_NAIRA: "" }, { VTPASS_API_KEY: "" }, { VTPASS_LIVE: "" }, { CONTEXT: "deploy-preview", PAYSTACK_SECRET_KEY: TEST_KEY }]) {
     const before = Object.fromEntries(Object.keys(change).map((k) => [k, process.env[k]]));
     Object.assign(process.env, change);
@@ -162,4 +162,45 @@ test("'Check and try again' buys once more only when nothing was sold", async ()
   await Promise.all([staff({ reference }), staff({ reference })]);
   assert.equal((await receipt(reference)).disco.state, "delivered");
   assert.equal(Object.keys(world.vtpass.sold).length, 1);
+});
+
+test("a test copy names the settings that are missing, without values, and the live site says nothing", async () => {
+  const read = async () => (await shop(new Request("https://preview.test/api/shop"), geo)).json();
+  assert.equal("discosMissing" in (await read()), false);
+  Object.assign(process.env, { CONTEXT: "deploy-preview", VTPASS_LIVE: "", VTPASS_API_KEY: "", VTPASS_SECRET_KEY: "visible", DISCO_FEE_NAIRA: "₦100" });
+  const d = await read();
+  assert.deepEqual(d.discosMissing, ["VTPASS_API_KEY", "PAYSTACK_SECRET_KEY must be a test key here", "DISCO_FEE_NAIRA (a plain number)"]);
+  assert.doesNotMatch(JSON.stringify(d), /visible/);
+  Object.assign(process.env, { PAYSTACK_SECRET_KEY: TEST_KEY, VTPASS_API_KEY: "unit", DISCO_FEE_NAIRA: "100" });
+  assert.deepEqual([(await read()).discosMissing, (await read()).discos.feeKobo], [[], 10000]);
+});
+
+test("the VTpass self-test runs on test copies with the sandbox only", async () => {
+  const selftest = (await import("../netlify/functions/disco-selftest.mts")).default;
+  const run = (query = "") => selftest(new Request(`https://preview.test/api/disco/selftest${query}`));
+  assert.equal((await run()).status, 404);
+  process.env.CONTEXT = "deploy-preview";
+  assert.equal((await run("?step=buy")).status, 404, "never with a live VTpass account");
+  assert.equal(world.calls.length, 0);
+  process.env.VTPASS_LIVE = "";
+  const step = async (query) => (await run(query)).json();
+  assert.equal((await step("")).balance, 1e6);
+  assert.equal((await step("?step=meter")).name, "AD••• OK•••");
+  const bought = await step("?step=buy");
+  assert.equal(bought.sale.token, "2636-2054-4059-8275-7802");
+  assert.equal((await step(`?step=requery&id=${bought.requestId}`)).ok, true);
+  assert.ok(world.calls.every((c) => c.url.startsWith("https://sandbox.vtpass.com/")));
+});
+
+test("the live site sells Aba and Kano only after the owner says a real purchase worked", async () => {
+  const ids = async () => (await discos()).list.map((d) => d.id);
+  assert.equal((await ids()).length, 10);
+  for (const disco of ["aba-electric", "kano-electric"]) {
+    assert.equal((await post(check, { ...purchase, disco })).status, 503);
+    assert.equal((await post(init, { ...purchase, disco })).status, 503);
+  }
+  process.env.DISCO_PROVEN = "kano-electric";
+  assert.ok((await ids()).includes("kano-electric") && !(await ids()).includes("aba-electric"));
+  assert.equal((await post(init, { ...purchase, disco: "kano-electric" })).status, 201);
+  delete process.env.DISCO_PROVEN;
 });

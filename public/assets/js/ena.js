@@ -264,13 +264,35 @@
   // The hero leads with prepaid units, but only once this site can sell them.
   function initUnitsCta() {
     var cta = document.querySelector("[data-units-cta]");
-    if (!cta) return;
-    fetch("/api/shop", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    onSale().then(function (d) {
+      if (d && (d.discos || d.bills)) return leadWithBills(d);
+      if (!cta) return;
       var via = d && d.topups && d.topups.provider;
       if (!via || via === "none") return;
       cta.hidden = false;
       cta.nextElementSibling.classList.replace("light", "glass");
     }).catch(function () {});
+  }
+
+  // What the server sells now. Asked once per page; null when it can't be read.
+  var shopAnswer = null;
+  function onSale() {
+    shopAnswer = shopAnswer || fetch("/api/shop", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    return shopAnswer;
+  }
+
+  // Once electricity or bills can be paid for, they lead the menu and the home page.
+  function leadWithBills(d) {
+    document.querySelectorAll("[data-buy-link]").forEach(function (a) {
+      a.href = "/bills";
+      a.textContent = d.discos ? t("Buy electricity") : t("Pay bills");
+    });
+    var tiles = document.querySelector("[data-sell]");
+    if (!tiles) return;
+    var kinds = (d.discos ? ["electricity"] : []).concat(d.bills ? d.bills.kinds.map(function (k) { return k.kind; }) : []);
+    tiles.querySelectorAll("[data-sell-kind]").forEach(function (li) { li.hidden = kinds.indexOf(li.getAttribute("data-sell-kind")) < 0; });
+    tiles.hidden = false;
+    tiles.closest(".panel").classList.add("selling");
   }
 
   /* ------------------------------------------------------------ top-up form */
@@ -356,7 +378,7 @@
     }
     discoField.addEventListener("change", supplierChanged);
 
-    fetch("/api/shop", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    onSale().then(function (d) {
       if (!d) return;
       var via = d.topups && d.topups.provider;
       anyAmount = via === "paystack" || via === "simulation";
@@ -668,8 +690,8 @@
       if (data.status === "failed" || data.status === "expired") {
         out.innerHTML =
           '<p class="tiny">Reference</p><p class="mono">' + escapeHtml(reference) + "</p>" +
-          '<div class="msg bad">' + (data.status === "expired" ? "This payment page expired before it was paid. No money was taken." : "The payment didn't go through. No units were issued.") +
-          ' <a href="/meter#topup">Try again</a></div>';
+          '<div class="msg bad">' + (data.status === "expired" ? "This payment page expired before it was paid. No money was taken." : (data.bill ? "The payment didn't go through. Nothing was bought." : "The payment didn't go through. No units were issued.")) +
+          ' <a href="' + (data.bill ? "/bills#" + encodeURIComponent(data.bill.kind) : "/meter#topup") + '">Try again</a></div>';
         return;
       }
       if (data.status !== "paid") {
@@ -679,7 +701,10 @@
         setTimeout(poll, 4000);
         return;
       }
+      var bought = data.disco || data.bill;
+      if (bought && ["refund-due", "refunding", "refunded"].indexOf(bought.state) >= 0) return renderReturned(data, bought);
       if (data.disco) return renderDisco(data);
+      if (data.bill) return renderBill(data);
       var sent = Boolean(data.token && data.token.status === "delivered");
       // The meter can take a few seconds to accept the units, so look again for a while.
       if (!sent && waits++ < 6) setTimeout(poll, 4000);
@@ -694,6 +719,22 @@
         '<p class="small" style="margin-top:16px">' + (sent
           ? "Keep this reference in case you need help."
           : "Your payment is safe, but the units haven't reached your meter yet. Our team will credit it. For help, email info@enapoint.com with this reference.") + "</p>";
+    }
+
+    // Airtime, data, TV, internet and exam PINs.
+    function renderBill(data) {
+      var b = data.bill;
+      var done = b.state === "delivered";
+      var line = function (k, v, mono) { return v ? '<div class="spec-row"><span class="k">' + k + '</span><span class="v' + (mono ? " mono" : "") + '">' + escapeHtml(v) + "</span></div>" : ""; };
+      if (!done && b.state !== "stuck" && waits++ < 60) setTimeout(poll, 5000);
+      out.innerHTML =
+        '<div class="badge"><span class="dot"></span>Payment confirmed</div>' +
+        '<p style="margin:18px 0"><b>' + (done ? (b.pins.length ? "Your PIN is ready." : "Done. Your purchase is confirmed.") : b.state === "stuck" ? "Our team is checking this order." : '<span class="spinner"></span> Waiting for ' + escapeHtml(b.name) + "…") + "</b></p>" +
+        b.pins.map(function (p) { return line("PIN", p.pin, true) + line("Serial number", p.serial, true); }).join("") +
+        line("Service", b.name) + line("Plan", b.plan) + line("For", b.account, true) + line("Reference", data.order.reference, true) +
+        '<div class="spec-row"><span class="k">Paid</span><span class="v">' + naira(data.order.amountKobo) + "</span></div>" +
+        '<p class="small" style="margin-top:16px">' + (done ? "We also sent this to your email. If you paid in the ENA Point app, you can go back to it now."
+          : "Your payment is safe and you don't need to pay again. We email you as soon as this is finished.") + "</p>";
     }
 
     // A Disco purchase: the token is the thing the customer came for, so it goes first.
@@ -720,6 +761,20 @@
       if (copy) copy.addEventListener("click", function () {
         navigator.clipboard.writeText(d.token.replace(/\D/g, "")).then(function () { copy.textContent = "Copied"; }).catch(function () { copy.textContent = "Press and hold the token to copy it"; });
       });
+    }
+
+    // Paid but never delivered: the money goes back the way it came.
+    function renderReturned(data, bought) {
+      var sent = bought.state === "refunded", due = bought.state === "refund-due";
+      if (!sent && waits++ < 6) setTimeout(poll, 10000);
+      out.innerHTML =
+        '<div class="badge"><span class="dot"></span>' + (due ? "Refund waiting for approval" : sent ? "Money sent back" : "Sending your money back") + "</div>" +
+        '<p style="margin:18px 0"><b>We couldn\'t deliver this, so ' + (due ? "the full amount is owed back to you." : sent ? "we sent back the full amount." : "you get the full amount back.") + "</b></p>" +
+        '<div class="spec-row"><span class="k">Amount</span><span class="v">' + naira(data.order.amountKobo) + "</span></div>" +
+        '<div class="spec-row"><span class="k">Service</span><span class="v">' + escapeHtml(bought.name) + "</span></div>" +
+        '<div class="spec-row"><span class="k">Reference</span><span class="v mono">' + escapeHtml(data.order.reference) + "</span></div>" +
+        '<p class="small" style="margin-top:16px">' + (due ? "Our team has to approve the refund first. We email you when they have. Please don't pay again for this order."
+          : "It goes back to the way you paid and can take up to 10 working days to show in your account. You don't need to do anything.") + "</p>";
     }
 
     function poll() {
@@ -763,7 +818,7 @@
 
   /* -------------------------------------------------------------- bootstrap */
 
-  window.ENA = { api: api, helpForm: helpForm, naira: naira, kwh: kwh, when: when, escapeHtml: escapeHtml, setMessage: setMessage };
+  window.ENA = { api: api, onSale: onSale, helpForm: helpForm, naira: naira, kwh: kwh, when: when, escapeHtml: escapeHtml, setMessage: setMessage };
 
   document.addEventListener("DOMContentLoaded", function () {
     initTheme();

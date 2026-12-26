@@ -1,10 +1,11 @@
 import type { Config, Context } from "@netlify/functions";
 import { json } from "../lib/http.mts";
-import { DISCOS, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, discoEnabled, discoFee } from "../lib/disco.mts";
+import { discosOnSale, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, discoEnabled, discoFee, discoMissing } from "../lib/disco.mts";
+import { billFees, billsOnSale } from "../lib/bills.mts";
 import { topupProvider, TOPUP_AMOUNTS } from "../lib/payments.mts";
 import { isPaystackTestKey, paystackSecret } from "../lib/paystack.mts";
 import {
-  MAX_MINOR, MAX_QUANTITY, NGN_PER_USD, POLICY, canBuy, checkoutEnabled, config as shop, defaultCurrency, isTestKey, products, unitMinor,
+  MAX_MINOR, MAX_QUANTITY, NGN_PER_USD, POLICY, canBuy, checkoutEnabled, config as shop, defaultCurrency, isTestKey, onLiveSite, products, unitMinor,
 } from "../lib/shop.mts";
 
 // The catalogue as the pages render it. "providers" says who takes each currency, or null
@@ -26,7 +27,11 @@ export default async (_req: Request, context: Context) => {
     policy: POLICY,
     topups: { provider: topupProvider(), amounts: TOPUP_AMOUNTS },
     // Disco tokens. null until a supplier is connected, and the pages don't mention them.
-    discos: discoEnabled() ? { feeKobo: discoFee()! * 100, minNaira: MIN_DISCO_NAIRA, maxNaira: MAX_DISCO_NAIRA, list: DISCOS } : null,
+    discos: discoEnabled() ? { feeKobo: discoFee()! * 100, minNaira: MIN_DISCO_NAIRA, maxNaira: MAX_DISCO_NAIRA, list: discosOnSale() } : null,
+    // Airtime, data, TV, internet and exam PINs. null until the owner sets a fee for at least one.
+    bills: billsOnSale(),
+    // On test copies only: what is still to set up, and the fees that are.
+    ...(onLiveSite() ? {} : { discosMissing: discoMissing(), feesSet: { disco: discoFee(), bills: billFees() } }),
     products: products().map((p) => {
       const { sku: _sku, ...shown } = p;
       return {
