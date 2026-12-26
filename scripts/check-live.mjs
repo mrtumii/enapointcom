@@ -47,15 +47,21 @@ export async function checkSite(base, { live = base === LIVE, commit = "", waitM
   const pages = fs.readdirSync(path.join(root, "public"), { recursive: true })
     .map((f) => `/${f.replaceAll(path.sep, "/")}`).filter((f) => f.endsWith(".html") && !f.endsWith("404.html"));
   const files = new Set();
-  const visit = async (list) => {
-    const todo = [...list];
+  // Just after Netlify publishes, some files can answer 404 for a few seconds more than /version.txt does.
+  const visit = async (list, patience = commit ? 4 : 0) => {
+    const todo = [...list], missing = [];
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let url; (url = todo.shift()); ) {
         const { status, text } = await get(url);
-        if (status !== 200) problems.push(`${url} doesn't open (${status || text})`);
+        if (status === 404 && patience) missing.push(url);
+        else if (status !== 200) problems.push(`${url} doesn't open (${status || text})`);
         else if (url.endsWith(".html")) for (const m of text.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) files.add(m[1]);
       }
     }));
+    if (missing.length) {
+      await sleep(everyMs);
+      await visit(missing, patience - 1);
+    }
   };
   await visit(pages);
   await visit(files);

@@ -45,6 +45,12 @@ test("one lost request isn't reported, a page that stays down is", async () => {
   assert.match((await look({ "/shop.html": 503 })).join(), /\/shop\.html doesn't open \(503\)/);
 });
 
+test("a page that opens a moment after the new version is published isn't reported, one that never opens is", async () => {
+  let calls = 0;
+  assert.deepEqual(await look({ "/shop.html": () => (calls++ < 2 ? 404 : undefined) }, { commit: COMMIT }), []);
+  assert.match((await look({ "/shop.html": 404 }, { commit: COMMIT })).join(), /\/shop\.html doesn't open \(404\)/);
+});
+
 test("a wrong price, a missing product or a broken shop is reported", async () => {
   const p = catalogue.find((x) => x.priceNgn);
   const dearer = catalogue.map((x) => (x === p ? { ...x, priceNgn: x.priceNgn + 1 } : x));
