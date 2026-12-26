@@ -1153,6 +1153,20 @@ test("when the answer to a wallet payment is lost, trying again pays once, also 
   await page.getByRole("button", { name: /Pay from wallet/ }).click();
   await page.getByText("Your token is ready").waitFor({ timeout: 15000 });
   assert.equal(await balanceOf("lost@example.com"), 9800);
+  // A lost answer, and then something else is bought: the app finds out about the first one before it takes money again.
+  first = true;
+  await toPriceAgain(page);
+  await page.getByRole("button", { name: /Pay from wallet/ }).click();
+  await page.getByText(/it can't be paid twice/).waitFor();
+  await page.reload();
+  await page.getByRole("textbox", { name: "Amount in naira" }).fill("2000");
+  await toPriceAgain(page);
+  await page.getByRole("button", { name: /Pay from wallet/ }).click();
+  await page.getByText("Your last payment did go through").waitFor();
+  assert.equal(await balanceOf("lost@example.com"), 4700);
+  await page.getByRole("button", { name: /Pay from wallet/ }).click();
+  await page.getByText("Your token is ready").waitFor({ timeout: 15000 });
+  assert.equal(await balanceOf("lost@example.com"), 2600);
 });
 
 test("a refund that is waiting can go to the wallet instead", opts, async () => {

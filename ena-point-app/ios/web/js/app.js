@@ -342,7 +342,7 @@ async function loadInvites(page) {
 const wallet = () => (signedIn() && (state.shop?.wallet || state.account.wallet?.used) ? { kobo: 0, ...state.account.wallet } : null);
 const walletLink = () => (wallet() ? link("wallet", "Wallet", money(wallet().kobo), "wallet") : state.shop?.wallet ? link("wallet", "Wallet", "Optional. Add money once, pay with one tap", "wallet") : "");
 const TOPUPS = [2000, 5000, 10000, 20000];
-const LINES = { topup: "Added", spend: "Paid", refund: "Refund", withdraw: "Sent back to you", return: "Returned to your wallet" };
+const LINES = { topup: "Added", spend: "Paid", refund: "Refund", withdraw: "Sent back to you", return: "Returned to your wallet", reversed: "Taken back by your bank or card" };
 
 function walletPage({ held, error }) {
   const w = state.shop?.wallet, top = head("Wallet", true);
@@ -397,18 +397,35 @@ function takecode({ kobo, note }) {
     ${errorBox}<button class="btn" type="submit">Send ${money(kobo)} back to me</button></form>`;
 }
 /**
- * One purchase from the wallet has one tap number. It stays the same until the server has answered, also after a restart,
+ * One purchase from the wallet has one tap number. It is kept until the server has answered, also after a restart,
  * so trying again after a lost connection can't pay twice.
  */
 async function tapFor(purchase) {
   const what = JSON.stringify(purchase), t = state.tap;
-  if (t.what !== what || Date.now() - t.at > 3600000) state.tap = { what, at: Date.now(), id: crypto.randomUUID?.() ?? [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, "0")).join("") };
+  if (t.what !== what) state.tap = { what, id: crypto.randomUUID?.() ?? [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, "0")).join("") };
   await store.set("tap", state.tap);
   return state.tap.id;
+}
+const answered = () => { state.tap = {}; return store.set("tap", state.tap); };
+const DEFINITE = [400, 403, 404, 409];
+/** An earlier wallet payment never got its answer. Before paying for something else, find out what became of it. */
+async function lastTap(purchase) {
+  const { id, what } = state.tap;
+  if (!id || !signedIn() || (state.fromWallet && what === JSON.stringify(purchase))) return;
+  const { path, body } = JSON.parse(what);
+  try { await api(path, { ...body, from: "wallet", tap: id, check: true }, state.account.key); }
+  catch (e) {
+    if (DEFINITE.includes(e.status)) return answered();
+    throw new ApiError("We're still finding out if your last wallet payment went through. Please try again in a moment.", 0);
+  }
+  await answered();
+  syncAccount();
+  throw new ApiError("Your last payment did go through. You'll find it in Orders. If you want to pay for this one too, tap again.", 0);
 }
 /** Sends the purchase, from the wallet or to the payment page, and opens its order. */
 async function buyNow(path, body, order, total) {
   const signed = signedIn();
+  await lastTap({ path, body, total });
   if (!state.fromWallet) {
     const r = await api(path, body, state.shop?.wallet || inviting() ? state.account.key : undefined);
     return startOrder({ ...order, signed, ref: r.reference }, r.authorizationUrl);
@@ -418,12 +435,12 @@ async function buyNow(path, body, order, total) {
   try { r = await api(path, { ...body, from: "wallet", tap, payKobo: total }, state.account.key); }
   catch (e) {
     if (e.status === 401) await lapse();
+    if (DEFINITE.includes(e.status)) await answered();
     if (e.status && e.status < 500) throw e;
     throw new ApiError("We didn't get an answer, so we don't know yet if this was paid. Tap Pay from wallet again: it can't be paid twice.", 0);
   }
-  state.tap = {};
-  await store.set("tap", state.tap);
-  await openOrder({ ...order, signed, ref: r.reference }, { status: "paid", [order.again.kind === "power" ? "disco" : "bill"]: { wallet: true, state: "queued", name: order.title } });
+  await answered();
+  await openOrder({ ...order, signed, ref: r.reference, at: Date.parse(r.at) || Date.now() }, { status: "paid", [order.again.kind === "power" ? "disco" : "bill"]: { wallet: true, state: "queued", name: order.title } });
   freshBalance();
 }
 
@@ -676,7 +693,7 @@ function fail404(o) { Object.assign(o, { tone: "bad", label: "Not found", headin
 
 /** Keeps an order on the phone and shows it. */
 async function openOrder(o, result) {
-  const saved = { ...o, at: Date.now() };
+  const saved = { at: Date.now(), ...o };
   setOrder(saved, result);
   state.orders = [saved, ...state.orders.filter((x) => x.ref !== o.ref)]; // the same tap sent twice is one order
   await saveOrders();

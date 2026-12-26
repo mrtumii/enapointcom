@@ -16,7 +16,7 @@ test.beforeEach(async () => {
   });
   delete process.env.PAYSTACK_WEBHOOK_SECRET;
   Object.assign(world, { transactions: {}, refunds: [], refundAnswer: "pending", paystackDown: false, calls: [], emails: [], vtpass: { balance: 1e6, sold: {}, answer: "delivered" } });
-  await pg.exec("ALTER TABLE wallet_entries DISABLE TRIGGER wallet_entries_keep; DELETE FROM wallet_entries; ALTER TABLE wallet_entries ENABLE TRIGGER wallet_entries_keep; DELETE FROM wallet_withdrawals; DELETE FROM wallets; DELETE FROM orders; DELETE FROM accounts; DELETE FROM account_codes");
+  await pg.exec("ALTER TABLE wallet_entries DISABLE TRIGGER wallet_entries_keep; DELETE FROM wallet_entries; ALTER TABLE wallet_entries ENABLE TRIGGER wallet_entries_keep; DELETE FROM wallet_withdrawals; DELETE FROM wallets; DELETE FROM rewards; DELETE FROM saving_pages; DELETE FROM orders; DELETE FROM accounts; DELETE FROM account_codes");
 });
 
 const call = async (fn, path, body, key) => {
@@ -282,4 +282,132 @@ test("an invite discount works with the wallet, and lowers what the wallet pays"
   const { key } = await filled(10000);
   assert.equal((await buy(key, { invite: code, savingKobo: 10000, payKobo: 500000 })).status, 201);
   assert.equal(await held(key), 5000);
+});
+
+/* ---------------------------------------------------------------- found by review */
+const cardOrder = async (key, more) => {
+  world.vtpass.answer = "refused";
+  const { reference } = await buy(key, { from: undefined, tap: undefined, payKobo: undefined, ...more });
+  await settle(reference); await refundDue(reference);
+  return reference;
+};
+const approveOrder = (reference) => staff({ reference, action: "approve-refund" }, adminDisco);
+
+test("a payment that was already sent back by hand isn't put in the wallet as well", async () => {
+  const key = await signIn(), reference = await cardOrder(key);
+  await call(wallet, "/api/wallet/refund", { reference }, key);
+  world.paystackDown = true;
+  await approveOrder(reference);
+  world.paystackDown = false;
+  assert.equal(await held(key), 0, "Paystack couldn't be asked");
+  world.refunds.push({ transaction: world.transactions[reference].id, amount: 510000, status: "processed" });
+  await approveOrder(reference);
+  assert.equal(await held(key), 0);
+  const { disco } = await receipt(reference);
+  assert.deepEqual([disco.state, disco.wallet], ["refunded", undefined], "the customer is told it went to the card");
+  await event("refund.processed", { transaction_reference: reference });
+  assert.equal((await staff()).frozen.length, 0);
+});
+
+test("a disputed payment is not refunded to the wallet or the card, and staff are told once", async () => {
+  const key = await signIn(), chosen = await cardOrder(key), other = await cardOrder(key);
+  await call(wallet, "/api/wallet/refund", { reference: chosen }, key);
+  for (const r of [chosen, chosen, other]) await event("charge.dispute.create", { transaction: { reference: r } });
+  assert.equal(world.emails.filter((e) => /disputed/.test(e.subject)).length, 2);
+  assert.equal((await call(wallet, "/api/wallet/refund", { reference: other }, key)).status, 409);
+  for (const r of [chosen, other]) assert.match((await approveOrder(r)).reply, /dispute/);
+  assert.deepEqual([await held(key), sent().length], [0, 0]);
+});
+
+test("a withdrawal with a lost answer can't be put back for an hour, and one that goes out after that freezes the wallet", async () => {
+  const { key, reference } = await filled(5000);
+  await withdraw(key, 5000);
+  const [w] = await waiting();
+  world.refundAnswer = "lost";
+  await staff({ id: w.id, action: "approve" });
+  const [late] = world.refunds.splice(0); // Paystack's list doesn't show it yet
+  assert.equal((await staff({ id: w.id, action: "return" })).ok, false);
+  await pg.query("UPDATE wallet_withdrawals SET changed_at = now() - interval '2 hours'");
+  assert.equal((await staff({ id: w.id, action: "return" })).ok, true);
+  assert.equal(await held(key), 5000);
+  world.refunds.push({ ...late, status: "processed" });
+  await event("refund.processed", { transaction_reference: reference });
+  assert.equal((await staff()).frozen.length, 1);
+  assert.ok(world.emails.some((e) => /Wallet frozen/.test(e.subject)));
+  assert.equal((await buy(key, { amountNaira: 1000, payKobo: 110000 })).status, 409);
+});
+
+test("a payment the bank took back can be taken out of a frozen wallet, once, and the rest works again", async () => {
+  const { key, reference: gone } = await filled(10000);
+  await settle((await open(key, 5000)).reference);
+  const [{ account_id: account }] = (await pg.query("SELECT account_id FROM wallets")).rows;
+  const remove = () => staff({ id: String(account), reference: gone, action: "remove" });
+  assert.equal((await remove()).ok, false, "only while it is frozen");
+  await buy(key);
+  await event("charge.dispute.create", { transaction: { reference: gone } });
+  assert.deepEqual((await staff()).frozen[0].payments.map((p) => p.kobo), [500000, 1000000]);
+  const all = await Promise.all([remove(), remove()]);
+  assert.equal(all.filter((r) => r.ok).length, 1);
+  assert.equal(await held(key), 0, "9,900 was left, so ENA loses only what was spent");
+  await event("charge.dispute.remind", { transaction: { reference: gone } });
+  await staff({ id: String(account), action: "unfreeze" });
+  await event("charge.dispute.remind", { transaction: { reference: gone } });
+  assert.equal((await staff()).frozen.length, 0, "settled, so it doesn't freeze again");
+  await settle((await open(key, 2000)).reference);
+  assert.equal((await withdraw(key, 2000)).status, 201);
+});
+
+test("after 'nothing was taken', that tap can never pay, even when an earlier send is still running", async () => {
+  const { key } = await filled(12000);
+  const body = token();
+  // The first send is still talking to the supplier while the second gets its answer.
+  const { onlyOnce } = await import("../netlify/lib/buyer.mts");
+  const { fail } = await import("../netlify/lib/http.mts");
+  const [{ account_id }] = (await pg.query("SELECT account_id FROM wallets")).rows;
+  const buyer = { account: String(account_id), tap: body.tap, payKobo: 510000 };
+  const refused = await onlyOnce(buyer, false, async () => fail("no", 503));
+  assert.equal(refused.status, 409);
+  const slow = await call(init, "/x", body, key);
+  assert.deepEqual([slow.status, await held(key), sold()], [409, 12000, 0]);
+  // And the other way round: the first send pays while the second is about to say no.
+  const next = token();
+  const late = await onlyOnce({ ...buyer, tap: next.tap }, false, async () => { await call(init, "/x", next, key); return fail("no", 409); });
+  assert.equal(late.status, 201);
+  assert.deepEqual([await held(key), sold()], [6900, 1]);
+});
+
+test("asking what became of a tap never buys", async () => {
+  const { key } = await filled(12000);
+  const lost = token();
+  await call(init, "/x", lost, key);
+  assert.equal((await call(init, "/x", { ...lost, check: true }, key)).status, 201);
+  const never = token();
+  assert.equal((await call(init, "/x", { ...never, check: true }, key)).status, 409);
+  assert.equal((await call(init, "/x", never, key)).status, 409, "and it can't pay later");
+  assert.deepEqual([await held(key), sold()], [6900, 1]);
+});
+
+test("the limit holds when many top-ups are asked for at once", async () => {
+  const key = await signIn();
+  const all = await Promise.all(Array.from({ length: 8 }, () => open(key, 20000)));
+  for (const r of all) if (r.reference) await settle(r.reference);
+  assert.ok(await held(key) <= 50000);
+});
+
+test("a withdrawal that got stuck on its way is reported to staff", async () => {
+  const { key } = await filled(5000);
+  await withdraw(key, 5000);
+  await pg.query("UPDATE wallet_withdrawals SET state = 'sending', changed_at = now() - interval '2 hours'");
+  await hourly(); await hourly();
+  assert.equal(world.emails.filter((e) => /withdrawal needs a person/.test(e.subject)).length, 1);
+});
+
+test("an invite reward for a purchase from a wallet goes away when the wallet's money is taken back", async () => {
+  process.env.INVITES = "on";
+  const { code } = await call(invites, "/api/invites", null, await signIn("bola@example.com"));
+  const { key, reference } = await filled(10000);
+  const bought = await buy(key, { invite: code, savingKobo: 10000, payKobo: 500000 });
+  await pg.query("INSERT INTO rewards (account_id, order_id, state, ready_at) SELECT a.id, o.id, 'ready', now() FROM accounts a, orders o WHERE a.email = 'bola@example.com' AND o.reference = $1", [bought.reference]);
+  await event("charge.dispute.create", { transaction: { reference } });
+  assert.equal((await pg.query("SELECT state FROM rewards")).rows[0].state, "void");
 });

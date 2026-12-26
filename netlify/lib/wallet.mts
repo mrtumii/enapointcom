@@ -3,6 +3,7 @@ import { supplierReady, supplyOf } from "./disco.mts";
 import { receipt, sendEmail } from "./email.mts";
 import { db, fail, json, reference } from "./http.mts";
 import { askWithdrawal, freeze, liveMoney, returnWithdrawal, sourcesOf, walletOf } from "./ledger.mts";
+import { walletReversed } from "./invites.mts";
 import { logEvent, type OrderRow } from "./payments.mts";
 import { createRefund, initialize, listRefunds, paystackSecret, type Refund } from "./paystack.mts";
 
@@ -44,18 +45,20 @@ export async function openTopup(req: Request, account: Account, amount: unknown)
   if (!Number.isInteger(n) || n < MIN_TOPUP_NAIRA || n > MAX_TOPUP_NAIRA) return fail(`Add between ${naira(MIN_TOPUP_NAIRA * 100)} and ${naira(MAX_TOPUP_NAIRA * 100)} at a time.`);
   const sql = db().sql, { kobo, frozen } = await walletOf(account.id);
   if (frozen) return fail("Your wallet is being checked. Please write to us from Help.", 409);
+  const ref = reference("WAL", 10);
+  const [order] = await sql<OrderRow>`
+    INSERT INTO orders (reference, email, purpose, amount_kobo, provider, metadata)
+    VALUES (${ref}, ${account.email}, 'wallet-topup', ${n * 100}, 'paystack', ${JSON.stringify({ buyer: String(account.id), live: liveMoney(), productName: "Wallet top-up" })}::jsonb) RETURNING *`;
+  // Counted after this one is saved, so pages asked for at the same moment see each other.
   // Pages opened in the last hour may still be paid. What was added today counts too, so a stolen card can't be run through the wallet.
   const [{ open, today }] = await sql<{ open: number; today: number }>`
     SELECT COALESCE(sum(amount_kobo) FILTER (WHERE status = 'pending' AND created_at > now() - interval '1 hour'), 0)::float AS open,
       COALESCE(sum(amount_kobo) FILTER (WHERE status = 'paid' AND paid_at > now() - interval '1 day'), 0)::float AS today
     FROM orders WHERE purpose = 'wallet-topup' AND metadata->>'buyer' = ${String(account.id)}::text AND created_at > now() - interval '4 days'`;
-  if (Math.max(kobo, today) + open + n * 100 > MAX_HELD_NAIRA * 100) {
-    return fail(`A wallet can hold ${naira(MAX_HELD_NAIRA * 100)}, and take that much in one day. ${open ? "A payment page you opened in the last hour counts too. " : ""}Try a smaller amount.`, 409);
+  if (Math.max(kobo, today) + open > MAX_HELD_NAIRA * 100) {
+    await sql`UPDATE orders SET status = 'failed' WHERE id = ${order.id}`;
+    return fail(`A wallet can hold ${naira(MAX_HELD_NAIRA * 100)}, and take that much in one day. ${open > n * 100 ? "A payment page you opened in the last hour counts too. " : ""}Try a smaller amount.`, 409);
   }
-  const ref = reference("WAL", 10);
-  const [order] = await sql<OrderRow>`
-    INSERT INTO orders (reference, email, purpose, amount_kobo, provider, metadata)
-    VALUES (${ref}, ${account.email}, 'wallet-topup', ${n * 100}, 'paystack', ${JSON.stringify({ buyer: String(account.id), live: liveMoney(), productName: "Wallet top-up" })}::jsonb) RETURNING *`;
   const page = await initialize({
     email: account.email, amountKobo: order.amount_kobo, reference: ref, metadata: { purpose: "wallet-topup" },
     callbackUrl: `${new URL(req.url).origin}/pay/return.html?reference=${encodeURIComponent(ref)}`,
@@ -84,7 +87,7 @@ export async function chooseWalletRefund(account: Account, ref: string): Promise
   if (!walletEnabled()) return false;
   const rows = await db().sql`
     UPDATE orders SET metadata = metadata || '{"refundTo":"wallet"}'::jsonb
-    WHERE reference = ${ref} AND metadata->>'buyer' = ${String(account.id)}::text AND status = 'paid' AND metadata->'disco'->>'state' = 'refund-due' AND (metadata->>'live')::boolean = ${liveMoney()}
+    WHERE reference = ${ref} AND metadata->>'buyer' = ${String(account.id)}::text AND status = 'paid' AND metadata->'disco'->>'state' = 'refund-due' AND metadata->>'disputed' IS NULL AND (metadata->>'live')::boolean = ${liveMoney()}
     RETURNING id`;
   return rows.length > 0;
 }
@@ -123,7 +126,7 @@ export async function walletHolds(email: string): Promise<string> {
 }
 
 /* ---------------------------------------------------------------- withdrawals: approved by a person, sent once */
-type Withdrawal = { id: string | number; account_id: string | number; order_id: number; kobo: string | number; state: string; reference: string; provider_ref: string | null; email: string; live: boolean };
+type Withdrawal = { changed_at: string; id: string | number; account_id: string | number; order_id: number; kobo: string | number; state: string; reference: string; provider_ref: string | null; email: string; live: boolean };
 /** Paystack gives this note back with the refund. It is how one withdrawal is recognised among several of the same payment. */
 const noteOf = (w: { id: string | number }) => `Wallet withdrawal ${w.id}.`;
 const mine = (refunds: Refund[], w: Withdrawal) => refunds.find((r) => r.merchant_note === noteOf(w));
@@ -180,6 +183,8 @@ export async function settleWithdrawal(id: string, sent: boolean): Promise<boole
     const refunds = w.provider_ref ? await listRefunds(w.provider_ref) : null;
     const found = refunds && mine(refunds, w);
     if (!refunds || (found && found.status !== "failed")) return false;
+    // Paystack's list can be behind. One it doesn't show yet gets an hour.
+    if (!found && Date.now() - new Date(w.changed_at).getTime() < 3600_000) return false;
   }
   if (!(await returnWithdrawal(id))) return false;
   await logEvent({ id: w.order_id, reference: w.reference }, "wallet", "withdrawal-returned", { withdrawal: String(w.id) });
@@ -192,17 +197,19 @@ export const filledWallet = (o: OrderRow) => o.purpose === "wallet-topup" || (o.
 
 /** Paystack reports a dispute or a refund on a payment that filled a wallet. One we didn't make means the money may be gone, so the wallet stops until a person has looked. False when Paystack couldn't be asked. */
 export async function topupReversed(order: OrderRow, dispute: boolean): Promise<boolean> {
+  if ((await db().sql`SELECT 1 FROM wallet_entries WHERE order_id = ${order.id} AND kind = 'reversed'`).length) return true; // already taken out
   if (!dispute) {
     const refunds = order.provider_ref ? await listRefunds(order.provider_ref) : [];
     if (!refunds) return false;
-    const ours = (await db().sql<Withdrawal>`SELECT w.*, o.reference, o.provider_ref, o.email FROM wallet_withdrawals w JOIN orders o ON o.id = w.order_id WHERE w.order_id = ${order.id}`);
+    const ours = (await db().sql<Withdrawal>`SELECT w.*, o.reference, o.provider_ref, o.email FROM wallet_withdrawals w JOIN orders o ON o.id = w.order_id WHERE w.order_id = ${order.id} AND w.state <> 'returned'`); // one that was put back must not be paid out as well
     for (const w of ours) { const r = mine(refunds, w); if (r) await follow(w, r); }
     if (refunds.every((r) => r.status === "failed" || ours.some((w) => r.merchant_note === noteOf(w)))) return true;
   }
   const why = dispute ? "A payment into it is disputed" : "A payment into it was refunded in Paystack";
   await freeze(String(order.metadata?.buyer), Boolean(order.metadata?.live), `${why}: ${order.reference}`);
+  await walletReversed(String(order.metadata?.buyer));
   await logEvent(order, "wallet", "frozen", { why });
-  await tell(STAFF, `Wallet frozen ${order.reference}`, [["Why", why], ["Amount", naira(order.amount_kobo)], ["Customer", order.email]], ["No money can leave this wallet until you unfreeze it on the staff page."]);
+  await tell(STAFF, `Wallet frozen ${order.reference}`, [["Why", why], ["Amount", naira(order.amount_kobo)], ["Customer", order.email]], ["No money can leave this wallet until you unfreeze it on the staff page. If the money really went back to the customer's bank, take that payment out of the wallet there first."]);
   return true;
 }
 
@@ -218,7 +225,9 @@ export async function checkWallets(): Promise<void> {
     const found = refunds && mine(refunds, w);
     if (found) await follow(w, found);
     // A crash between "sending" and Paystack's answer leaves this. After an hour a person looks.
-    else if (refunds && w.state === "sending") await sql`UPDATE wallet_withdrawals SET state = 'help', detail = 'Paystack doesn''t list it' WHERE id = ${w.id} AND state = 'sending' AND changed_at < now() - interval '1 hour'`;
+    else if (refunds && w.state === "sending" && Date.now() - new Date(w.changed_at).getTime() > 3600_000 && (await moveTo(w, ["sending"], "help", "Paystack doesn't list it"))) {
+      await tell(STAFF, "A wallet withdrawal needs a person", [["Amount", naira(Number(w.kobo))], ["Payment", w.reference]], ["Paystack doesn't list this refund. Look for it there. If it didn't go, put the money back in the wallet on the staff page."]);
+    }
   }
   const wrong = await sql<{ account_id: string | number; live: boolean; balance: string | number; log: string | number }>`
     SELECT w.account_id, w.live, w.balance_kobo AS balance, COALESCE(sum(e.kobo), 0) AS log FROM wallets w LEFT JOIN wallet_entries e ON e.account_id = w.account_id AND e.live = w.live
@@ -240,8 +249,13 @@ export async function walletDesk() {
   return {
     on: walletEnabled(), owedKobo: Number(owed), holders,
     withdrawals: withdrawals.map((w) => ({ id: String(w.id), at: w.created_at, email: w.email, reference: w.reference, kobo: Number(w.kobo), state: w.state, detail: w.detail })),
-    frozen: frozen.map((w) => ({ account: String(w.account_id), email: w.email ?? "deleted account", kobo: Number(w.balance_kobo), why: w.frozen })),
+    frozen: await Promise.all(frozen.map(async (w) => ({ payments: await paymentsIn(w.account_id), account: String(w.account_id), email: w.email ?? "deleted account", kobo: Number(w.balance_kobo), why: w.frozen }))),
   };
+}
+async function paymentsIn(account: string | number) {
+  const parts = await sourcesOf(account);
+  const rows = await db().sql<{ id: number; reference: string }>`SELECT id, reference FROM orders WHERE id IN (SELECT jsonb_array_elements_text(${JSON.stringify(parts.map((p) => p.order))}::jsonb)::int)`;
+  return parts.map((p) => ({ reference: rows.find((r) => r.id === p.order)!.reference, kobo: p.kobo }));
 }
 export async function unfreeze(account: string): Promise<boolean> {
   return (await db().sql`UPDATE wallets SET frozen = '' WHERE account_id::text = ${account}::text AND live = ${liveMoney()} AND frozen <> '' RETURNING account_id`).length > 0;

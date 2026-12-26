@@ -106,10 +106,10 @@ export type Supply = {
 export const accountOf = (o: OrderRow) => o.meter_number || supplyOf(o).account || "";
 export const supplyOf = (o: OrderRow) => o.metadata?.disco as Supply;
 
-/** Moves an order from one supply state to the next. Only one caller can win each move. */
+/** Moves an order from one supply state to the next. Only one caller can win each move. Money on its way to the card is no longer meant for the wallet. */
 async function move(order: OrderRow, from: string, change: Partial<Supply>): Promise<OrderRow | null> {
   const [row] = await db().sql<OrderRow>`
-    UPDATE orders SET metadata = jsonb_set(metadata, '{disco}', (metadata->'disco') || ${JSON.stringify(change)}::jsonb)
+    UPDATE orders SET metadata = jsonb_set(CASE WHEN ${change.state === "refunding"}::boolean THEN metadata - 'refundTo' ELSE metadata END, '{disco}', (metadata->'disco') || ${JSON.stringify(change)}::jsonb)
     WHERE id = ${order.id} AND status = 'paid' AND metadata->'disco'->>'state' = ${from}
       AND COALESCE(metadata->'disco'->>'checkedAt', '') = ${supplyOf(order).checkedAt ?? ""}
     RETURNING *`;
@@ -309,7 +309,15 @@ export async function tapped(buyer: Buyer | null): Promise<OrderRow | null> {
   const [row] = await db().sql<OrderRow>`SELECT * FROM orders WHERE metadata->>'tap' = ${`${buyer.account}/${buyer.tap}`}::text`;
   return row ?? null;
 }
-const paidFromWallet = (order: OrderRow) => json({ reference: order.reference, paid: true }, 201);
+/** Makes sure a tap that hasn't paid never will, so "nothing was taken" stays true for an earlier send that is still running. */
+export async function closeTap(buyer: Buyer): Promise<void> {
+  const tap = `${buyer.account}/${buyer.tap}`;
+  await db().sql`
+    INSERT INTO orders (reference, purpose, amount_kobo, provider, status, metadata)
+    VALUES (${reference("TAP", 10)}, 'wallet-refused', 0, 'wallet', 'failed', ${JSON.stringify({ tap })}::jsonb) ON CONFLICT DO NOTHING`;
+  await db().sql`UPDATE orders SET status = 'failed' WHERE metadata->>'tap' = ${tap}::text AND status = 'pending'`;
+}
+const paidFromWallet = (order: OrderRow) => json({ reference: order.reference, paid: true, at: order.created_at }, 201);
 /** The whole answer when this tap already paid, so a lost connection can't make somebody pay twice. */
 export const alreadyPaid = async (buyer: Buyer | null) => { const o = await tapped(buyer); return o?.status === "paid" ? paidFromWallet(o) : null; };
 
@@ -341,16 +349,13 @@ export async function openSupplied(req: Request, o: { purpose: "disco-token" | "
 }
 
 async function payFromWallet(order: OrderRow, kobo: number, number: string, buyer: Buyer): Promise<Response> {
-  if (order.amount_kobo !== kobo || accountOf(order) !== number) return fail("Please go back and check the price again. Nothing was taken from your wallet.", 409);
+  const again = "Nothing was taken from your wallet. Please go back and check the price again.";
+  if (order.amount_kobo !== kobo || !supplyOf(order) || accountOf(order) !== number) return fail(again, 409);
   const paid = await spend(order, buyer.account);
-  if (paid === "short") {
-    await db().sql`UPDATE orders SET status = 'failed', metadata = metadata - 'tap' WHERE id = ${order.id} AND status = 'pending'`;
-    return fail("Your wallet can't pay for this right now. Nothing was taken. Add money, or pay another way.", 409);
-  }
-  if (paid !== "already") {
-    await logEvent(paid, "wallet", "settled", { amountKobo: kobo });
-    await supply(paid).catch((e) => console.error("[disco] supply:", e instanceof Error ? e.message : e));
-  }
+  if (paid === "short") return fail("Your wallet can't pay for this right now. Nothing was taken. Add money, or pay another way.", 409);
+  if (paid === "already") return (await alreadyPaid(buyer)) ?? fail(again, 409);
+  await logEvent(paid, "wallet", "settled", { amountKobo: kobo });
+  await supply(paid).catch((e) => console.error("[disco] supply:", e instanceof Error ? e.message : e));
   return paidFromWallet(order);
 }
 
@@ -411,15 +416,20 @@ export async function recheck(order: OrderRow): Promise<"delivered" | "trying" |
 export const backToWallet = (o: OrderRow) => o.provider === "wallet" || o.metadata?.refundTo === "wallet";
 
 /** Staff's "Approve refund". This is the only way the site sends a customer's money back. */
-export async function approveRefund(order: OrderRow): Promise<"delivered" | "refunding" | "refund-due" | "refused"> {
+export async function approveRefund(order: OrderRow): Promise<"delivered" | "refunding" | "refund-due" | "refused" | "disputed" | "later"> {
   const s = supplyOf(order);
   if (s.state === "delivered") return "delivered";
   if (s.state === "refunding" || s.state === "refunded") return "refunding";
   if (s.state !== "refund-due" || order.status !== "paid" || (!order.provider_ref && !backToWallet(order)) || !paystackSecret() || Boolean(order.metadata?.live) === isPaystackTestKey()) return "refused";
+  if (order.metadata?.disputed) return "disputed"; // the bank may already be taking the money back
   // It may have waited for days, so ask once more whether it was sold after all.
   const last = supplierReady() ? await requery(s.requestId!) : null;
   if (last?.state === "delivered") await finish(order, last);
   else if (backToWallet(order)) {
+    // The card may have been paid back by hand. Then the wallet must not get it too.
+    const refunds = order.provider === "wallet" ? [] : await listRefunds(order.provider_ref!);
+    if (!refunds) return "later";
+    if (refunds.some((r) => r.status !== "failed")) return (await refundChanged(order)) ? "refunding" : "later";
     if (await refundToWallet(order)) {
       await logEvent(order, "console", "refund-approved", { amountKobo: order.amount_kobo, to: "wallet" });
       const m = receipt("Your money is back in your wallet", [["Amount", `₦${(order.amount_kobo / 100).toLocaleString("en-NG")}`], ["For", s.name], ["Reference", order.reference]], ["We couldn't deliver what you paid for, so the full amount is in your wallet. You can spend it now, or send it back to yourself."]);
@@ -435,6 +445,12 @@ export async function approveRefund(order: OrderRow): Promise<"delivered" | "ref
   const [after] = await db().sql<OrderRow>`SELECT * FROM orders WHERE id = ${order.id}`;
   const state = supplyOf(after).state;
   return state === "delivered" ? "delivered" : state === "refunding" || state === "refunded" ? "refunding" : state === "refund-due" ? "refund-due" : "refused";
+}
+
+/** The customer's bank has opened a dispute on this payment. Staff are told once, and the site won't send the money back as well. */
+export async function disputed(order: OrderRow): Promise<void> {
+  const [row] = await db().sql<OrderRow>`UPDATE orders SET metadata = metadata || '{"disputed":true}'::jsonb WHERE id = ${order.id} AND metadata->>'disputed' IS NULL RETURNING *`;
+  if (row) await tellStaff(row, "A payment is disputed", ["Answer it in Paystack. The site won't refund this order while the bank may already be taking the money back. If a refund is still owed, send it in Paystack; the order updates by itself."]);
 }
 
 /** What the receipt page shows. */

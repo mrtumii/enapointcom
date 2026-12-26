@@ -256,6 +256,9 @@ test("the owner approves a wallet withdrawal on the staff page, and sees a froze
   await desk.reload();
   await desk.locator('[data-tab="discos"]').click();
   desk.once("dialog", (d) => d.accept());
+  await desk.press1("Take ₦2,000 out");
+  await desk.getByText(/withdrawal of this payment is open/).waitFor(); // its withdrawal is still on its way
+  desk.once("dialog", (d) => d.accept());
   await desk.press1("Unfreeze");
   await desk.getByText("The wallet works again.").waitFor();
 });

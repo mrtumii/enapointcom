@@ -554,7 +554,7 @@
         desk.hidden = !(d.on || d.owedKobo || d.withdrawals.length || d.frozen.length);
         document.querySelector("[data-wallet-owed]").textContent = "Customers hold " + naira(d.owedKobo) + " in " + d.holders + (d.holders === 1 ? " wallet. " : " wallets. ") + "This is their money, so keep at least that much. " + (d.on ? "" : "The wallet is switched off; withdrawals still work.");
         var label = { waiting: "Needs your approval", sending: "Paystack is sending it", sent: "Sent", help: "Needs a person", returned: "Put back in the wallet" };
-        var act = function (action, id, text, ask) { return '<button class="btn ' + (action === "approve" ? "" : "ghost ") + 'tiny-btn" type="button" data-wallet-act="' + action + '" data-id="' + esc(id) + '" data-ask="' + esc(ask) + '">' + text + "</button> "; };
+        var act = function (action, id, text, ask, ref) { return '<button class="btn ' + (action === "approve" ? "" : "ghost ") + 'tiny-btn" type="button" data-wallet-act="' + action + '" data-id="' + esc(id) + '" data-ref="' + esc(ref || "") + '" data-ask="' + esc(ask) + '">' + text + "</button> "; };
         document.querySelector("[data-wallet-list]").innerHTML = d.withdrawals.length
           ? d.withdrawals.map(function (w) {
               return "<tr><td>" + when(w.at) + "</td><td>" + esc(w.email) + '</td><td class="mono">' + esc(w.reference) + '</td><td class="num">' + naira(w.kobo) + '</td><td><span class="tag ' + (w.state === "sent" || w.state === "returned" ? "ok" : "warn") + '">' + esc(label[w.state] || w.state) + "</span>" + (w.detail ? '<br><span class="small">' + esc(w.detail) + "</span>" : "") + "</td><td>" +
@@ -564,14 +564,17 @@
             }).join("")
           : '<tr><td colspan="6" class="small">Nobody has asked for money back.</td></tr>';
         document.querySelector("[data-wallet-frozen]").innerHTML = d.frozen.length ? '<h2 style="margin:34px 0 14px">Frozen wallets</h2>' + d.frozen.map(function (f) {
-          return '<div class="spec-row"><span class="k">' + esc(f.email) + ", " + naira(f.kobo) + '</span><span class="v">' + esc(f.why) + " " + act("unfreeze", f.account, "Unfreeze", "Let this customer spend and withdraw again? Look at the payment in Paystack first.") + "</span></div>";
+          return '<div class="spec-row"><span class="k">' + esc(f.email) + ", " + naira(f.kobo) + '</span><span class="v">' + esc(f.why) + " " + act("unfreeze", f.account, "Unfreeze", "Let this customer spend and withdraw all " + naira(f.kobo) + " again? If a payment went back to their bank, take it out of the wallet first, or they have the money twice.") + "</span></div>" +
+            f.payments.map(function (p) {
+              return '<div class="spec-row"><span class="k mono">' + esc(p.reference) + '</span><span class="v">' + act("remove", f.account, "Take " + naira(Math.min(p.kobo, f.kobo)) + " out", "Only if Paystack shows that payment " + p.reference + " went back to the customer. Take it out of the wallet? This can't be undone.", p.reference) + "</span></div>";
+            }).join("");
         }).join("") : "";
         document.querySelectorAll("[data-wallet-act]").forEach(function (button) {
           button.addEventListener("click", function () {
             if (!window.confirm(button.getAttribute("data-ask"))) return;
             button.disabled = true;
             setMessage(msg, "One moment…", "");
-            api("/api/admin/wallet", { method: "POST", body: { id: button.getAttribute("data-id"), action: button.getAttribute("data-wallet-act") } })
+            api("/api/admin/wallet", { method: "POST", body: { id: button.getAttribute("data-id"), reference: button.getAttribute("data-ref"), action: button.getAttribute("data-wallet-act") } })
               .then(function (r) { setMessage(msg, r.reply, r.ok ? "good" : "bad"); loadWallets(); })
               .catch(function (err) { button.disabled = false; setMessage(msg, err.message, "bad"); });
           });

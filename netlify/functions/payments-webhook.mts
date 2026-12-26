@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions";
 import { db, fail, json } from "../lib/http.mts";
 import { fulfilPaystack } from "../lib/fulfil.mts";
-import { isSupplied, refundChanged } from "../lib/disco.mts";
+import { disputed, isSupplied, refundChanged } from "../lib/disco.mts";
 import { paymentReversed } from "../lib/invites.mts";
 import { filledWallet, topupReversed } from "../lib/wallet.mts";
 import { logEvent, type OrderRow } from "../lib/payments.mts";
@@ -33,6 +33,7 @@ export default async (req: Request) => {
   if ((dispute || refund) && order && filledWallet(order)) {
     return (await topupReversed(order, dispute)) ? json({ received: true }) : fail("Couldn't read the refund from Paystack; please retry.", 503);
   }
+  if (dispute && order && isSupplied(order)) await disputed(order);
   if (refund && order && isSupplied(order)) {
     return (await refundChanged(order)) ? json({ received: true }) : fail("Couldn't read the refund from Paystack; please retry.", 503);
   }

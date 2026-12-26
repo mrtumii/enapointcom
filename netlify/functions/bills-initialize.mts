@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions";
 import { nigerianPhone, payFields, quoteBill, titleOf } from "../lib/bills.mts";
-import { buyerOf } from "../lib/buyer.mts";
-import { alreadyPaid, canSupply, openSupplied } from "../lib/disco.mts";
+import { buyerOf, onlyOnce } from "../lib/buyer.mts";
+import { type Buyer, canSupply, openSupplied } from "../lib/disco.mts";
 import { withSaving } from "../lib/invites.mts";
 import { fail, isEmail, readBody, text } from "../lib/http.mts";
 
@@ -11,8 +11,10 @@ export default async (req: Request) => {
   const body = await readBody(req);
   const buyer = await buyerOf(req, body);
   if (buyer instanceof Response) return buyer;
-  const before = await alreadyPaid(buyer);
-  if (before) return before;
+  return onlyOnce(buyer, body?.check === true, () => purchase(req, body, buyer));
+};
+
+async function purchase(req: Request, body: Record<string, unknown> | null, buyer: Buyer | null): Promise<Response> {
   const email = text(body?.email, 200);
   if (!isEmail(email)) return fail("Please enter a valid email address for your receipt.");
   const q = await quoteBill({ ...body, find: false });
@@ -30,7 +32,7 @@ export default async (req: Request) => {
       fields: payFields(q.service, { account: q.account, phone, plan: q.plan, kobo: q.kobo, renew: q.renew }),
     },
   }));
-};
+}
 
 export const config: Config = {
   path: "/api/bills/initialize",

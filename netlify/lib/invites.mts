@@ -234,3 +234,10 @@ export async function paymentReversed(order: OrderRow): Promise<void> {
     ON CONFLICT (order_id) DO UPDATE SET state = 'void' WHERE rewards.state <> 'void' RETURNING id`;
   if (row) await logEvent(order, "invites", "no-reward:reversed", {});
 }
+
+/** The same for what was bought from a wallet, when a payment into that wallet was taken back. */
+export async function walletReversed(buyer: string): Promise<void> {
+  await db().sql`
+    UPDATE rewards SET state = 'void' FROM orders o
+    WHERE o.id = rewards.order_id AND o.provider = 'wallet' AND o.metadata->>'buyer' = ${buyer}::text AND rewards.state IN ('waiting', 'ready')`;
+}
