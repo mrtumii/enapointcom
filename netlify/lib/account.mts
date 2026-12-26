@@ -37,7 +37,7 @@ export function accountEmail(value: unknown): string {
   return email.length <= 200 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(email) ? email : "";
 }
 /** Where an address delivers, so ada+1@ and ada+2@ share one limit. */
-function inboxOf(email: string): string {
+export function inboxOf(email: string): string {
   const [name, host] = email.split("@"), base = name.split("+")[0] || name;
   return /^g(oogle)?mail\.com$/.test(host) ? `${base.replace(/\./g, "")}@gmail.com` : `${base}@${host}`;
 }

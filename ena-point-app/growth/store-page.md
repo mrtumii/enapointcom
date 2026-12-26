@@ -101,3 +101,11 @@ Everything in 1.1, plus an account for people who want one. If 1.1 is never sent
 > An account is optional, and everything can be bought without one. To see it: Help > Sign in or make an account, enter any email you can read, and type the 6-digit code. To delete it: Help > Your account > Delete my account.
 - **Sign-in required for review:** No.
 - **Privacy answers:** the same data types as before. The meters a customer saves are now also kept on our server when they sign in.
+
+## Version 1.3: Refer & Earn (draft, for the owner to approve)
+Everything in 1.2, plus invites. If 1.2 is never sent, add its changes too. Turn `ACCOUNTS` and `INVITES` on **before** sending it (`invites.md`).
+
+- **What's new:** Invite a friend. They get ₦100 off their first purchase of electricity, TV or internet from ₦1,000, and you get ₦100 off your next one after theirs is delivered.
+- **Notes for the reviewer**, added to 1.2's:
+> The app has an optional invite code. It takes ₦100 off our service charge on electricity, TV or internet. It is a discount: no money, points or balance is held, and nothing can be cashed out. To see it: Home > Give ₦100, get ₦100.
+- **Privacy answers:** the same data types as before.

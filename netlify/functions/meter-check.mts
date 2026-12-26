@@ -1,7 +1,8 @@
 import type { Config } from "@netlify/functions";
 import { canSupply, discoEnabled, discoFee, findDisco, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA } from "../lib/disco.mts";
 import { maskName } from "../lib/holder.mts";
-import { db, fail, json, readBody } from "../lib/http.mts";
+import { db, fail, json, readBody, text } from "../lib/http.mts";
+import { quoteSaving } from "../lib/invites.mts";
 import { MAX_NAIRA, MIN_NAIRA, normaliseMeter, price, topupBlock, topupProvider } from "../lib/payments.mts";
 import { lookupMeter } from "../lib/vtpass.mts";
 
@@ -26,7 +27,9 @@ export default async (req: Request) => {
     if (naira < holder.minNaira) return fail(`The smallest amount for this meter is ₦${n(holder.minNaira)}.`);
     if (!(await canSupply(naira))) return fail("We can't supply this amount right now, so we haven't taken a payment. Please try again later.", 503);
     const fee = discoFee()!;
-    return json({ meterNumber, holder: maskName(holder.name), supplier: disco.name, type, totalKobo: (naira + fee) * 100, serviceChargeKobo: fee * 100, unitsKwhMilli: null });
+    const saving = await quoteSaving(req, body.invite, { number: meterNumber, email: text(body.email, 200), phone: text(body.phone, 40), kobo: naira * 100, feeKobo: fee * 100 });
+    // The total is before any discount: what is paid is totalKobo less savingKobo.
+    return json({ ...saving, meterNumber, holder: maskName(holder.name), supplier: disco.name, type, totalKobo: (naira + fee) * 100, serviceChargeKobo: fee * 100, unitsKwhMilli: null });
   }
 
   if (!Number.isFinite(naira) || naira < MIN_NAIRA || naira > MAX_NAIRA) return fail(`Enter an amount between ₦${n(MIN_NAIRA)} and ₦${n(MAX_NAIRA)}.`);
