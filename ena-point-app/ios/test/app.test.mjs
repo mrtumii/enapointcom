@@ -680,6 +680,19 @@ test("iPhone: the tabs stay put when the page changes height", opts, async () =>
   assert.equal(await page.locator("#tabs").isVisible(), true);
 });
 
+test("opened without internet, the app finds the shop by itself once the phone is online", opts, async () => {
+  shopIs(on);
+  const context = await browser.newContext({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.addInitScript(bridge);
+  await page.addInitScript(() => { window.__native.offline = true; });
+  await page.goto(base);
+  await page.getByText(/We can't reach Enapoint/).waitFor();
+  await page.evaluate(() => { window.__native.offline = false; });
+  await page.getByRole("heading", { name: "How much power do you need?" }).waitFor({ timeout: 8000 });
+  assert.equal(await page.getByText(/We can't reach Enapoint/).count(), 0);
+});
+
 /* ---------------------------------------------------------------- the optional account */
 const HELD = "26362054405982757802";
 const mail = () => /^\d{6}/.exec(world.emails.at(-1).subject)[0];

@@ -112,14 +112,28 @@ function draw(moved) {
 }
 
 /* ---------------------------------------------------------------- data */
-async function loadShop() {
+let opened = "", waits = [], again = 0;
+async function loadShop(first = true) {
+  clearTimeout(again);
+  if (first) waits = [3, 6, 12, 24, 48]; // seconds
   try {
     state.shop = await api("/api/shop");
     state.shopError = "";
-  } catch (e) { state.shopError = e.message; }
+  } catch (e) {
+    state.shopError = e.message;
+    // No internet yet, as when a phone has just been switched on: look again without being asked.
+    if (e.status === 0 && waits.length) again = setTimeout(async () => { await loadShop(false); if (!state.shopError) shopArrived(); }, waits.shift() * 1000);
+  }
   const box = $("#notice");
   box.hidden = !state.shopError;
   box.innerHTML = state.shopError ? `<span>${esc(state.shopError)}</span><button data-act="retry">Try again</button>` : "";
+}
+/** The shop came in after the first try: show it, on the page the app would have opened on if nobody has moved. */
+function shopArrived() {
+  state.live = {};
+  const home = homeTab();
+  if (state.stack.length === 1 && state.tab === opened && home !== opened) { opened = home; tab(home); } else redrawIfFree();
+  syncAccount();
 }
 async function loadLive(number) {
   try { state.live[number] = { ...(await api(`/api/meters/${encodeURIComponent(number)}/live`)).live, at: Date.now() }; }
@@ -748,7 +762,7 @@ const ACTIONS = {
   meter: (n) => { if (now().name !== "meter") go("meter", { number: n }); },
   refresh: async (n) => { delete state.live[n]; draw(); },
   register: () => go("register", { number: now().number }),
-  retry: async () => { await loadShop(); state.live = {}; redrawIfFree(); },
+  retry: async () => { await loadShop(); if (state.shopError) redrawIfFree(); else shopArrived(); },
   product: (id) => go("product", { id }),
   size: (id) => { state.pick = id; if (now().name === "product") now().id = id; draw(); },
   quote: () => go("write", { kind: "sales", about: product(now().id).name }),
@@ -999,10 +1013,9 @@ onBack(() => {
   return true;
 });
 onKeyboard((open) => document.documentElement.classList.toggle("typing", open));
-const first = homeTab();
-tab(first);
+tab(opened = homeTab());
 await loadShop();
-if (state.stack.length === 1) { if (state.tab === first) tab(homeTab()); else draw(); }
+if (state.stack.length === 1) { if (state.tab === opened) tab(homeTab()); else draw(); }
 syncAccount();
 onResume(async () => {
   await loadShop();
