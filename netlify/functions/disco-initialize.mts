@@ -1,5 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { canSupply, discoEnabled, discoFeeFor, findDisco, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, openSupplied } from "../lib/disco.mts";
+import { nigerianPhone } from "../lib/bills.mts";
 import { maskName } from "../lib/holder.mts";
 import { fail, isEmail, readBody, text } from "../lib/http.mts";
 import { normaliseMeter } from "../lib/payments.mts";
@@ -12,13 +13,15 @@ export default async (req: Request) => {
   const disco = findDisco(body?.disco);
   if (!discoEnabled() || !disco) return fail("We can't sell tokens for that company yet.", 503);
   const email = text(body?.email, 200);
-  const phone = text(body?.phone, 40).replace(/[^\d+]/g, "");
+  // Family abroad buy too, so a foreign number is fine. Nonsense isn't: the company would refuse it after the customer paid.
+  const typed = text(body?.phone, 40).replace(/[^\d+]/g, "");
+  const phone = nigerianPhone(typed) || (/^\+?\d{10,15}$/.test(typed) ? typed : "");
   const meterNumber = normaliseMeter(body?.meterNumber);
   const naira = Number(body?.amountNaira);
   const type = body?.type === "postpaid" ? "postpaid" : "prepaid";
   if (!/^\d{6,20}$/.test(meterNumber)) return fail("The meter number should be 6 to 20 digits.");
   if (!isEmail(email)) return fail("Please enter a valid email address for your receipt.");
-  if (phone.length < 10) return fail("Please enter your phone number. The electricity company asks for it.");
+  if (!phone) return fail("Please enter your phone number. The electricity company asks for it.");
   if (!Number.isInteger(naira) || naira < MIN_DISCO_NAIRA || naira > MAX_DISCO_NAIRA) {
     return fail(`Enter an amount between ₦${MIN_DISCO_NAIRA.toLocaleString("en-NG")} and ₦${MAX_DISCO_NAIRA.toLocaleString("en-NG")}.`);
   }

@@ -17,7 +17,7 @@ Researcher run, 2026-12-26. It replaces the run of 2026-12-22, whose counts came
 **The numbers are names, not ranks.** Other files and tests say "complaint 1" or "complaint 5", so a number keeps its meaning. Number 1 comes first because it is BuyPower's biggest. Two were widened in this run: 4 now includes refunds, and 5 includes transfers that never showed.
 Next: a confusing app with no history or receipt (83), charges and too few units (42), tokens the meter rejects (7).
 
-"Enapoint today" below: neither units nor Disco tokens are on sale yet. **Built** means in pull request 41, not merged on 2026-12-26 and off until the owner switches it on. Store captions and checkout lines are used only once the thing they describe is live.
+"Enapoint today" below: neither units nor Disco tokens are on sale yet. **Built** means in the first selling release of 2026-12-26, off until the owner switches it on. Store captions and checkout lines are used only once the thing they describe is live.
 
 ## 1. I paid and got no token
 - "They take your money and give you no token" (BuyPower, App Store, Nov 2026)

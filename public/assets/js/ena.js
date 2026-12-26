@@ -684,10 +684,11 @@
     if (!host) return;
     var reference = new URLSearchParams(window.location.search).get("reference");
     var out = host.querySelector("[data-result]");
-    var waits = 0;
+    var waits = 0, lost = 0;
     if (!reference) { out.innerHTML = '<p class="small">No payment reference in the link.</p>'; return; }
 
     function render(data) {
+      lost = 0;
       helpForm(out, reference);
       if (data.status === "failed" || data.status === "expired") {
         out.innerHTML =
@@ -781,9 +782,20 @@
 
     function poll() {
       api("/api/payments/verify/" + encodeURIComponent(reference)).then(render).catch(function (err) {
-        out.innerHTML = '<div class="msg bad">' + escapeHtml(err.status === 404
-          ? "We couldn't find that payment reference. Check the link, or contact info@enapoint.com."
-          : err.message) + "</div>";
+        if (err.status === 404) {
+          out.innerHTML = '<div class="msg bad">We couldn\'t find that payment reference. Check the link, or contact info@enapoint.com.</div>';
+          return;
+        }
+        // A lost signal says nothing about the payment, so what is on the page stays and we keep asking.
+        var note = out.querySelector("[data-lost]");
+        if (!note) {
+          note = document.createElement("div");
+          note.className = "msg";
+          note.setAttribute("data-lost", "");
+          out.appendChild(note);
+        }
+        note.textContent = "We can't check this payment right now. We keep trying. If you've paid, don't pay again. Your order number is " + reference + ".";
+        setTimeout(poll, Math.min(4000 + 1000 * lost++, 20000));
       });
     }
     out.innerHTML = '<p class="small"><span class="spinner"></span> Verifying the payment…</p>';

@@ -67,6 +67,11 @@ test("the fee grows with the token, and the review, the payment and the order al
   assert.equal((await post(check, { ...purchase, amountNaira: 200001 })).status, 400);
 });
 
+test("a phone number the company would refuse is caught before payment; one from abroad is fine", async () => {
+  for (const phone of ["", "++++++++++++", "12345", "0".repeat(30)]) assert.equal((await post(init, { ...purchase, phone })).status, 400, phone);
+  for (const phone of ["+234 803 000 0000", "+44 7700 900123"]) assert.equal((await post(init, { ...purchase, phone })).status, 201, phone);
+});
+
 test("a price that changed after the review step opens no payment page", async () => {
   const { totalKobo } = await post(check, purchase);
   process.env.DISCO_FEE_NAIRA = "200";
@@ -181,7 +186,7 @@ test("the staff page needs a sign-in, says what is missing and never shows a key
   Object.assign(process.env, { DISCO_FEE_NAIRA: "", VTPASS_API_KEY: "visible-key" });
   const r = await staff();
   assert.equal(r.on, false);
-  assert.deepEqual(r.checks.filter((c) => !c.ok).map((c) => c.name), ["Your fee"]);
+  assert.deepEqual(r.checks.filter((c) => !c.ok).map((c) => c.name), ["Your fee", "Email"], "a made-up email key counts as none");
   assert.doesNotMatch(JSON.stringify(r), /visible-key/);
 });
 

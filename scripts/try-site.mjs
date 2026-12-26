@@ -10,7 +10,8 @@
 //   /try/set?supplier=refused | timeout | delivered      what VTpass answers when the site buys
 //   /try/set?paystack=down | up     /try/set?meters=down | up
 //   /try/set?sell=units | disco | bills | products | none    what is switched on (bills only if this version sells them)
-//   /try/retry                      does what the live site does every 2 minutes: tries waiting orders again
+//   /try/retry                      does what the live site does every 2 minutes: tries waiting orders again,
+//                                   and looks for payments nobody told it about (once an order is 3 minutes old)
 //                                   (a lost answer is asked about after 10 seconds, a refused purchase after 2 minutes)
 //   /try/log                        every call the site made to a supplier, without what was in it
 import fs from "node:fs";
@@ -37,7 +38,7 @@ async function control(url, res) {
   const [, , action, reference = ""] = url.pathname.split("/");
   if (action === "log") return html(res, `<h1>Calls</h1><ol>${world.calls.map((c) => `<li>${new URL(c.url).host}${new URL(c.url).pathname}`).join("")}</ol>`);
   if (action === "retry") {
-    for (const job of ["units-retry", "disco-retry"]) await (await import(`../netlify/functions/${job}.mts`)).default();
+    for (const job of ["payments-sweep", "units-retry", "disco-retry"]) await (await import(`../netlify/functions/${job}.mts`)).default();
     return html(res, "<h1>Tried again</h1>");
   }
   if (action === "set") {

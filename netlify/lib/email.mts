@@ -8,6 +8,9 @@
 
 const env = (name: string, fallback = "") => (process.env[name] || "").trim() || fallback;
 
+/** Whether a real Resend key is saved. Without one no receipt, token or "approve a refund" email goes out. */
+export const emailReady = () => /^re_\w{8,}/.test(env("RESEND_API_KEY"));
+
 export const escapeHtml = (v: unknown) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 

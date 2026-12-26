@@ -102,6 +102,24 @@ test("electricity: check the name, pay and get the token", opts, async () => {
   await fits(page);
 });
 
+test("signal lost on the receipt page: it says not to pay again, keeps asking, and the token appears by itself", opts, async () => {
+  shopIs({ units: false, disco: true, bills: true });
+  const page = await open("/bills");
+  const { reference } = await page.evaluate(async () => (await fetch("/api/disco/initialize", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ disco: "ikeja-electric", meterNumber: "1111111111111", amountNaira: 1000, email: "ada@example.com", phone: "08030000000" }) })).json());
+  let lost = true;
+  await page.route("**/api/payments/verify/**", (r) => (lost ? r.abort() : r.continue()));
+  await page.goto(`${base}/pay/return.html?reference=${reference}`);
+  await page.getByText("don't pay again").waitFor();
+  assert.ok(await page.getByText(reference).count());
+  await page.shot("signal-lost");
+  await fits(page);
+  world.transactions[reference].status = "success";
+  lost = false;
+  await page.getByText("2636-2054-4059-8275-7802").waitFor();
+  assert.equal(await page.getByText("don't pay again").count(), 0);
+});
+
 test("airtime: a wrong number is caught, and a double tap buys once", opts, async () => {
   shopIs({ units: false, disco: true, bills: true });
   const page = await open("/bills#airtime");

@@ -1,20 +1,22 @@
 import { db } from "./http.mts";
 import { logEvent, settle, type OrderRow, type TokenRow } from "./payments.mts";
-import { findProduct } from "./shop.mts";
+import { findProduct, shopKey, stripe } from "./shop.mts";
 import { receipt, sendEmail } from "./email.mts";
-import type { PaystackTx } from "./paystack.mts";
+import { paystackSecret, verifyTransaction, type PaystackTx } from "./paystack.mts";
 import { accountOf, isSupplied, settleDisco, supplyOf } from "./disco.mts";
 import { announce, spokenAmount } from "./soundbox.mts";
 
 /*
  * Turns a paid Stripe Checkout Session or Paystack transaction into a fulfilled order.
- * Called by the signed webhooks and, as a fallback, by the return pages after asking the
- * provider directly.
+ * Called by the signed webhooks and, as a fallback, by the return pages and a two-minute job
+ * after asking the provider directly.
  *
  * Every step is idempotent: the order moves to "paid" with one conditional UPDATE,
  * and only the caller that wins that UPDATE decrements stock, issues units, sends
  * the receipt and queues the soundbox announcement.
  */
+
+const STAFF_EMAIL = "info@enapoint.com";
 
 type Session = Record<string, any>;
 export type Outcome = "fulfilled" | "already-paid" | "processing" | "failed" | "expired" | "ignored" | "unknown-order" | "mismatch";
@@ -64,6 +66,7 @@ export async function fulfilSession(session: Session, via: string): Promise<Outc
   const charge = (order.metadata?.charge ?? {}) as { currency?: string; amountMinor?: number };
   const currency = String(session.currency || "").toUpperCase();
   if (Number(session.amount_total) !== Number(charge.amountMinor) || currency !== charge.currency) {
+    await tellMismatch(order, "Stripe", session.payment_status === "paid", money(Number(session.amount_total), currency || "USD"));
     await logEvent(order, "stripe", "amount-mismatch", { expected: charge, received: { amount: session.amount_total, currency } });
     return "mismatch";
   }
@@ -95,6 +98,7 @@ export async function fulfilPaystack(order: OrderRow, tx: PaystackTx, via: strin
     return "mismatch";
   }
   if (Number(tx.amount) !== Number(order.amount_kobo) || currency !== "NGN" || (order.currency ?? "NGN") !== "NGN") {
+    await tellMismatch(order, "Paystack", true, money(Number(tx.amount), currency || "NGN"));
     await logEvent(order, "paystack", "amount-mismatch", { expected: order.amount_kobo, received: tx.amount, currency });
     return "mismatch";
   }
@@ -108,6 +112,56 @@ export async function fulfilPaystack(order: OrderRow, tx: PaystackTx, via: strin
     who: { name: saved.name ?? "", email: order.email, phone: order.phone, shipping: saved.shipping ?? null },
     details: { paystack: { id: tx.id, channel: tx.channel, paidAt: tx.paid_at, via } }, log: { via, id: tx.id, channel: tx.channel },
   });
+}
+
+/** Money came in that doesn't match the order, so nothing is supplied. A person has to sort it out, and is told once. */
+async function tellMismatch(order: OrderRow, provider: string, paid: boolean, received: string) {
+  if (!paid) return;
+  const [told] = await db().sql`SELECT 1 FROM payment_events WHERE order_id = ${order.id} AND event = 'amount-mismatch' LIMIT 1`;
+  if (told) return;
+  const title = "A payment doesn't match its order";
+  const { html, text } = receipt(title, [["Order", order.reference], ["Order total", money(order.amount_kobo, "NGN")], ["Received", received], ["Customer", order.email]],
+    [`Nothing was delivered. Open the payment in ${provider}, then return the money or contact the customer.`]);
+  await sendEmail(STAFF_EMAIL, `${title}: ${order.reference}`, html, text);
+}
+
+/**
+ * Asks the provider about an order nobody has told us was paid. Paystack reports "abandoned" while the customer is
+ * still on its page and "failed" after a declined card, and either can still turn into a success on the same
+ * reference, so neither closes the order: a late payment must always find it open. Returns true for a declined payment.
+ */
+export async function askProvider(order: OrderRow, via: string): Promise<boolean> {
+  const problem = (e: unknown) => console.error(`${via} fulfil failed:`, e instanceof Error ? e.message : e);
+  if (!["pending", "processing"].includes(order.status)) return false;
+  if (order.provider === "stripe" && order.stripe_session_id && shopKey()) {
+    const { ok, data } = await stripe(`checkout/sessions/${encodeURIComponent(order.stripe_session_id)}`);
+    if (ok && data.payment_status === "paid") await fulfilSession(data, via).catch(problem);
+    else if (ok && data.status === "expired") await db().sql`UPDATE orders SET status = 'expired' WHERE id = ${order.id} AND status = 'pending'`;
+  } else if (order.provider === "paystack" && paystackSecret()) {
+    const tx = await verifyTransaction(order.reference);
+    if (tx?.status === "success") await fulfilPaystack(order, tx, via).catch(problem);
+    else return tx?.status === "failed" || tx?.status === "reversed";
+  }
+  return false;
+}
+
+/**
+ * Finds payments nobody told us about: the customer closed the page and the provider's webhook never came, or was
+ * refused. Each unpaid order is asked about for three days, often at first and then less and less.
+ */
+export async function findMissedPayments(): Promise<number> {
+  const orders = await db().sql<OrderRow>`
+    UPDATE orders SET metadata = jsonb_set(metadata, '{askedAt}', to_jsonb(now()))
+    WHERE id IN (
+      SELECT o.id FROM orders o
+      WHERE o.status IN ('pending', 'processing') AND o.provider IN ('paystack', 'stripe') AND o.authorization_url IS NOT NULL
+        AND o.created_at BETWEEN now() - interval '3 days' AND now() - interval '3 minutes'
+        AND COALESCE((o.metadata->>'askedAt')::timestamptz, o.created_at) < now() - GREATEST(interval '90 seconds', (now() - o.created_at) / 5)
+        AND NOT EXISTS (SELECT 1 FROM payment_events e WHERE e.order_id = o.id AND e.event = 'amount-mismatch')
+      ORDER BY COALESCE((o.metadata->>'askedAt')::timestamptz, o.created_at) LIMIT 20)
+    RETURNING *`;
+  await Promise.allSettled(orders.map((o) => askProvider(o, "sweep")));
+  return orders.length;
 }
 
 type Customer = ReturnType<typeof customer>;
