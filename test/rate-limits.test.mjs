@@ -16,6 +16,7 @@ const LIMITED = {
   "grid-requests": 10,
   "partners-apply": 10,
   "meters-verify": 20,
+  "meters-register": 30, // partners register several at once
   // Already limited before the review; kept here so a removal is caught.
   "help": 6,
   "meter-check": 12,

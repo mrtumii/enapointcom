@@ -66,7 +66,7 @@ export async function fulfilSession(session: Session, via: string): Promise<Outc
   const charge = (order.metadata?.charge ?? {}) as { currency?: string; amountMinor?: number };
   const currency = String(session.currency || "").toUpperCase();
   if (Number(session.amount_total) !== Number(charge.amountMinor) || currency !== charge.currency) {
-    await tellMismatch(order, "Stripe", session.payment_status === "paid", money(Number(session.amount_total), currency || "USD"));
+    if (session.payment_status === "paid") await tellMismatch(order, "Stripe", money(Number(charge.amountMinor), charge.currency || "USD"), money(Number(session.amount_total), currency || "USD"));
     await logEvent(order, "stripe", "amount-mismatch", { expected: charge, received: { amount: session.amount_total, currency } });
     return "mismatch";
   }
@@ -98,7 +98,7 @@ export async function fulfilPaystack(order: OrderRow, tx: PaystackTx, via: strin
     return "mismatch";
   }
   if (Number(tx.amount) !== Number(order.amount_kobo) || currency !== "NGN" || (order.currency ?? "NGN") !== "NGN") {
-    await tellMismatch(order, "Paystack", true, money(Number(tx.amount), currency || "NGN"));
+    await tellMismatch(order, "Paystack", money(order.amount_kobo, "NGN"), money(Number(tx.amount), currency || "NGN"));
     await logEvent(order, "paystack", "amount-mismatch", { expected: order.amount_kobo, received: tx.amount, currency });
     return "mismatch";
   }
@@ -114,15 +114,14 @@ export async function fulfilPaystack(order: OrderRow, tx: PaystackTx, via: strin
   });
 }
 
-/** Money came in that doesn't match the order, so nothing is supplied. A person has to sort it out, and is told once. */
-async function tellMismatch(order: OrderRow, provider: string, paid: boolean, received: string) {
-  if (!paid) return;
-  const [told] = await db().sql`SELECT 1 FROM payment_events WHERE order_id = ${order.id} AND event = 'amount-mismatch' LIMIT 1`;
+/** Money came in that doesn't match the order, so nothing is supplied. Staff are told until an email really goes out, then no more. */
+async function tellMismatch(order: OrderRow, provider: string, expected: string, received: string) {
+  const [told] = await db().sql`SELECT 1 FROM payment_events WHERE order_id = ${order.id} AND event = 'mismatch-told' LIMIT 1`;
   if (told) return;
   const title = "A payment doesn't match its order";
-  const { html, text } = receipt(title, [["Order", order.reference], ["Order total", money(order.amount_kobo, "NGN")], ["Received", received], ["Customer", order.email]],
+  const { html, text } = receipt(title, [["Order", order.reference], ["Order total", expected], ["Received", received], ["Customer", order.email]],
     [`Nothing was delivered. Open the payment in ${provider}, then return the money or contact the customer.`]);
-  await sendEmail(STAFF_EMAIL, `${title}: ${order.reference}`, html, text);
+  if (await sendEmail(STAFF_EMAIL, `${title}: ${order.reference}`, html, text)) await logEvent(order, provider.toLowerCase(), "mismatch-told", {});
 }
 
 /**
@@ -156,9 +155,9 @@ export async function findMissedPayments(): Promise<number> {
       SELECT o.id FROM orders o
       WHERE o.status IN ('pending', 'processing') AND o.provider IN ('paystack', 'stripe') AND o.authorization_url IS NOT NULL
         AND o.created_at BETWEEN now() - interval '3 days' AND now() - interval '3 minutes'
-        AND COALESCE((o.metadata->>'askedAt')::timestamptz, o.created_at) < now() - GREATEST(interval '90 seconds', (now() - o.created_at) / 5)
-        AND NOT EXISTS (SELECT 1 FROM payment_events e WHERE e.order_id = o.id AND e.event = 'amount-mismatch')
-      ORDER BY COALESCE((o.metadata->>'askedAt')::timestamptz, o.created_at) LIMIT 20)
+        AND COALESCE((o.metadata->>'askedAt')::timestamptz, o.created_at) < now() - LEAST(GREATEST(interval '90 seconds', (now() - o.created_at) / 5), interval '3 hours')
+        AND NOT EXISTS (SELECT 1 FROM payment_events e WHERE e.order_id = o.id AND e.event = 'mismatch-told')
+      ORDER BY COALESCE((o.metadata->>'askedAt')::timestamptz, o.created_at) LIMIT 50)
     RETURNING *`;
   await Promise.allSettled(orders.map((o) => askProvider(o, "sweep")));
   return orders.length;

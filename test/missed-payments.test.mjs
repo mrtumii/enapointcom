@@ -6,7 +6,8 @@ import { pg, world } from "./support/setup.mjs";
 
 const LIVE_KEY = ["sk", "live", "unit"].join("_"); // made up
 const load = async (name) => (await import(`../netlify/functions/${name}.mts`)).default;
-const [discoInit, verify, sweep] = await Promise.all(["disco-initialize", "payments-verify", "payments-sweep"].map(load));
+const [discoInit, verify, sweep, admin] = await Promise.all(["disco-initialize", "payments-verify", "payments-sweep", "admin-disco"].map(load));
+const { sessionCookie } = await import("../netlify/lib/auth.mts");
 
 test.beforeEach(async () => {
   Object.assign(process.env, {
@@ -26,6 +27,7 @@ const open = async (minutesAgo = 5) => {
 };
 const pay = (ref) => { world.transactions[ref].status = "success"; };
 const order = async (ref) => (await pg.query("SELECT status, metadata->'disco' AS disco FROM orders WHERE reference = $1", [ref])).rows[0];
+const alerts = () => world.emails.filter((e) => e.to[0] === "info@enapoint.com" && /doesn't match/.test(e.subject));
 const count = (end) => world.calls.filter((c) => c.url.includes(end)).length;
 const later = (ref, minutes) => pg.query("UPDATE orders SET metadata = jsonb_set(metadata, '{askedAt}', to_jsonb(now() - $2 * interval '1 minute')) WHERE reference = $1", [ref, minutes]);
 
@@ -94,7 +96,30 @@ test("a payment of the wrong amount buys nothing, and staff are told once", asyn
   await sweep();
   await verify(new Request("https://www.enapoint.com/"), { params: { reference: ref } });
   assert.deepEqual([(await order(ref)).status, count("/api/pay")], ["pending", 0]);
-  assert.equal(world.emails.filter((e) => e.to[0] === "info@enapoint.com" && /doesn't match/.test(e.subject)).length, 1);
+  assert.equal(alerts().length, 1);
+  process.env.ENA_ADMIN_PASSWORD = "unit";
+  const page = await (await admin(new Request("https://www.enapoint.com/api/admin/disco", { headers: { cookie: sessionCookie().split(";")[0] } }))).json();
+  assert.deepEqual(page.orders.map((o) => [o.reference, o.state]), [[ref, "mismatch"]], "and the staff page shows it");
+});
+
+test("if the email about a wrong amount fails, it is sent once email works again", async () => {
+  const ref = await open();
+  pay(ref);
+  world.transactions[ref].amount -= 100;
+  delete process.env.RESEND_API_KEY;
+  await sweep();
+  assert.equal(alerts().length, 0);
+  process.env.RESEND_API_KEY = "unit";
+  for (let i = 0; i < 2; i++) { await later(ref, 30); await sweep(); }
+  assert.equal(alerts().length, 1);
+});
+
+test("a payment missed on the last day is still found", async () => {
+  const ref = await open(68 * 60);
+  pay(ref);
+  await later(ref, 4 * 60);
+  await sweep();
+  assert.equal((await order(ref)).disco.state, "delivered");
 });
 
 test("a Stripe shop order whose webhook never came is found as well", async () => {

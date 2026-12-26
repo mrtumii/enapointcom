@@ -45,4 +45,4 @@ export default async (req: Request) => {
   }, 201);
 };
 
-export const config: Config = { path: ["/api/meters/register", "/api/v1/meters/register"], method: "POST" };
+export const config: Config = { path: ["/api/meters/register", "/api/v1/meters/register"], method: "POST", rateLimit: { windowSize: 60, windowLimit: 30, aggregateBy: ["ip", "domain"] } };

@@ -44,6 +44,11 @@ export default async (req: Request) => {
     SELECT * FROM orders WHERE purpose IN ('disco-token', 'bill') AND status = 'paid'
     ORDER BY (metadata->'disco'->>'state' IN ('stuck', 'refund-due') OR (metadata->'disco'->>'state' = 'refunding' AND metadata->'disco'->>'refund' IN ('blocked', 'failed', 'needs-attention'))) DESC, paid_at DESC LIMIT 50`;
 
+  // Paid, but not the amount we asked for: nothing was supplied, and a person has to return the money or finish it.
+  const wrong = await sql<OrderRow>`
+    SELECT o.* FROM orders o WHERE o.status <> 'paid' AND EXISTS (SELECT 1 FROM payment_events e WHERE e.order_id = o.id AND e.event = 'amount-mismatch')
+    ORDER BY o.created_at DESC LIMIT 20`;
+
   return json({
     on: discoEnabled(),
     live: vtpassLive(),
@@ -56,10 +61,12 @@ export default async (req: Request) => {
       { name: "Email", ok: emailReady(), detail: emailReady() ? "Resend key set" : "Add a real RESEND_API_KEY in Netlify. Until then nobody is emailed a token, and you aren't told when a refund needs you" },
       { name: "VTpass wallet", ok: balance !== null && balance > 0, detail: balance !== null ? `₦${balance.toLocaleString("en-NG", { maximumFractionDigits: 2 })}` : connected ? "VTpass didn't answer. Check the keys" : "Shows once the keys are set" },
     ],
-    orders: orders.map((o) => ({
+    orders: [...wrong.map((o) => ({
+      reference: o.reference, paidAt: o.created_at, email: o.email, meterNumber: o.meter_number, amountKobo: o.amount_kobo, disco: supplyOf(o)?.name ?? "Shop order", state: "mismatch",
+    })), ...orders.map((o) => ({
       reference: o.reference, paidAt: o.paid_at, email: o.email, meterNumber: accountOf(o), amountKobo: o.amount_kobo,
       disco: supplyOf(o).name, state: refundWantsStaff(supplyOf(o)) ? "refund-help" : supplyOf(o).state,
-    })),
+    }))],
   });
 };
 

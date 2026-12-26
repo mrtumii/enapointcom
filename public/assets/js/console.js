@@ -508,7 +508,7 @@
           d.checks.map(function (c) {
             return '<div class="spec-row"><span class="k">' + esc(c.name) + '</span><span class="v">' + (c.ok ? "" : '<span class="tag warn">To do</span> ') + esc(c.detail) + "</span></div>";
           }).join("");
-        var label = { queued: "Trying again", buying: "Waiting for VTpass", delivered: "Delivered", stuck: "Needs a person", "refund-due": "Refund: needs your approval", refunding: "Sending the money back", refunded: "Money sent back", "refund-help": "Refund: finish it in Paystack" };
+        var label = { queued: "Trying again", buying: "Waiting for VTpass", delivered: "Delivered", stuck: "Needs a person", "refund-due": "Refund: needs your approval", refunding: "Sending the money back", refunded: "Money sent back", "refund-help": "Refund: finish it in Paystack", mismatch: "Wrong amount paid: check it in Paystack or Stripe" };
         document.querySelector("[data-disco-orders]").innerHTML = d.orders.length
           ? d.orders.map(function (o) {
               return "<tr><td>" + when(o.paidAt) + '</td><td><b class="mono">' + esc(o.reference) + '</b><br><span class="small">' + esc(o.email) + '</span></td><td class="mono">' + esc(o.meterNumber) + '<br><span class="small">' + esc(o.disco) + '</span></td><td class="num">' + naira(o.amountKobo) +
