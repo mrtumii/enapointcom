@@ -941,3 +941,127 @@ test("with accounts off the app never mentions signing in", opts, async () => {
   await page.locator("#tabs").getByRole("button", { name: "Orders" }).click();
   assert.doesNotMatch(await page.locator("#view").innerText(), /sign in/i);
 });
+
+/* ---------------------------------------------------------------- Refer & Earn */
+const nothingBought = () => pg.query("DELETE FROM orders WHERE purpose IN ('disco-token', 'bill')").then(() => pg.query("DELETE FROM saving_pages"));
+const invited = async (email) => {
+  const { openSession } = await import("../../../netlify/lib/account.mts");
+  await openSession(email);
+  await pg.query("UPDATE accounts SET invite_code = $1 WHERE email = $2", ["ADA2345", email]);
+};
+/** From the home page to the price of a token for the test meter. */
+async function toPrice(page, email = "friend@example.com") {
+  await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
+  await page.tap1(/Add your meter/);
+  await page.locator('label:has-text("Abuja")').click();
+  await page.getByLabel("Meter number").fill("1111111111111");
+  await page.getByLabel("Email for the receipt").fill(email);
+  await page.getByLabel("Phone", { exact: true }).fill("08031112223");
+  await page.tap1(/Continue/);
+  await page.getByRole("heading", { name: /You pay/ }).waitFor();
+}
+
+test("a friend types an invite code before paying and pays ₦100 less", opts, async () => {
+  shopIs({ ...on, accounts: true, invites: true });
+  await nothingBought(); await invited("inviter@example.com");
+  const page = await phone({ width: 360, height: 800 });
+  await toPrice(page);
+  const before = Number((await page.getByRole("button", { name: /^Pay ₦/ }).innerText()).replace(/\D/g, ""));
+  await page.shot("invite-1-before");
+  await page.tap1("Have an invite code?");
+  await page.getByLabel("Invite code").fill("WRONG22");
+  await page.tap1("Use the code");
+  await page.getByText(/We don't know that code/).waitFor();
+  await page.getByLabel("Invite code").fill("ada 2345");
+  await page.shot("invite-2-code");
+  await page.tap1("Use the code");
+  await page.getByText("First purchase discount").waitFor();
+  await page.shot("invite-3-after");
+  await noSideScroll(page);
+  assert.equal(await page.getByText("Have an invite code?").count(), 0);
+  await page.tap1(`Pay ₦${(before - 100).toLocaleString("en-NG")}`);
+  await page.getByText("Waiting for your payment").waitFor();
+  const ref = await lastRef(page);
+  assert.equal(world.transactions[ref].amount, (before - 100) * 100);
+  paid(ref);
+  await page.getByText("Your token is ready").waitFor({ timeout: 15000 });
+  // A customer now: the code isn't offered or sent again.
+  await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
+  await page.tap1("Continue");
+  await page.getByRole("button", { name: `Pay ₦${before.toLocaleString("en-NG")}` }).waitFor();
+  assert.equal(await page.getByText(/invite code|first purchase/i).count(), 0);
+  assert.deepEqual(page.errors, []);
+});
+
+test("an inviter shares a code, and the discount comes off the next price by itself", opts, async () => {
+  shopIs({ ...on, accounts: true, invites: true });
+  await nothingBought();
+  const page = await phone({ width: 360, height: 800 });
+  await page.shot("invite-4-home");
+  await page.tap1(/Give ₦100, get ₦100/);
+  await page.shot("invite-5-signed-out");
+  await page.tap1("Sign in to get your code");
+  await codesAgain();
+  await typeCode(page, "earner@example.com");
+  await page.locator("form").getByRole("button", { name: "Sign in" }).click();
+  const code = await page.getByLabel("Your invite code").innerText(); // back where they were
+  assert.match(code, /^[A-Z2-9]{7}$/);
+  await page.tap1("Share your code");
+  assert.ok((await page.evaluate(() => window.__native.shared.at(-1))).includes(code));
+  const { rows: [o] } = await pg.query("INSERT INTO orders (reference, amount_kobo) VALUES ('ENA-FRIENDPAID', 1) RETURNING id");
+  await pg.query("INSERT INTO rewards (account_id, order_id, state, ready_at) SELECT id, $1, 'ready', now() FROM accounts WHERE email = 'earner@example.com'", [o.id]);
+  await page.tap1("Back"); await page.tap1(/Give ₦100, get ₦100/);
+  await page.getByText("1 × ₦100").waitFor();
+  await page.shot("invite-6-ready");
+  await noSideScroll(page);
+  await toPrice(page, "earner@example.com");
+  await page.getByText("Invite discount").waitFor();
+  assert.equal(await page.getByText("Have an invite code?").count(), 0);
+  await page.shot("invite-7-used");
+  await page.tap1(/^Pay ₦/);
+  await page.getByText("Waiting for your payment").waitFor();
+  const ref = await lastRef(page);
+  const { rows: [order] } = await pg.query("SELECT amount_kobo, service_charge_kobo, metadata FROM orders WHERE reference = $1", [ref]);
+  assert.equal(order.metadata.saving.why, "reward");
+  assert.equal(world.transactions[ref].amount, order.amount_kobo);
+  assert.deepEqual(page.errors, []);
+});
+
+test("a bill takes the code too, and one that has no service charge doesn't ask for it", opts, async () => {
+  shopIs({ ...on, accounts: true, invites: true });
+  await nothingBought(); await invited("inviter@example.com");
+  const page = await phone({ width: 360, height: 800 });
+  await page.tap1("Airtime");
+  await page.getByLabel("Phone number").fill("08031112223");
+  await page.locator('label:has-text("₦1,000")').click();
+  await page.getByLabel("Email for the receipt").fill("friend@example.com");
+  await page.tap1("Continue");
+  await page.getByRole("button", { name: "Pay ₦1,000" }).waitFor();
+  assert.equal(await page.getByText("Have an invite code?").count(), 0);
+  await page.reload();
+  await page.tap1("TV");
+  await page.locator('label:has-text("DStv")').click();
+  await page.getByLabel("Smartcard or IUC number").fill("1212121212");
+  await page.getByLabel("Your phone number").fill("08031112223");
+  await page.getByLabel("Email for the receipt").fill("friend@example.com");
+  await page.tap1("See plans and prices");
+  await page.tap1(/DStv Padi/);
+  await page.tap1("Have an invite code?");
+  await page.getByLabel("Invite code").fill("ADA2345");
+  await page.tap1("Use the code");
+  await page.getByText("First purchase discount").waitFor();
+  await page.tap1("Pay ₦4,400");
+  await page.getByText("Waiting for your payment").waitFor();
+  assert.equal(world.transactions[await lastRef(page)].amount, 440000);
+});
+
+test("with invites off the app never mentions them", opts, async () => {
+  shopIs({ ...on, accounts: true });
+  await nothingBought();
+  const page = await phone();
+  assert.equal(await page.getByText(/Give ₦100/).count(), 0);
+  await help(page);
+  assert.equal(await page.getByText(/Give ₦100/).count(), 0);
+  await toPrice(page);
+  assert.equal(await page.getByText("Have an invite code?").count(), 0);
+});

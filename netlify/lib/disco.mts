@@ -1,5 +1,6 @@
 import { db, fail, json, reference } from "./http.mts";
 import { receipt, sendEmail } from "./email.mts";
+import type { Saving } from "./invites.mts";
 import { logEvent, type OrderRow } from "./payments.mts";
 import { createRefund, initialize, isPaystackTestKey, listRefunds, paystackSecret, type Refund } from "./paystack.mts";
 import { onLiveSite } from "./shop.mts";
@@ -300,13 +301,13 @@ export async function supply(order: OrderRow): Promise<void> {
 }
 
 /** Records an order for something VTpass supplies and opens its Paystack page. Everything must have been checked first. */
-export async function openSupplied(req: Request, o: { purpose: "disco-token" | "bill"; email: string; phone: string; meterNumber: string; kobo: number; feeKobo: number; supply: Supply; productName?: string }): Promise<Response> {
+export async function openSupplied(req: Request, o: { purpose: "disco-token" | "bill"; email: string; phone: string; meterNumber: string; kobo: number; feeKobo: number; supply: Supply; productName?: string; saving?: Saving | null }): Promise<Response> {
   const sql = db().sql;
-  const ref = reference("ENA", 10);
+  const ref = reference("ENA", 10), feeKobo = o.feeKobo - (o.saving?.kobo ?? 0); // a discount comes off ENA's fee, so the supplier is paid the same
   const [order] = await sql<OrderRow>`
     INSERT INTO orders (reference, email, phone, meter_number, purpose, amount_kobo, service_charge_kobo, units_kwh_milli, provider, metadata)
-    VALUES (${ref}, ${o.email}, ${o.phone}, ${o.meterNumber}, ${o.purpose}, ${o.kobo + o.feeKobo}, ${o.feeKobo}, 0, 'paystack',
-            ${JSON.stringify({ disco: o.supply, live: vtpassLive(), productName: o.productName })}::jsonb)
+    VALUES (${ref}, ${o.email}, ${o.phone}, ${o.meterNumber}, ${o.purpose}, ${o.kobo + feeKobo}, ${feeKobo}, 0, 'paystack',
+            ${JSON.stringify({ disco: o.supply, live: vtpassLive(), productName: o.productName, saving: o.saving ?? undefined })}::jsonb)
     RETURNING *`;
   const page = await initialize({
     email: o.email, amountKobo: order.amount_kobo, reference: ref,

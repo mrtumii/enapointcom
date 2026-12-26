@@ -6,7 +6,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
 
 const state = {
-  shop: null, shopError: "", live: {}, meters: [], places: [], hidden: [], place: "", orders: [], me: {}, account: {},
+  shop: null, shopError: "", live: {}, meters: [], places: [], hidden: [], place: "", orders: [], me: {}, account: {}, invite: "",
   tab: "power", stack: [{ name: "power" }], buy: { amount: 5000 }, bill: {}, asking: false, busy: 0, polling: 0,
 };
 const now = () => state.stack[state.stack.length - 1];
@@ -38,6 +38,7 @@ const ICONS = {
   copy: '<path d="M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4"/>',
   share: '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12v8h14v-8"/>',
   person: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6"/>',
+  gift: '<path d="M4 11h16v9.5H4zM3 7.5h18V11H3zM12 7.5v13M12 7.5C9 7.5 7 6.5 7 5s3.5-2.5 5 2.5c1.5-5 5-4 5-2.5s-2 2.5-5 2.5z"/>',
   shield: '<path d="M12 3 5 5.5v6c0 4.5 3 7.7 7 9.5 4-1.8 7-5 7-9.5v-6zM8.8 12l2.3 2.3 4.2-4.6"/>',
 };
 const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -212,6 +213,7 @@ function home(s) {
   return `${brand()}${s.units ? amountForm(s) : ""}
     ${s.bills ? `<h2>${s.units ? "Pay for something else" : "What do you need?"}</h2><div class="tiles3">${s.bills.kinds.map((k) => tile(`bill:${k.kind}`, k.kind, KINDS[k.kind].name)).join("")}</div>` : ""}
     ${last ? `<div class="list"><button class="item latest" data-act="order:${esc(last.ref)}"><i class="sign ${last.tone}">${icon(last.tone)}</i><span><b>${esc(last.label)}</b><small>${esc(`${money(last.amount, last.currency)} · ${last.title}`)}</small></span><u>View</u></button></div>` : ""}
+    ${inviteLink()}
     ${before.length ? `<h2>Buy again</h2><div class="list">${before.map((o) => `<button class="item" data-act="again:${esc(o.ref)}"><i class="sign">${icon(o.again.kind)}</i><span><b>${esc(o.title)}</b><small>${esc([o.again.account, money(o.amount, o.currency)].filter(Boolean).join(" · "))}</small></span>${icon("next")}</button>`).join("")}</div>` : ""}
     ${advert()}
     <h2>ENA meters</h2>${state.meters.map(meterCard).join("")}
@@ -289,6 +291,52 @@ function plans({ kind, plans: all, found }) {
     ${shown.length ? `<div class="list plans">${shown.map((p) => plan(p)).join("")}</div>` : '<section class="empty"><h2>Nothing on sale here now</h2><p>The provider has no plans today. Please try again later.</p></section>'}`;
 }
 
+/* ---------------------------------------------------------------- Refer & Earn: a discount on the service charge, never money */
+const inviting = () => state.shop?.invites;
+const off = () => money(inviting().savingKobo);
+/** What the customer pays. The server's total is before any discount. */
+const toPay = (quote) => quote.totalKobo - (quote.savingKobo ?? 0);
+const savingRow = (quote) => (quote.savingKobo ? row(quote.savingWhy === "friend" ? "First purchase discount" : "Invite discount", `−${money(quote.savingKobo)}`) : "");
+/** Purchases that make somebody a customer. */
+const COUNTS = ["power", "tv"];
+const newHere = () => !state.orders.some((o) => o.paid && !o.returned && COUNTS.includes(o.again?.kind));
+/** What a price question carries besides the purchase: the friend's code, and who is asking. */
+const inviteOf = (kind) => (inviting() && state.invite && COUNTS.includes(kind) && newHere() ? { invite: state.invite } : {});
+const asker = () => (inviting() && signedIn() ? state.account.key : undefined);
+/** What was shown on the last page, so the server charges that or nothing. */
+const shown = (quote, kind) => ({ totalKobo: quote.totalKobo, ...(quote.savingKobo ? { savingKobo: quote.savingKobo, ...inviteOf(kind) } : {}) });
+const askInvite = (quote, kind) => {
+  if (!inviting() || quote.savingKobo) return "";
+  const problem = quote.inviteProblem ? `<p class="fine">${esc(quote.inviteProblem)}</p>` : "";
+  return problem + (newHere() && COUNTS.includes(kind) && quote.serviceChargeKobo >= inviting().savingKobo ? '<button type="button" class="plain" data-act="invited">Have an invite code?</button>' : "");
+};
+const inviteLink = () => (inviting() ? `<div class="list">${link("invites", `Give ${off()}, get ${off()}`, "Invite a friend to ENA Point", "gift")}</div>` : "");
+
+/** The friend types the code here, from the last page before paying. */
+function invited() {
+  return `${head("Your invite code", true)}<form data-form="invited" novalidate><p>It takes ${off()} off your first purchase of electricity or TV, from ₦${withCommas(inviting().minNaira)}.</p>
+    ${field("invite", "Invite code", 'autocomplete="off" autocapitalize="characters" maxlength="12"', state.invite)}
+    ${errorBox}<button class="btn" type="submit">Use the code</button></form>`;
+}
+function invites({ mine, error }) {
+  if (!inviting()) return help();
+  const how = `<p>A friend buys electricity or TV of ₦${withCommas(inviting().minNaira)} or more for the first time, with your code. They get ${off()} off. You get ${off()} off your next purchase that has a service charge.</p>`;
+  const rules = `<h2>Good to know</h2><div class="list"><details><summary>When do I get mine?</summary><p>Three days after your friend's purchase is delivered. It then comes off your price by itself, while you're signed in.</p></details>
+    <details><summary>What doesn't count?</summary><p>Airtime, data, internet and exam PINs, a friend who has bought here before, and a friend who shares your meter, phone number, email or card. A payment that is sent back or disputed doesn't count either.</p></details>
+    <details><summary>How many friends can I invite?</summary><p>You can earn up to 20 discounts in 30 days. They're discounts, so they can't be paid out as money.</p></details></div>`;
+  const top = head(`Give ${off()}, get ${off()}`, true);
+  if (!signedIn()) return `${top}${how}<button class="btn" data-act="joinin">Sign in to get your code</button><p class="fine mid">An email code, no password. You can keep buying without an account.</p>${rules}`;
+  return `${top}${how}${mine ? `<div class="token"><p aria-label="Your invite code">${esc(mine.code)}</p><small>Your invite code</small></div>
+    <button class="btn" data-act="sendcode">${icon("share")}Share your code</button>
+    <dl class="sheet">${row("Ready to use", mine.ready ? `${mine.ready} × ${off()}` : "None yet")}${row("On the way", mine.waiting ? `${mine.waiting} × ${off()}` : "None yet")}</dl>` : error ? `<p class="error" role="alert">${esc(error)}</p><button class="btn ghost" data-act="invitesagain">Try again</button>` : spin("Getting your code…")}${rules}`;
+}
+async function loadInvites(page) {
+  if (!signedIn() || !inviting() || page.mine || page.error) return;
+  try { page.mine = await api("/api/invites", null, state.account.key); }
+  catch (e) { if (e.status === 401) await lapse(); page.error = e.message; }
+  if (now() === page) draw();
+}
+
 /** The last page before the payment page: the total first, then what makes it up. */
 const payPage = (form, total, body, promise) => `${backBar}<form data-form="${form}"><h1 class="youpay">You pay <b><span>₦</span>${money(total).slice(1)}</b></h1>${body}
     ${promise ? `<p class="promise">${icon("shield")}<span><b>${promise}</b> Our team approves it and it goes back to the way you paid.</span></p>` : ""}
@@ -297,18 +345,19 @@ const payPage = (form, total, body, promise) => `${backBar}<form data-form="${fo
 
 function billreview({ quote, bill: b }) {
   const sent = ["airtime", "data"].includes(b.kind);
-  return payPage("paybill", quote.totalKobo, `<dl class="sheet">
+  return payPage("paybill", toPay(quote), `<dl class="sheet">
     ${row("You're buying", quote.title)}${quote.plan ? row("Plan", quote.plan) : ""}${quote.account ? row(sent ? "Phone number" : "Number", quote.account) : ""}${quote.holder ? row("Name", quote.holder) : ""}
-    ${row("Price", money(quote.amountKobo))}${row("Service charge", quote.serviceChargeKobo ? money(quote.serviceChargeKobo) : "Free")}${row("Receipt to", b.email)}</dl>
+    ${row("Price", money(quote.amountKobo))}${row("Service charge", quote.serviceChargeKobo ? money(quote.serviceChargeKobo) : "Free")}${savingRow(quote)}${row("Receipt to", b.email)}</dl>${askInvite(quote, b.kind)}
     <p class="fine">${sent ? "Check the number. Nobody can take airtime or data back once it is sent." : quote.holder ? "Not the right name? Go back and check the number." : "PINs can't be returned once they are issued."}</p>`,
   "If we can't deliver this, you get a full refund.");
 }
 /** Asks the server for the price of what was chosen, then shows it. */
 async function reviewBill(choice) {
   const same = samePage(), b = { ...state.bill, choice }; // a copy: what is paid for is what this price is for
-  const quote = await api("/api/bills/check", { service: b.service, account: b.account, ...choice });
+  const quote = await askBill(b);
   if (same()) go("billreview", { quote, bill: b });
 }
+const askBill = ({ choice, ...b }) => api("/api/bills/check", { service: b.service, account: b.account, ...choice, ...(inviting() ? { email: b.email, phone: b.phone, ...inviteOf(b.kind) } : {}) }, asker());
 
 /* ---------------------------------------------------------------- electricity */
 /** "Ikeja" for "Ikeja Electric": short enough for a button. The full name is read out and shown before paying. */
@@ -336,7 +385,7 @@ function keepPlace(form) {
   const f = Object.fromEntries(new FormData(form).entries());
   Object.assign(state.buy, { disco: f.disco ?? (onSale().discos ? "?" : ""), type: f.type || "prepaid", meterNumber: cleanMeter(f.meterNumber), label: f.label.trim(), email: f.email.trim(), phone: f.phone.trim() });
 }
-const checkUnits = (b) => api("/api/meters/check", { meterNumber: b.meterNumber, amountNaira: b.amount, ...(b.disco ? { disco: b.disco, type: b.type } : {}) });
+const checkUnits = (b) => api("/api/meters/check", { meterNumber: b.meterNumber, amountNaira: b.amount, ...(b.disco ? { disco: b.disco, type: b.type, ...(inviting() ? { email: b.email, phone: b.phone, ...inviteOf("power") } : {}) } : {}) }, asker());
 /** Shows whose meter it is as soon as the number is in. Only a preview: Continue asks again. */
 let looking = 0;
 function lookUp(form) {
@@ -362,10 +411,10 @@ async function showPrice(then) {
 
 function review({ quote, buy: b }) {
   const ena = !b.disco, bill = b.type === "postpaid" && b.disco;
-  return payPage("pay", quote.totalKobo, `<dl class="sheet">${row(bill ? "Electricity bill" : "Electricity", money(quote.totalKobo - quote.serviceChargeKobo))}${row("Service charge", money(quote.serviceChargeKobo))}
+  return payPage("pay", toPay(quote), `<dl class="sheet">${row(bill ? "Electricity bill" : "Electricity", money(quote.totalKobo - quote.serviceChargeKobo))}${row("Service charge", money(quote.serviceChargeKobo))}${savingRow(quote)}
     ${quote.unitsKwhMilli ? row("Units you get", `${kwh(quote.unitsKwhMilli / 1000)} kWh`) : ""}</dl>
     <div class="who">${who(quote.supplier, quote.holder || quote.supplier, `${quote.supplier}, ${groupMeter(quote.meterNumber)}`)}</div>
-    <dl class="sheet">${row("Receipt to", b.email)}</dl>
+    <dl class="sheet">${row("Receipt to", b.email)}</dl>${b.disco ? askInvite(quote, "power") : ""}
     <p class="fine">Not your name? Go back and check the meter number. ${bill ? "A payment" : "Units"} can't be moved to another meter.</p>`,
   ena ? "" : bill ? "If your bill isn't paid, you get a full refund." : "If no token was sold, you get a full refund.");
 }
@@ -499,7 +548,7 @@ function order({ ref }) {
 
 function setOrder(o, result) {
   const s = orderState(result);
-  Object.assign(o, { tone: s.tone, label: s.label, heading: s.title, text: s.text, poll: s.poll, canPay: Boolean(s.canPay), paid: result.status === "paid" });
+  Object.assign(o, { tone: s.tone, label: s.label, heading: s.title, text: s.text, poll: s.poll, canPay: Boolean(s.canPay), paid: result.status === "paid", returned: ["refund-due", "refunding", "refunded"].includes((result.disco ?? result.bill)?.state) });
   if (result.order) {
     o.amount = result.order.amountKobo; o.currency = result.order.currency;
     if (result.order.unitsKwhMilli) o.units = kwh(result.order.unitsKwhMilli / 1000);
@@ -549,7 +598,7 @@ function help() {
   return `${head("Help")}<div class="list">${link("write:support", "Write to us", "We reply by email within one working day", "help")}
     <a class="item" href="tel:+2348179189600"><i class="sign">${icon("call")}</i><span><b>Call Enapoint</b><small>+234 817 918 9600</small></span>${icon("next")}</a>
     <a class="item" href="mailto:info@enapoint.com"><i class="sign">${icon("mail")}</i><span><b>Email</b><small>info@enapoint.com</small></span>${icon("next")}</a></div>
-    ${signedIn() ? `<h2>Your account</h2><div class="list">${link("account", "Your account", state.account.email, "person")}</div>` : offerAccount("Sign in or make an account", "Optional. See your meters and orders on any phone", "<h2>Your account</h2>")}
+    ${signedIn() ? `<h2>Your account</h2><div class="list">${link("account", "Your account", state.account.email, "person")}</div>` : offerAccount("Sign in or make an account", "Optional. See your meters and orders on any phone", "<h2>Your account</h2>")}${inviteLink()}
     <h2>Common questions</h2><div class="list">
     <details><summary>I paid and nothing happened</summary><p>Open Orders and tap the payment. If it says Waiting, your payment is safe and you don't need to pay again. Tap Get help and we'll trace it with the order number.</p></details>
     <details><summary>Which meters work here?</summary><p>${unitsOn() ? "ENA prepaid meters that are connected to our network." : "You can save and check ENA prepaid meters that are connected to our network. Electricity isn't on sale in the app right now."}${onSale().discos ? " You can also buy tokens for the electricity companies listed when you buy." : unitsOn() ? " This app can't sell tokens for other companies' meters." : ""}</p></details>
@@ -585,7 +634,7 @@ const offerAccount = (label, sub, title = "") => (state.shop?.accounts && !signe
 
 function signin({ leaving, email }) {
   return leaving ? `${head("Delete your account", true)}<form data-form="askcode" novalidate>
-    <p>This deletes your account and the meters saved in it, and signs out every phone. We keep payment records, because the law asks us to. Orders already on this phone stay on it.</p>
+    <p>This deletes your account, the meters saved in it${inviting() ? " and your invite discounts" : ""}, and signs out every phone. We keep payment records, because the law asks us to. Orders already on this phone stay on it.</p>
     <p>To make sure it's you, we email a code to <b>${esc(state.account.email)}</b>.</p>
     <input type="hidden" name="email" value="${esc(state.account.email)}">${errorBox}<button class="btn" type="submit">Email me a code</button></form>`
     : `${head("Your email", true)}<form data-form="askcode" novalidate><p>We email you a 6-digit code. There is no password, and you can keep buying without an account.</p>
@@ -649,8 +698,8 @@ async function putOrders(list) {
 async function dropAccount(reached = true) {
   const { email, base } = state.account, held = { ...NOTHING, ...base };
   clearTimeout(sending);
-  Object.assign(state, { account: {}, me: {}, buy: { amount: state.buy.amount }, bill: {}, orders: state.orders.filter((o) => !o.account && !(reached && email && o.email === email)) }); // also one that isn't paid yet, unless the account couldn't be reached to give it back
-  await Promise.all([putSaved(mergeSaved(held, savedHere(), NOTHING)), saveOrders(), store.set("account", {}), store.set("me", {})]);
+  Object.assign(state, { account: {}, invite: "", me: {}, buy: { amount: state.buy.amount }, bill: {}, orders: state.orders.filter((o) => !o.account && !(reached && email && o.email === email)) }); // also one that isn't paid yet, unless the account couldn't be reached to give it back
+  await Promise.all([putSaved(mergeSaved(held, savedHere(), NOTHING)), saveOrders(), store.set("account", {}), store.set("me", {}), store.set("invite", "")]);
   pin("");
 }
 /** The account was deleted or this phone was signed out. Its email and meters are noted, so signing in as somebody else can take them away. */
@@ -695,8 +744,9 @@ async function sync(key) {
   }
 }
 
-const PAGES = { signin, code, account, power, places: placesPage, buy, review, bill, plans, billreview, add, meter, register, done, shop, product: productPage, orders, order, help, write, helpfor };
+const PAGES = { invited, invites, signin, code, account, power, places: placesPage, buy, review, bill, plans, billreview, add, meter, register, done, shop, product: productPage, orders, order, help, write, helpfor };
 const AFTER = {
+  invites: loadInvites,
   power: () => readMeters(state.meters.map((m) => m.number)),
   meter: ({ number }) => readMeters([number]),
   order: ({ ref }) => { const o = state.orders.find((x) => x.ref === ref); if (o?.poll) watch(o); },
@@ -775,6 +825,11 @@ const ACTIONS = {
   helpfor: (ref) => go("helpfor", { ref }),
   write: (kind) => go("write", { kind }),
   signin: () => go("signin"),
+  joinin: () => go("signin", { next: "invites" }),
+  invited: () => go("invited"),
+  invites: () => go("invites"),
+  invitesagain: () => { now().error = ""; draw(); },
+  sendcode: () => shareText(`I buy electricity and pay bills in the ENA Point app. Use my code ${now().mine.code} and get ${off()} off your first purchase of electricity or TV, from ₦${withCommas(inviting().minNaira)}: https://www.enapoint.com/app`),
   leave: () => go("signin", { leaving: true }),
   account: () => go("account"),
   signout: async (_, button) => {
@@ -815,7 +870,7 @@ const ACTIONS = {
     if (signedIn()) api("/api/account/signout", {}, state.account.key).catch(() => {});
     clearTimeout(sending);
     store.clear();
-    Object.assign(state, { account: {}, meters: [], places: [], hidden: [], place: "", orders: [], me: {}, live: {}, buy: { amount: 5000 }, bill: {} });
+    Object.assign(state, { account: {}, invite: "", meters: [], places: [], hidden: [], place: "", orders: [], me: {}, live: {}, buy: { amount: 5000 }, bill: {} });
     tab("power");
   },
 };
@@ -866,7 +921,7 @@ document.addEventListener("input", (e) => {
 /* ---------------------------------------------------------------- forms */
 const FORMS = {
   async askcode(f) {
-    const { leaving } = now(), email = f.email.trim().toLowerCase();
+    const { leaving, next } = now(), email = f.email.trim().toLowerCase();
     if (!validEmail(email)) throw new ApiError("Please enter a valid email address.");
     const same = samePage();
     let note = "";
@@ -874,10 +929,10 @@ const FORMS = {
     catch (e) { if (e.status !== 409) throw e; note = e.message; } // one is already on its way: let them type it
     if (!same()) return;
     now().email = email; // still there after "Send another code"
-    go("code", { email, leaving, note });
+    go("code", { email, leaving, note, next });
   },
   async code(f) {
-    const { email, leaving } = now(), code = f.code.replace(/\D/g, "");
+    const { email, leaving, next } = now(), code = f.code.replace(/\D/g, "");
     if (code.length !== 6) throw new ApiError("The code has 6 digits.");
     if (leaving) {
       await api("/api/account/delete", { email, code });
@@ -897,6 +952,7 @@ const FORMS = {
     await syncAccount(); // without internet they are still signed in, and this happens later
     for (const k of used) if (state.hidden.includes(k)) await hidePlace(k, false); // in use on this phone, whatever another one hid
     if (!same()) return void setTimeout(redrawIfFree); // they are already doing something else
+    if (next) { state.tab = "help"; state.stack = [{ name: "help" }, { name: next }]; return draw(true); }
     state.tab = state.orders.length ? "orders" : "help";
     state.stack = [{ name: state.tab }, ...(state.orders.length ? [] : [{ name: "account" }])];
     draw(true);
@@ -944,13 +1000,27 @@ const FORMS = {
     if (b.disco && b.phone.replace(/\D/g, "").length < 10) throw new ApiError("Please enter your phone number. The electricity company asks for it.");
     await showPrice(async (checked) => { await rememberMe({ email: checked.email, phone: checked.phone }); await usedPlace(checked); });
   },
+  async invited(f) {
+    const before = state.invite, last = state.stack.at(-2), same = samePage();
+    state.invite = f.invite.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    try {
+      if (!state.invite) throw new ApiError("Type the code your friend sent you.");
+      const b = last.buy ?? last.bill;
+      const quote = await (last.buy ? checkUnits(b) : askBill(b));
+      if (!quote.savingKobo) throw new ApiError(quote.inviteProblem || "This code can't be used here.");
+      await store.set("invite", state.invite);
+      if (!same()) return;
+      state.stack.splice(-2, 2, { ...last, quote });
+      draw(true);
+    } catch (e) { state.invite = before; throw e; }
+  },
   async pay() {
     const { quote, buy: b } = now();
     const body = { meterNumber: b.meterNumber, amountNaira: b.amount, email: b.email, phone: b.phone };
-    const r = b.disco ? await api("/api/disco/initialize", { ...body, disco: b.disco, type: b.type }) : await api("/api/payments/initialize", body);
+    const r = b.disco ? await api("/api/disco/initialize", { ...body, disco: b.disco, type: b.type, ...shown(quote, "power") }, asker()) : await api("/api/payments/initialize", body);
     await usedPlace(b);
     const again = { kind: "power", disco: b.disco, type: b.type, meterNumber: b.meterNumber, amount: b.amount };
-    await startOrder({ again, email: b.email.toLowerCase(), ref: r.reference, title: b.type === "postpaid" && b.disco ? `${quote.supplier} bill` : `${quote.supplier} units`, meter: b.meterNumber, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
+    await startOrder({ again, email: b.email.toLowerCase(), ref: r.reference, title: b.type === "postpaid" && b.disco ? `${quote.supplier} bill` : `${quote.supplier} units`, meter: b.meterNumber, amount: toPay(quote), currency: "NGN" }, r.authorizationUrl);
   },
   async bill(f) {
     const same = samePage(), { kind } = now(), b = state.bill;
@@ -978,9 +1048,9 @@ const FORMS = {
   },
   async paybill() {
     const { quote, bill: b } = now();
-    const r = await api("/api/bills/initialize", { service: b.service, account: b.account, email: b.email, phone: b.phone, totalKobo: quote.totalKobo, ...b.choice });
+    const r = await api("/api/bills/initialize", { service: b.service, account: b.account, email: b.email, phone: b.phone, ...shown(quote, b.kind), ...b.choice }, asker());
     const again = { kind: b.kind, service: b.service, account: b.account, plan: b.choice.plan, amount: b.choice.amountNaira };
-    await startOrder({ again, email: b.email.toLowerCase(), ref: r.reference, title: quote.title, plan: quote.plan, to: quote.account, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
+    await startOrder({ again, email: b.email.toLowerCase(), ref: r.reference, title: quote.title, plan: quote.plan, to: quote.account, amount: toPay(quote), currency: "NGN" }, r.authorizationUrl);
   },
   async write(f) {
     const l = LETTERS[now().kind];
@@ -1003,8 +1073,8 @@ document.addEventListener("submit", (e) => {
 });
 
 /* ---------------------------------------------------------------- start */
-[state.meters, state.orders, state.me, state.places, state.hidden, state.account, state.place] = await Promise.all([
-  store.get("meters", []), store.get("orders", []), store.get("me", {}), store.get("places", []), store.get("hidden", []), store.get("account", {}), store.get("place", ""),
+[state.meters, state.orders, state.me, state.places, state.hidden, state.account, state.place, state.invite] = await Promise.all([
+  store.get("meters", []), store.get("orders", []), store.get("me", {}), store.get("places", []), store.get("hidden", []), store.get("account", {}), store.get("place", ""), store.get("invite", ""),
 ]);
 onBack(() => {
   if (state.stack.length > 1) back();

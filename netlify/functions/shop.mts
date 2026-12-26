@@ -2,6 +2,7 @@ import type { Config, Context } from "@netlify/functions";
 import { accountsEnabled } from "../lib/account.mts";
 import { emailReady } from "../lib/email.mts";
 import { json } from "../lib/http.mts";
+import { invitesEnabled, MIN_FRIEND_NAIRA, SAVING_NAIRA } from "../lib/invites.mts";
 import { discosOnSale, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, discoEnabled, discoFee, discoMissing } from "../lib/disco.mts";
 import { billFees, billsOnSale } from "../lib/bills.mts";
 import { topupProvider, TOPUP_AMOUNTS } from "../lib/payments.mts";
@@ -34,6 +35,8 @@ export default async (_req: Request, context: Context) => {
     bills: billsOnSale(),
     // Optional accounts. The app offers none while this is false.
     accounts: accountsEnabled(),
+    // Refer & Earn: what each person gets off, and the smallest first purchase. null while it is off.
+    invites: invitesEnabled() ? { savingKobo: SAVING_NAIRA * 100, minNaira: MIN_FRIEND_NAIRA } : null,
     // On test copies only: what is still to set up, and the fees that are.
     ...(onLiveSite() ? {} : { emailKeySet: emailReady(), discosMissing: discoMissing(), feesSet: { disco: discoFee(), bills: billFees() } }),
     products: products().map((p) => {

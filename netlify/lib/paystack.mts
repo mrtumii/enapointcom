@@ -18,6 +18,7 @@ export const paystackSecret = () => (isPaystackTestKey() === onLiveSite() ? "" :
 export type PaystackTx = {
   id?: number | string; status?: string; reference?: string; amount?: number; currency?: string;
   channel?: string; paid_at?: string; customer?: { email?: string };
+  authorization?: { channel?: string; signature?: string | null };
 };
 
 async function call(path: string, body?: unknown) {

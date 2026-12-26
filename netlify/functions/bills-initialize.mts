@@ -1,6 +1,7 @@
 import type { Config } from "@netlify/functions";
 import { nigerianPhone, payFields, quoteBill, titleOf } from "../lib/bills.mts";
 import { canSupply, openSupplied } from "../lib/disco.mts";
+import { withSaving } from "../lib/invites.mts";
 import { fail, isEmail, readBody, text } from "../lib/http.mts";
 
 // Opens the Paystack page for airtime, data, TV, internet or an exam PIN. Everything is checked again
@@ -16,13 +17,14 @@ export default async (req: Request) => {
   if (Number(body?.totalKobo) !== q.totalKobo) return fail("The price has changed since you looked. We haven't taken a payment. Go back and check it again.", 409);
   if (!(await canSupply(q.kobo / 100))) return fail("We can't supply this right now, so we haven't taken a payment. Please try again later.", 503);
 
-  return openSupplied(req, {
+  return withSaving(req, body, { kind: q.service.kind, number: q.account, email, phone, kobo: q.kobo, feeKobo: q.feeKobo }, (saving) => openSupplied(req, {
+    saving,
     purpose: "bill", email, phone, meterNumber: "", kobo: q.kobo, feeKobo: q.feeKobo, productName: titleOf(q.service),
     supply: {
       id: q.service.id, name: titleOf(q.service), kind: q.service.kind, account: q.account, holder: q.holder, plan: q.planName || undefined, needsPin: Boolean(q.service.pin),
       fields: payFields(q.service, { account: q.account, phone, plan: q.plan, kobo: q.kobo, renew: q.renew }),
     },
-  });
+  }));
 };
 
 export const config: Config = {

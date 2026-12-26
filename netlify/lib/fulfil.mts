@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { db } from "./http.mts";
 import { logEvent, settle, type OrderRow, type TokenRow } from "./payments.mts";
 import { findProduct } from "./shop.mts";
@@ -102,11 +103,13 @@ export async function fulfilPaystack(order: OrderRow, tx: PaystackTx, via: strin
     // Money arrived for an order we had closed: keep it visible so staff can deliver or return it.
     await logEvent(order, "paystack", "paid-after-close", { id: tx.id, status: order.status });
   }
+  // Paystack gives every card the same signature each time. A fingerprint of it shows when two people paid with one card.
+  const card = tx.authorization?.channel === "card" && tx.authorization.signature ? createHash("sha256").update(tx.authorization.signature).digest("hex") : undefined;
   const saved = (order.metadata?.customer ?? {}) as { name?: string; shipping?: Customer["shipping"] };
   return complete(order, {
     provider: "paystack", via, paymentRef: String(tx.id), amountMinor: Number(tx.amount), currency,
     who: { name: saved.name ?? "", email: order.email, phone: order.phone, shipping: saved.shipping ?? null },
-    details: { paystack: { id: tx.id, channel: tx.channel, paidAt: tx.paid_at, via } }, log: { via, id: tx.id, channel: tx.channel },
+    details: { paystack: { id: tx.id, channel: tx.channel, paidAt: tx.paid_at, via, card } }, log: { via, id: tx.id, channel: tx.channel },
   });
 }
 
