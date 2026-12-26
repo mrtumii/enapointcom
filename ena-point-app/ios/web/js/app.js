@@ -632,10 +632,10 @@ async function putOrders(list) {
   await saveOrders();
 }
 /** Takes what is in the account off this phone, and whose phone it was. Anything the account doesn't hold stays. */
-async function dropAccount() {
+async function dropAccount(reached = true) {
   const { email, base } = state.account, held = { ...NOTHING, ...base };
   clearTimeout(sending);
-  Object.assign(state, { account: {}, me: {}, buy: { amount: state.buy.amount }, bill: {}, orders: state.orders.filter((o) => !o.account && (!email || o.email !== email)) }); // also one that isn't paid yet
+  Object.assign(state, { account: {}, me: {}, buy: { amount: state.buy.amount }, bill: {}, orders: state.orders.filter((o) => !o.account && !(reached && email && o.email === email)) }); // also one that isn't paid yet, unless the account couldn't be reached to give it back
   await Promise.all([putSaved(mergeSaved(held, savedHere(), NOTHING)), saveOrders(), store.set("account", {}), store.set("me", {})]);
   pin("");
 }
@@ -767,17 +767,18 @@ const ACTIONS = {
     if (!button.dataset.sure) { button.dataset.sure = "1"; button.textContent = "Tap again. Your meters and orders leave this phone and stay in your account"; return; }
     button.disabled = true;
     const { key } = state.account;
+    let reached = true;
     try {
       await syncing;
       // Nothing may be lost. If the account can't be reached for another reason than the internet, what it doesn't hold stays on the phone.
-      if (signedIn()) await sync(key).catch((e) => { if (!e.status || e.status === 401) throw e; });
+      if (signedIn()) await sync(key).catch((e) => { if (!e.status || e.status === 401) throw e; reached = false; });
       await api("/api/account/signout", {}, key);
     } catch (e) {
       if (e.status !== 401) { button.disabled = false; return fail(view, e.message); }
       await lapse();
     }
     if (!signedIn()) return go("done", { title: "You're signed out", text: "This phone was already signed out of your account, so its meters and orders are still here. To remove them, open Help and tap Clear everything saved on this phone." });
-    await dropAccount();
+    await dropAccount(reached);
     tab("help");
   },
   others: async (_, button) => {
@@ -881,7 +882,7 @@ const FORMS = {
     const same = samePage();
     await syncAccount(); // without internet they are still signed in, and this happens later
     for (const k of used) if (state.hidden.includes(k)) await hidePlace(k, false); // in use on this phone, whatever another one hid
-    if (!same()) return; // they are already doing something else
+    if (!same()) return void setTimeout(redrawIfFree); // they are already doing something else
     state.tab = state.orders.length ? "orders" : "help";
     state.stack = [{ name: state.tab }, ...(state.orders.length ? [] : [{ name: "account" }])];
     draw(true);

@@ -908,9 +908,16 @@ test("with accounts switched off again, someone signed in can still sign out", o
   await signIn(page, "stuck@example.com");
   await page.getByText("stuck@example.com").waitFor();
   shopIs(on);
+  await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
+  await addMeter(page, "4512889023", "Home");
+  await page.tap1("Continue");
+  await page.getByRole("button", { name: "Pay ₦5,000" }).click();
+  await page.getByText("Waiting for your payment").waitFor();
+  await help(page); await page.tap1("Your account");
   await page.tap1("Sign out"); await page.tap1(/Tap again/);
   await page.getByText("Common questions").waitFor();
-  assert.doesNotMatch(await page.evaluate(() => JSON.stringify(localStorage)), /stuck@example/);
+  assert.equal(await page.evaluate(() => localStorage.getItem("account")), "{}");
+  assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem("orders"))).length, 1); // the account couldn't take it, so the phone keeps it
 });
 
 test("with accounts off the app never mentions signing in", opts, async () => {
