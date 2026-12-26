@@ -1,0 +1,45 @@
+name: tests
+# The checks shared by pull requests (check.yml) and main (after-merge.yml).
+on:
+  workflow_call:
+permissions: { contents: read }
+
+jobs:
+  website:
+    name: Website and payments
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22', cache: npm }
+      - name: No secret in the code
+        run: bash scripts/secrets.sh
+      - run: npm ci
+      - name: Types
+        run: npm run types
+      - name: Can Netlify package it?
+        run: npm run package-check
+      - name: Tests
+        run: npm test
+
+  screens:
+    name: App screens, in a phone browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22', cache: npm }
+      - run: npm ci && npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: npm test
+        working-directory: ena-point-app/ios
+
+  meter-service:
+    name: Meter service
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: services/ena-meter-backend } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22', cache: npm, cache-dependency-path: services/ena-meter-backend/package-lock.json }
+      - run: npm ci
+      - run: npm test
