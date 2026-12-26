@@ -14,9 +14,9 @@ export class ApiError extends Error {
 }
 
 /** Calls the Enapoint website's API. Throws ApiError with a message that can be shown as it is. */
-export async function api(path, body) {
+export async function api(path, body, key) {
   const method = body ? "POST" : "GET";
-  const headers = { accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) };
+  const headers = { accept: "application/json", ...(body ? { "content-type": "application/json" } : {}), ...(key ? { authorization: `Bearer ${key}` } : {}) };
   let status, data;
   try {
     const http = plugin("CapacitorHttp");

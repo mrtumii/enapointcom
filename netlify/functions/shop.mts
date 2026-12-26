@@ -1,4 +1,6 @@
 import type { Config, Context } from "@netlify/functions";
+import { accountsEnabled } from "../lib/account.mts";
+import { emailReady } from "../lib/email.mts";
 import { json } from "../lib/http.mts";
 import { discosOnSale, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, discoEnabled, discoFee, discoMissing } from "../lib/disco.mts";
 import { billFees, billsOnSale } from "../lib/bills.mts";
@@ -30,8 +32,10 @@ export default async (_req: Request, context: Context) => {
     discos: discoEnabled() ? { feeKobo: discoFee()! * 100, minNaira: MIN_DISCO_NAIRA, maxNaira: MAX_DISCO_NAIRA, list: discosOnSale() } : null,
     // Airtime, data, TV, internet and exam PINs. null until the owner sets a fee for at least one.
     bills: billsOnSale(),
+    // Optional accounts. The app offers none while this is false.
+    accounts: accountsEnabled(),
     // On test copies only: what is still to set up, and the fees that are.
-    ...(onLiveSite() ? {} : { discosMissing: discoMissing(), feesSet: { disco: discoFee(), bills: billFees() } }),
+    ...(onLiveSite() ? {} : { emailKeySet: emailReady(), discosMissing: discoMissing(), feesSet: { disco: discoFee(), bills: billFees() } }),
     products: products().map((p) => {
       const { sku: _sku, ...shown } = p;
       return {

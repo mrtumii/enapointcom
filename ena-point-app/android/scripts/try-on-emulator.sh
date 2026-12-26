@@ -61,8 +61,8 @@ open_now() { adb shell dumpsys activity activities | grep -E "(top|m)?ResumedAct
 step "Installing"
 adb install -r "$APK" > /dev/null || stop "The app could not be installed"
 adb shell am start -W -n "$APP/.MainActivity" | grep TotalTime
-see "Lithium Battery|How much power|reach Enapoint" || stop "The first screen is missing"
-grep -qi "reach Enapoint" "$OUT/screen.xml" && stop "The app could not reach www.enapoint.com"
+# A phone that has just started may not be online yet. The app then says so and tries again by itself, so only what it ends up showing counts.
+see "Lithium Battery|How much power" || { grep -qi "reach Enapoint" "$OUT/screen.xml" && stop "The app could not reach www.enapoint.com"; stop "The first screen is missing"; }
 shot 1-shop
 tap Help; see "Write to us" || stop "The Help tab did not open"; shot 2-help
 tap "Write to us We reply by email within one working day"; see "Your name" || stop "The message form did not open"

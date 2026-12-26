@@ -1,12 +1,12 @@
 import { PHONE, SITE, ApiError, api, clearReminders, closePage, isNative, onBack, onKeyboard, onResume, openPage, payUrl, setReminder, shareText, store } from "./native.js";
 import { SELLS_UNITS } from "./version.js";
-import { LOW_KWH, ago, amountOf, cleanMeter, esc, groupMeter, kwh, money, networkOf, orderState, phoneNumber, placeKey, places as placesOf, planLength, recents, sales, validEmail, validMeter, withCommas } from "./logic.js";
+import { LOW_KWH, ago, amountOf, cleanMeter, esc, groupMeter, kwh, merge, money, networkOf, orderState, phoneNumber, placeKey, places as placesOf, planLength, recents, sales, validEmail, validMeter, withCommas } from "./logic.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
 
 const state = {
-  shop: null, shopError: "", live: {}, meters: [], places: [], hidden: [], place: "", orders: [], me: {},
+  shop: null, shopError: "", live: {}, meters: [], places: [], hidden: [], place: "", orders: [], me: {}, account: {},
   tab: "power", stack: [{ name: "power" }], buy: { amount: 5000 }, bill: {}, asking: false, busy: 0, polling: 0,
 };
 const now = () => state.stack[state.stack.length - 1];
@@ -37,6 +37,7 @@ const ICONS = {
   down: '<path d="m6 9.5 6 6 6-6"/>',
   copy: '<path d="M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4"/>',
   share: '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12v8h14v-8"/>',
+  person: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6"/>',
   shield: '<path d="M12 3 5 5.5v6c0 4.5 3 7.7 7 9.5 4-1.8 7-5 7-9.5v-6zM8.8 12l2.3 2.3 4.2-4.6"/>',
 };
 const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -80,7 +81,7 @@ async function busy(form, label, work) {
 
 /** Shows fresh data, but never over a form somebody is filling in or waiting for. */
 function redrawIfFree() {
-  if (!state.busy && document.activeElement?.name !== "amount" && ["power", "meter", "order", "shop"].includes(now().name)) draw();
+  if (!state.busy && document.activeElement?.name !== "amount" && ["power", "meter", "order", "orders", "shop"].includes(now().name)) draw();
 }
 /** Whether the page is still as it was when a question was sent. Going away and back, or choosing something else, draws it again. */
 function samePage() { const top = view.firstElementChild; return () => top.isConnected; }
@@ -111,20 +112,35 @@ function draw(moved) {
 }
 
 /* ---------------------------------------------------------------- data */
-async function loadShop() {
+let opened = "", waits = [], again = 0;
+async function loadShop(first = true) {
+  clearTimeout(again);
+  if (first) waits = [3, 6, 12, 24, 48]; // seconds
   try {
     state.shop = await api("/api/shop");
     state.shopError = "";
-  } catch (e) { state.shopError = e.message; }
+  } catch (e) {
+    state.shopError = e.message;
+    // No internet yet, as when a phone has just been switched on: look again without being asked.
+    if (e.status === 0 && waits.length) again = setTimeout(async () => { await loadShop(false); if (!state.shopError) shopArrived(); }, waits.shift() * 1000);
+  }
   const box = $("#notice");
   box.hidden = !state.shopError;
   box.innerHTML = state.shopError ? `<span>${esc(state.shopError)}</span><button data-act="retry">Try again</button>` : "";
+}
+/** The shop came in after the first try: show it, on the page the app would have opened on if nobody has moved. */
+function shopArrived() {
+  state.live = {};
+  const home = homeTab();
+  if (state.stack.length === 1 && state.tab === opened && home !== opened) { opened = home; tab(home); } else redrawIfFree();
+  syncAccount();
 }
 async function loadLive(number) {
   try { state.live[number] = { ...(await api(`/api/meters/${encodeURIComponent(number)}/live`)).live, at: Date.now() }; }
   catch (e) { state.live[number] = { error: e.message, status: e.status, at: Date.now() }; }
 }
-const saveMeters = () => store.set("meters", state.meters);
+const saveMeters = () => { changed(); return store.set("meters", state.meters); };
+const savePlaces = () => { changed(); return store.set("places", state.places); };
 const saveOrders = () => store.set("orders", state.orders.slice(0, 200));
 async function rememberMe(form) {
   for (const k of ["name", "email", "phone"]) if (form[k]) state.me[k] = form[k].trim();
@@ -157,7 +173,7 @@ function power() {
   if (s.any) return home(s);
   return `${head("Meters")}
     ${state.meters.map(meterCard).join("")}
-    ${state.meters.length ? "" : `<section class="empty">${METER}<h2>See what's left before it runs out</h2><p>Add your ENA meter to see its balance here. No account and no password.</p></section>`}
+    ${state.meters.length ? "" : `<section class="empty">${METER}<h2>See what's left before it runs out</h2><p>Add your ENA meter to see its balance here. No account needed.</p></section>`}
     <button class="btn${state.meters.length ? " ghost" : ""}" data-act="add">Add a meter</button>
     <div class="list">${link("register", "Register a new ENA meter", "For a meter that has just been installed", "plus")}</div>`;
 }
@@ -171,9 +187,12 @@ const KINDS = {
 const places = () => placesOf(state, onSale());
 const currentPlace = () => { const all = places(); return all.find((p) => p.key === state.place) ?? all[0]; };
 /** Sets the home page to a meter, even one that was removed from the list. */
-function choosePlace(key) { state.place = key; hidePlace(key, false); }
+function choosePlace(key) { pin(key); hidePlace(key, false); }
+/** The meter this phone is set to stays the same after a restart, and when the account brings others. */
+function pin(key = currentPlace()?.key ?? "") { if (state.place !== key) { state.place = key; store.set("place", key); } }
 function hidePlace(key, hide = true) {
   state.hidden = state.hidden.filter((k) => k !== key).concat(hide ? key : []);
+  changed();
   return store.set("hidden", state.hidden);
 }
 /** Puts a meter first, so the app opens on it next time. */
@@ -181,7 +200,7 @@ async function usedPlace({ disco, type, meterNumber: number, label }) {
   const place = { disco, type, number, label }, key = placeKey(place);
   choosePlace(key);
   state.places = [place, ...state.places.filter((p) => placeKey(p) !== key)].slice(0, 20);
-  await store.set("places", state.places);
+  await savePlaces();
 }
 const placeRow = (p) => who(p.supplier, p.label || p.supplier, `${p.label ? `${p.supplier}, ` : ""}meter ending ${p.number.slice(-4)}`);
 
@@ -200,7 +219,7 @@ function home(s) {
 }
 function amountForm(s) {
   const p = currentPlace(), text = withCommas(state.buy.amount || "");
-  return `<form data-form="amount" class="need" novalidate><h1 class="big">How much power do you need?</h1>
+  return `<form data-form="amount" class="need" novalidate><input type="hidden" name="place" value="${esc(p?.key)}"><h1 class="big">How much power do you need?</h1>
     <button type="button" class="who" data-act="${p ? "places" : "newplace"}">${p ? placeRow(p) : `<i class="badge">${icon("plus")}</i><span><b>Add your meter</b><small>${s.discos ? "Prepaid or postpaid" : "An ENA prepaid meter"}</small></span>`}${icon(p ? "down" : "next")}</button>
     <label class="amount${text.length > 6 ? " long" : ""}"><span aria-hidden="true">₦</span><input name="amount" aria-label="Amount in naira" inputmode="numeric" autocomplete="off" maxlength="11" placeholder="0" value="${text}"${s.anyAmount ? "" : " readonly"}></label>
     <div class="presets" role="group" aria-label="Quick amounts">${(state.shop?.topups?.amounts ?? []).map((n) => `<button type="button" data-act="amount:${n}" aria-pressed="${n === state.buy.amount}" aria-label="₦${withCommas(n)}">${withCommas(n)}</button>`).join("")}</div>
@@ -355,7 +374,7 @@ function add() {
   return `${head("Add a meter", true)}<form data-form="add" novalidate>
     ${field("number", "Meter number", 'inputmode="numeric" autocomplete="off" maxlength="25" placeholder="4512 8890 231"')}
     ${field("label", "Name it (optional)", 'maxlength="30" placeholder="Home, shop, Mum\'s house"')}
-    ${errorBox}<button class="btn" type="submit">Add meter</button><p class="fine">Saved on this phone only.</p></form>`;
+    ${errorBox}<button class="btn" type="submit">Add meter</button><p class="fine">${signedIn() ? "Saved on this phone and in your account." : "Saved on this phone only."}</p></form>`;
 }
 
 function meter({ number }) {
@@ -369,7 +388,7 @@ function meter({ number }) {
     <button class="btn ghost" data-act="refresh:${esc(number)}">Read the meter again</button>
     <label class="switch"><span><b>Weekly reminder</b><small>A nudge from this phone to check the balance</small></span><input type="checkbox" role="switch" data-remind="${esc(number)}"${m.remind ? " checked" : ""}></label>${errorBox}
     ${live?.status === 404 ? `<div class="list">${link("register", "Register this meter", "So we can connect it to our network")}</div>` : ""}
-    <button class="plain" data-act="forget:${esc(number)}">Remove this meter from the phone</button>`;
+    <button class="plain" data-act="forget:${esc(number)}">Remove this meter${signedIn() ? "" : " from the phone"}</button>`;
 }
 
 function register() {
@@ -456,13 +475,14 @@ function productPage({ id }) {
 function orders() {
   return `${head("Orders")}${state.orders.length ? `<div class="list tall">${state.orders.map((o) =>
     `<button class="item" data-act="order:${esc(o.ref)}"><span><b>${esc(o.title)}</b><small>${o.to ? `${esc(o.to)} · ` : ""}${money(o.amount, o.currency)} · ${esc(new Date(o.at).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }))}</small></span><em class="${o.tone}">${esc(o.label)}</em></button>`).join("")}</div>`
-    : `<section class="empty"><i class="sign">${icon("orders")}</i><h2>No orders yet</h2><p>Every payment you start in this app is kept here with its order number, even if the connection drops.</p></section>${unitsOn() ? '<button class="btn" data-act="tab:power">Buy electricity or pay a bill</button>' : ""}`}`;
+    : `<section class="empty"><i class="sign">${icon("orders")}</i><h2>No orders yet</h2><p>Every payment you start in this app is kept here with its order number, even if the connection drops.</p></section>${unitsOn() ? '<button class="btn" data-act="tab:power">Buy electricity or pay a bill</button>' : ""}`}
+    ${offerAccount("Find orders from another phone", "Sign in with the email on your receipts")}`;
 }
 
 function order({ ref }) {
   const o = state.orders.find((x) => x.ref === ref);
   if (!o) return orders();
-  const again = recents([{ ...o, paid: true }], onSale()).length > 0;
+  const again = recents([{ ...o, paid: true, elsewhere: false }], onSale()).length > 0;
   const token = o.token ? `<div class="token"><p aria-label="Token">${esc(groupMeter(o.token))}</p><small>${esc(o.text)}</small></div>` : "";
   const share = `<button class="btn ghost" data-act="share:${esc(ref)}">${icon("share")}Share</button>`;
   return `${backBar}<section class="status ${o.tone}"><p class="tag">${icon(o.tone)}${esc(o.token ? "Paid and delivered" : o.label)}</p><h1 class="big">${esc(o.heading)}</h1>${o.token ? "" : `<p>${esc(o.text)}</p>`}${o.poll ? spin("Checking…") : ""}</section>
@@ -470,7 +490,9 @@ function order({ ref }) {
     ${(o.pins ?? []).map((p, i) => `<div class="token"><p aria-label="PIN">${esc(p.pin)}</p>${p.serial ? `<small>Serial number ${esc(p.serial)}${p.expires ? `. Use before ${esc(p.expires)}` : ""}</small>` : ""}</div><button class="btn" data-act="copy:${esc(ref)}:${i}">Copy the PIN</button>`).join("")}
     ${o.canPay && o.url ? `<button class="btn" data-act="payagain:${esc(ref)}">Open the payment page</button>` : ""}
     <dl class="sheet">${o.units ? row("Units", `${o.units} kWh`) : ""}${row("For", o.title)}${o.plan ? row("Plan", o.plan) : ""}${o.to ? row("Number", o.to) : ""}${o.meter ? row("Meter", groupMeter(o.meter)) : ""}${row(o.paid ? "Paid" : "Amount", money(o.amount, o.currency))}${row("Order number", o.ref)}</dl>
+    ${o.elsewhere ? '<p class="fine">This order came from your account, because it was paid for with your email.</p>' : ""}
     <div class="list">${link(`helpfor:${esc(ref)}`, "Get help with this order", "", "help")}</div>
+    ${o.paid && o.tone === "ok" ? offerAccount("Keep this on any phone", "Sign in with an email code. It's optional") : ""}
     ${again && o.paid ? `<button class="btn ghost" data-act="again:${esc(ref)}">Buy again</button>` : ""}
     ${token ? "" : share}`;
 }
@@ -527,11 +549,12 @@ function help() {
   return `${head("Help")}<div class="list">${link("write:support", "Write to us", "We reply by email within one working day", "help")}
     <a class="item" href="tel:+2348179189600"><i class="sign">${icon("call")}</i><span><b>Call Enapoint</b><small>+234 817 918 9600</small></span>${icon("next")}</a>
     <a class="item" href="mailto:info@enapoint.com"><i class="sign">${icon("mail")}</i><span><b>Email</b><small>info@enapoint.com</small></span>${icon("next")}</a></div>
+    ${signedIn() ? `<h2>Your account</h2><div class="list">${link("account", "Your account", state.account.email, "person")}</div>` : offerAccount("Sign in or make an account", "Optional. See your meters and orders on any phone", "<h2>Your account</h2>")}
     <h2>Common questions</h2><div class="list">
     <details><summary>I paid and nothing happened</summary><p>Open Orders and tap the payment. If it says Waiting, your payment is safe and you don't need to pay again. Tap Get help and we'll trace it with the order number.</p></details>
     <details><summary>Which meters work here?</summary><p>${unitsOn() ? "ENA prepaid meters that are connected to our network." : "You can save and check ENA prepaid meters that are connected to our network. Electricity isn't on sale in the app right now."}${onSale().discos ? " You can also buy tokens for the electricity companies listed when you buy." : unitsOn() ? " This app can't sell tokens for other companies' meters." : ""}</p></details>
     ${onSale().bills ? "<details><summary>I sent airtime or data to the wrong number</summary><p>Airtime, data and PINs can't be taken back once they are sent, so check the number on the last page before you pay.</p></details>" : ""}
-    <details><summary>Do I need an account?</summary><p>No. Your meters, details and orders are kept on this phone only.</p></details>
+    <details><summary>Do I need an account?</summary><p>No. ${state.shop?.accounts ? "You can buy everything without one. An account only keeps your meters and past orders, so you can see them on another phone." : "Your meters, details and orders are kept on this phone only."}</p></details>
     ${onSale().bills || onSale().discos ? "<details><summary>What if my token or bill never comes?</summary><p>We ask the supplier first. If nothing was sold, our team approves a refund of the full amount to the way you paid. After that it can take up to 10 working days to show in your account.</p></details>" : ""}
     <details><summary>Can I get a refund on a product I ordered?</summary><p>No refunds, but faulty, damaged or wrong items are replaced.</p></details></div>
     <h2>Your data</h2><div class="list">${link("open:/privacy", "Privacy policy", "", "lock")}${link("open:/shop/terms", "Delivery and returns", "", "truck")}${link("write:delete", "Ask us to delete my data", "For details we hold about you", "bin")}</div>
@@ -556,7 +579,123 @@ function helpfor({ ref }) {
     ${errorBox}<button class="btn" type="submit">Send</button></form>`;
 }
 
-const PAGES = { power, places: placesPage, buy, review, bill, plans, billreview, add, meter, register, done, shop, product: productPage, orders, order, help, write, helpfor };
+/* ---------------------------------------------------------------- the account: optional, and never asked for before a payment */
+const signedIn = () => Boolean(state.account.key);
+const offerAccount = (label, sub, title = "") => (state.shop?.accounts && !signedIn() ? `${title}<div class="list">${link("signin", label, sub, "person")}</div>` : "");
+
+function signin({ leaving, email }) {
+  return leaving ? `${head("Delete your account", true)}<form data-form="askcode" novalidate>
+    <p>This deletes your account and the meters saved in it, and signs out every phone. We keep payment records, because the law asks us to. Orders already on this phone stay on it.</p>
+    <p>To make sure it's you, we email a code to <b>${esc(state.account.email)}</b>.</p>
+    <input type="hidden" name="email" value="${esc(state.account.email)}">${errorBox}<button class="btn" type="submit">Email me a code</button></form>`
+    : `${head("Your email", true)}<form data-form="askcode" novalidate><p>We email you a 6-digit code. There is no password, and you can keep buying without an account.</p>
+    ${field("email", "Email", 'type="email" autocomplete="email" autocapitalize="off"', email ?? state.account.email ?? state.me.email)}
+    ${errorBox}<button class="btn" type="submit">Email me a code</button><p class="fine">Use the email on your receipts, and the orders you paid for with it will show here.</p></form>`;
+}
+function code({ email, leaving, note }) {
+  return `${head("Enter the code", true)}<form data-form="code" novalidate><p>${note ? `${esc(note)} It went to` : "We sent it to"} <b>${esc(email)}</b>. It works for 10 minutes. If you don't see it, look in your spam folder.</p>
+    ${field("code", "6-digit code", 'class="number" inputmode="numeric" autocomplete="one-time-code" maxlength="9"')}
+    ${errorBox}<button class="btn" type="submit">${leaving ? "Delete my account" : "Sign in"}</button>
+    <button type="button" class="plain" data-act="back">Send another code</button></form>`;
+}
+function account() {
+  if (!signedIn()) return help();
+  return `${head("Your account", true)}<dl class="sheet">${row("Email", state.account.email)}</dl>
+    <p>Your meters are saved in your account. So is every order you pay for with this email. Sign in on another phone to see them there.</p>${errorBox}
+    <button class="btn ghost" data-act="signout">Sign out</button>
+    <button class="plain" data-act="others">Sign out my other phones</button>
+    <button class="plain" data-act="leave">Delete my account</button>`;
+}
+
+/** Sends changed meters to the account a moment later. */
+let changes = 0, sending = 0;
+function changed() {
+  if (!signedIn()) return;
+  changes++;
+  clearTimeout(sending);
+  sending = setTimeout(syncAccount, 1500);
+}
+const savedHere = () => ({ meters: state.meters.map(({ number, label }) => ({ number, label })), places: state.places.map(({ disco, type, number, label }) => ({ disco: disco || "", type: type || "prepaid", number, label: label || "" })), hidden: state.hidden });
+const mergeSaved = (base, here, there) => ({
+  meters: merge(base.meters, here.meters, there.meters, (m) => m.number),
+  places: merge(base.places, here.places, there.places, placeKey).slice(0, 20),
+  hidden: merge(base.hidden, here.hidden, there.hidden).slice(-100),
+});
+const NOTHING = { meters: [], places: [], hidden: [] };
+/** The same meters, in whatever order: each phone keeps its own order. */
+const alike = (a, b) => { const flat = (s) => JSON.stringify([s.meters, s.places, s.hidden].map((l) => l.map((x) => JSON.stringify(typeof x === "string" ? x : [x.disco, x.type, x.number, x.label])).sort())); return flat(a) === flat(b); };
+/** Puts these meters on the phone. A meter already here keeps its reminder. */
+function putSaved({ meters, places, hidden }) {
+  pin(); // the home page stays on the meter it shows
+  const mine = new Map(state.meters.map((m) => [m.number, m]));
+  let id = Math.max(0, ...state.meters.map((m) => m.id));
+  const gone = state.meters.filter((m) => m.remind && !meters.some((x) => x.number === m.number));
+  state.meters = meters.map((m) => Object.assign(mine.get(m.number) ?? { id: ++id }, m));
+  Object.assign(state, { places, hidden });
+  return Promise.all([clearReminders(gone.map((m) => m.id)), store.set("meters", state.meters), store.set("places", places), store.set("hidden", hidden)]);
+}
+async function putOrders(list) {
+  for (const r of list) {
+    const ref = r.order.reference;
+    let o = state.orders.find((x) => x.ref === ref);
+    if (!o) state.orders.push(o = { ref, title: r.title, plan: r.plan, to: r.to, meter: r.order.meterNumber, again: r.again, elsewhere: true, at: Date.parse(r.order.createdAt) || Date.now() });
+    o.account = true;
+    setOrder(o, r);
+  }
+  state.orders.sort((a, b) => b.at - a.at);
+  await saveOrders();
+}
+/** Takes what is in the account off this phone, and whose phone it was. Anything the account doesn't hold stays. */
+async function dropAccount(reached = true) {
+  const { email, base } = state.account, held = { ...NOTHING, ...base };
+  clearTimeout(sending);
+  Object.assign(state, { account: {}, me: {}, buy: { amount: state.buy.amount }, bill: {}, orders: state.orders.filter((o) => !o.account && !(reached && email && o.email === email)) }); // also one that isn't paid yet, unless the account couldn't be reached to give it back
+  await Promise.all([putSaved(mergeSaved(held, savedHere(), NOTHING)), saveOrders(), store.set("account", {}), store.set("me", {})]);
+  pin("");
+}
+/** The account was deleted or this phone was signed out. Its email and meters are noted, so signing in as somebody else can take them away. */
+async function lapse() {
+  state.account = { email: state.account.email, id: state.account.id, base: state.account.base };
+  await store.set("account", state.account);
+}
+
+/** Brings the phone and the account together, one run at a time. */
+let syncing = null;
+function syncAccount() {
+  if (!signedIn() || !state.shop?.accounts) return;
+  return (syncing ??= (async () => {
+    const { key } = state.account;
+    try { await sync(key); } catch (e) {
+      if (e.status === 401 && state.account.key === key) { await lapse(); redrawIfFree(); }
+      else if (!(e instanceof ApiError)) console.error(e);
+    }
+  })().finally(() => { syncing = null; }));
+}
+async function sync(key) {
+  const still = () => state.account.key === key;
+  clearTimeout(sending);
+  for (let i = 0; i < 4 && still(); i++) {
+    const { id, version, saved, orders } = await api("/api/account", null, key);
+    if (!still()) return;
+    const at = changes, here = savedHere();
+    const base = state.account.id === id && state.account.base; // an account deleted and made again starts from nothing
+    const both = mergeSaved(base || NOTHING, here, saved);
+    let held = saved;
+    if (!alike(both, saved)) {
+      try { held = (await api("/api/account/saved", { version, ...both }, key)).saved; }
+      catch (e) { if (e.status === 409) continue; throw e; } // another phone saved in between: read again
+      if (!still()) return;
+    }
+    Object.assign(state.account, { id, base: held });
+    await Promise.all([putSaved(mergeSaved(here, savedHere(), both)), store.set("account", state.account), putOrders(orders)]); // with what changed while we asked
+    if (!still()) return;
+    redrawIfFree();
+    if (at !== changes) sending = setTimeout(syncAccount, 1500);
+    return;
+  }
+}
+
+const PAGES = { signin, code, account, power, places: placesPage, buy, review, bill, plans, billreview, add, meter, register, done, shop, product: productPage, orders, order, help, write, helpfor };
 const AFTER = {
   power: () => readMeters(state.meters.map((m) => m.number)),
   meter: ({ number }) => readMeters([number]),
@@ -583,7 +722,7 @@ const ACTIONS = {
   dropplace: async (key, button) => {
     if (!button.dataset.sure) { button.dataset.sure = "1"; button.setAttribute("aria-label", button.getAttribute("aria-label").replace("Remove", "Tap again to remove")); button.textContent = "Remove?"; return; } // a double tap must not take the next one too
     state.places = state.places.filter((p) => placeKey(p) !== key);
-    await Promise.all([store.set("places", state.places), hidePlace(key)]); // hidden, or a paid order would bring it back
+    await Promise.all([savePlaces(), hidePlace(key)]); // hidden, or a paid order would bring it back
     if (places().length) draw(); else tab("power");
   },
   newplace: () => { const { amount, ...b } = state.buy; state.buy = currentPlace() ? { amount } : { amount, ...b }; go("buy"); },
@@ -596,7 +735,10 @@ const ACTIONS = {
   },
   again: (ref) => {
     const a = state.orders.find((o) => o.ref === ref).again;
-    if (a.kind === "power") { state.buy = { amount: a.amount }; choosePlace(placeKey({ ...a, number: a.meterNumber })); tab("power"); }
+    if (a.kind === "power") { state.buy = { amount: a.amount }; const key = placeKey({ ...a, number: a.meterNumber });
+      if (places().some((p) => p.key === key) || !state.orders.find((o) => o.ref === ref).elsewhere) { choosePlace(key); tab("power"); }
+      else { Object.assign(state.buy, { disco: a.disco ?? "", type: a.type, meterNumber: a.meterNumber }); go("buy"); } // not a meter of this phone: they check it first
+    }
     else { state.bill = { kind: a.kind, service: a.service, account: a.account, amount: a.amount, last: a.plan }; go("bill", { kind: a.kind }); }
   },
   only: (g) => { if (state.asking) return; now().only = g; const y = scrollY; draw(); scrollTo(0, y); },
@@ -620,7 +762,7 @@ const ACTIONS = {
   meter: (n) => { if (now().name !== "meter") go("meter", { number: n }); },
   refresh: async (n) => { delete state.live[n]; draw(); },
   register: () => go("register", { number: now().number }),
-  retry: async () => { await loadShop(); state.live = {}; redrawIfFree(); },
+  retry: async () => { await loadShop(); if (state.shopError) redrawIfFree(); else shopArrived(); },
   product: (id) => go("product", { id }),
   size: (id) => { state.pick = id; if (now().name === "product") now().id = id; draw(); },
   quote: () => go("write", { kind: "sales", about: product(now().id).name }),
@@ -632,19 +774,48 @@ const ACTIONS = {
   },
   helpfor: (ref) => go("helpfor", { ref }),
   write: (kind) => go("write", { kind }),
+  signin: () => go("signin"),
+  leave: () => go("signin", { leaving: true }),
+  account: () => go("account"),
+  signout: async (_, button) => {
+    if (!button.dataset.sure) { button.dataset.sure = "1"; button.textContent = "Tap again. Your meters and orders leave this phone and stay in your account"; return; }
+    button.disabled = true;
+    const { key } = state.account;
+    let reached = true;
+    try {
+      await syncing;
+      // Nothing may be lost. If the account can't be reached for another reason than the internet, what it doesn't hold stays on the phone.
+      if (signedIn()) await sync(key).catch((e) => { if (!e.status || e.status === 401) throw e; reached = false; });
+      await api("/api/account/signout", {}, key);
+    } catch (e) {
+      if (e.status !== 401) { button.disabled = false; return fail(view, e.message); }
+      await lapse();
+    }
+    if (!signedIn()) return go("done", { title: "You're signed out", text: "This phone was already signed out of your account, so its meters and orders are still here. To remove them, open Help and tap Clear everything saved on this phone." });
+    await dropAccount(reached);
+    tab("help");
+  },
+  others: async (_, button) => {
+    button.disabled = true;
+    try { await api("/api/account/others", {}, state.account.key); button.textContent = "Your other phones are signed out"; }
+    catch (e) { button.disabled = false; fail(view, e.message); }
+  },
   open: (path) => openPage(SITE + path),
-  forget: async (n) => {
+  forget: async (n, button) => {
+    if (signedIn() && !button.dataset.sure) { button.dataset.sure = "1"; button.textContent = "Tap again to remove it from your account and other phones"; return; }
     const m = state.meters.find((x) => x.number === n);
     if (m?.remind) await clearReminders([m.id]);
     state.meters = state.meters.filter((x) => x.number !== n);
     state.places = state.places.filter((x) => x.disco || x.number !== n);
-    await Promise.all([saveMeters(), store.set("places", state.places), hidePlace(placeKey({ number: n }))]); tab("power");
+    await Promise.all([saveMeters(), savePlaces(), hidePlace(placeKey({ number: n }))]); tab("power");
   },
   wipe: (_, button) => {
     if (!button.dataset.sure) { button.dataset.sure = "1"; button.textContent = "Tap again to clear meters, orders and details"; return; }
     clearReminders(state.meters.filter((m) => m.remind).map((m) => m.id));
+    if (signedIn()) api("/api/account/signout", {}, state.account.key).catch(() => {});
+    clearTimeout(sending);
     store.clear();
-    Object.assign(state, { meters: [], places: [], hidden: [], place: "", orders: [], me: {}, live: {}, buy: { amount: 5000 }, bill: {} });
+    Object.assign(state, { account: {}, meters: [], places: [], hidden: [], place: "", orders: [], me: {}, live: {}, buy: { amount: 5000 }, bill: {} });
     tab("power");
   },
 };
@@ -670,8 +841,9 @@ document.addEventListener("change", async (e) => {
     const m = state.meters.find((x) => x.number === el.dataset.remind);
     const ok = await setReminder(m.id, m.label || "your meter", el.checked);
     if (!ok) { el.checked = false; fail(view, `Notifications are off for ENA Point. Turn them on in the ${PHONE === "Android" ? "phone" : "iPhone"}'s Settings.`); }
+    if (ok && el.checked && !state.meters.includes(m)) return clearReminders([m.id]); // removed while the phone was asking
     m.remind = el.checked;
-    await saveMeters();
+    await store.set("meters", state.meters);
   }
 });
 document.addEventListener("input", (e) => {
@@ -693,6 +865,42 @@ document.addEventListener("input", (e) => {
 
 /* ---------------------------------------------------------------- forms */
 const FORMS = {
+  async askcode(f) {
+    const { leaving } = now(), email = f.email.trim().toLowerCase();
+    if (!validEmail(email)) throw new ApiError("Please enter a valid email address.");
+    const same = samePage();
+    let note = "";
+    try { await api("/api/account/code", { email, purpose: leaving ? "delete" : "signin" }); }
+    catch (e) { if (e.status !== 409) throw e; note = e.message; } // one is already on its way: let them type it
+    if (!same()) return;
+    now().email = email; // still there after "Send another code"
+    go("code", { email, leaving, note });
+  },
+  async code(f) {
+    const { email, leaving } = now(), code = f.code.replace(/\D/g, "");
+    if (code.length !== 6) throw new ApiError("The code has 6 digits.");
+    if (leaving) {
+      await api("/api/account/delete", { email, code });
+      clearTimeout(sending);
+      await lapse(); // somebody else signing in on this phone later must not get these meters
+      state.stack = [{ name: "help" }];
+      return go("done", { title: "Your account is deleted", text: "Every phone is signed out. Your meters and orders stay on this phone until you clear them, or someone else signs in." });
+    }
+    const { key } = await api("/api/account/signin", { email, code });
+    if (state.account.email && state.account.email !== email) await dropAccount(); // never mix two people's meters
+    const used = [...state.places, ...state.meters].map(placeKey);
+    state.account = { email, key, id: state.account.id, base: state.account.base };
+    state.me.email = email; // so the next order lands in this account
+    state.buy = { amount: state.buy.amount };
+    await Promise.all([store.set("account", state.account), store.set("me", state.me)]);
+    const same = samePage();
+    await syncAccount(); // without internet they are still signed in, and this happens later
+    for (const k of used) if (state.hidden.includes(k)) await hidePlace(k, false); // in use on this phone, whatever another one hid
+    if (!same()) return void setTimeout(redrawIfFree); // they are already doing something else
+    state.tab = state.orders.length ? "orders" : "help";
+    state.stack = [{ name: state.tab }, ...(state.orders.length ? [] : [{ name: "account" }])];
+    draw(true);
+  },
   async add(f) {
     const number = cleanMeter(f.number);
     if (!validMeter(number)) throw new ApiError("The meter number should be 6 to 20 digits.");
@@ -718,6 +926,7 @@ const FORMS = {
   async amount(f) {
     const amount = amountOf(f.amount), p = currentPlace();
     if (!amount) throw new ApiError("Choose an amount, or type one in whole naira.");
+    if (f.place !== (p?.key ?? "")) { draw(); return fail($("form", view), "Your saved meters changed on another phone. Check the meter, then continue."); }
     if (!p) return go("buy");
     const { email = "", phone = "" } = state.me;
     state.buy = { amount, disco: p.disco, type: p.type, meterNumber: p.number, label: p.label, email, phone };
@@ -741,7 +950,7 @@ const FORMS = {
     const r = b.disco ? await api("/api/disco/initialize", { ...body, disco: b.disco, type: b.type }) : await api("/api/payments/initialize", body);
     await usedPlace(b);
     const again = { kind: "power", disco: b.disco, type: b.type, meterNumber: b.meterNumber, amount: b.amount };
-    await startOrder({ again, ref: r.reference, title: b.type === "postpaid" && b.disco ? `${quote.supplier} bill` : `${quote.supplier} units`, meter: b.meterNumber, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
+    await startOrder({ again, email: b.email.toLowerCase(), ref: r.reference, title: b.type === "postpaid" && b.disco ? `${quote.supplier} bill` : `${quote.supplier} units`, meter: b.meterNumber, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
   },
   async bill(f) {
     const same = samePage(), { kind } = now(), b = state.bill;
@@ -771,7 +980,7 @@ const FORMS = {
     const { quote, bill: b } = now();
     const r = await api("/api/bills/initialize", { service: b.service, account: b.account, email: b.email, phone: b.phone, totalKobo: quote.totalKobo, ...b.choice });
     const again = { kind: b.kind, service: b.service, account: b.account, plan: b.choice.plan, amount: b.choice.amountNaira };
-    await startOrder({ again, ref: r.reference, title: quote.title, plan: quote.plan, to: quote.account, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
+    await startOrder({ again, email: b.email.toLowerCase(), ref: r.reference, title: quote.title, plan: quote.plan, to: quote.account, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
   },
   async write(f) {
     const l = LETTERS[now().kind];
@@ -794,8 +1003,8 @@ document.addEventListener("submit", (e) => {
 });
 
 /* ---------------------------------------------------------------- start */
-[state.meters, state.orders, state.me, state.places, state.hidden] = await Promise.all([
-  store.get("meters", []), store.get("orders", []), store.get("me", {}), store.get("places", []), store.get("hidden", []),
+[state.meters, state.orders, state.me, state.places, state.hidden, state.account, state.place] = await Promise.all([
+  store.get("meters", []), store.get("orders", []), store.get("me", {}), store.get("places", []), store.get("hidden", []), store.get("account", {}), store.get("place", ""),
 ]);
 onBack(() => {
   if (state.stack.length > 1) back();
@@ -804,12 +1013,13 @@ onBack(() => {
   return true;
 });
 onKeyboard((open) => document.documentElement.classList.toggle("typing", open));
-const first = homeTab();
-tab(first);
+tab(opened = homeTab());
 await loadShop();
-if (state.stack.length === 1) { if (state.tab === first) tab(homeTab()); else draw(); }
+if (state.stack.length === 1) { if (state.tab === opened) tab(homeTab()); else draw(); }
+syncAccount();
 onResume(async () => {
   await loadShop();
   redrawIfFree();
+  syncAccount();
 });
 if (isNative) document.documentElement.classList.add("native");

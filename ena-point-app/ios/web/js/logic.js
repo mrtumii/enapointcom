@@ -104,7 +104,7 @@ export function recents(orders, on, max = 4) {
   const seen = new Set();
   return orders.filter((o) => {
     const a = o.again;
-    if (!a || !o.paid || !(a.kind === "power" ? (a.disco ? on.discos?.list.some((d) => d.id === a.disco) : on.ena) : on.bills?.kinds.some((k) => k.kind === a.kind && k.services.some((s) => s.id === a.service)))) return false;
+    if (!a || !o.paid || o.elsewhere || !(a.kind === "power" ? (a.disco ? on.discos?.list.some((d) => d.id === a.disco) : on.ena) : on.bills?.kinds.some((k) => k.kind === a.kind && k.services.some((s) => s.id === a.service)))) return false;
     const key = [a.kind, a.disco ?? a.service, a.meterNumber ?? a.account].join();
     return !seen.has(key) && seen.add(key);
   }).slice(0, max);
@@ -116,10 +116,28 @@ export const amountOf = (v) => Number(String(v ?? "").replace(/\..*$/, "").repla
 export const withCommas = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
 export const placeKey = (p) => [p.disco || "ena", p.disco ? p.type || "prepaid" : "prepaid", p.number].join("|");
 
+/**
+ * One list from a phone's and the account's, given `base`: the account's list when they last agreed.
+ * What was added, renamed or removed here since then is done to the account's list as well, so two phones never undo each other.
+ */
+export function merge(base = [], here = [], there = [], keyOf = (x) => x) {
+  const map = (list) => new Map(list.map((x) => [keyOf(x), x]));
+  const [b, h, t] = [map(base), map(here), map(there)], same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  return [
+    ...here.flatMap((x) => {
+      const k = keyOf(x), theirs = t.get(k);
+      if (b.has(k) && same(b.get(k), x)) return theirs ? [theirs] : []; // untouched here: the account decides
+      return [!b.has(k) && theirs && x.label === "" ? theirs : x]; // a name given on another phone is kept
+    }),
+    ...there.filter((x) => !h.has(keyOf(x)) && !b.has(keyOf(x))),
+  ];
+}
+
+/** Orders from another phone don't count: anyone can type somebody's email when they pay, and their meter must not turn up here. */
 /** Every meter this phone knows that can be paid for now, once each: the last used first, then paid orders, then saved ENA meters. Not the ones they removed. */
 export function places({ places: used = [], orders = [], meters = [], hidden = [] }, on) {
   const seen = new Set(hidden);
-  const paid = orders.filter((o) => o.paid && o.again?.kind === "power").map(({ again: a }) => ({ disco: a.disco, type: a.type, number: a.meterNumber }));
+  const paid = orders.filter((o) => o.paid && !o.elsewhere && o.again?.kind === "power").map(({ again: a }) => ({ disco: a.disco, type: a.type, number: a.meterNumber }));
   return [...used, ...paid, ...meters].flatMap((p) => {
     const disco = p.disco || "", company = disco ? on.discos?.list.find((d) => d.id === disco) : on.ena && { name: "ENA" };
     const key = placeKey(p);
