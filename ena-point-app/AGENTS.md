@@ -87,6 +87,7 @@ ena-point-app/
   formats.md              content that worked (Growth)
   pricing.md              price drafts (Pricing)
   disco.md                selling Disco tokens: supplier, rules, switch-on
+  accounts.md             the optional account: rules, switch-on
   bills.md                airtime, data, TV, internet and exam PINs: rules, switch-on
   growth/                 store page, hooks, creator brief (Growth)
   proof/                  what was tested (Tester)

@@ -679,3 +679,144 @@ test("iPhone: the tabs stay put when the page changes height", opts, async () =>
   await page.waitForTimeout(200);
   assert.equal(await page.locator("#tabs").isVisible(), true);
 });
+
+/* ---------------------------------------------------------------- the optional account */
+const HELD = "26362054405982757802";
+const mail = () => /^\d{6}/.exec(world.emails.at(-1).subject)[0];
+const codesAgain = () => pg.query("UPDATE account_codes SET minute = -id, created_at = now() - interval '2 hours'");
+const help = (page) => page.locator("#tabs").getByRole("button", { name: "Help" }).click();
+const typeCode = async (page, email) => {
+  await page.getByLabel("Email").fill(email);
+  await page.tap1("Email me a code");
+  await page.getByLabel("6-digit code").fill(mail());
+};
+async function signIn(page, email) {
+  await codesAgain();
+  await help(page);
+  await page.tap1("Sign in or make an account");
+  await typeCode(page, email);
+  await page.locator("form").getByRole("button", { name: "Sign in" }).click();
+  await page.locator("form").waitFor({ state: "detached" });
+}
+const bought = (ref, email) => pg.query(`INSERT INTO orders (reference, email, phone, meter_number, purpose, amount_kobo, service_charge_kobo, provider, status, paid_at, metadata)
+  VALUES ($1, $2, '0803', '1111111111111', 'disco-token', 510000, 10000, 'paystack', 'paid', now(), $3)`, [ref, email, JSON.stringify({ disco: { id: "ikeja-electric", name: "Ikeja Electric", type: "prepaid", holder: "AD••", state: "delivered", token: HELD, units: "13.3" } })]);
+const savedIn = async (email) => (await pg.query("SELECT saved FROM accounts WHERE email = $1", [email])).rows[0]?.saved;
+const until = async (check) => { for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise((r) => setTimeout(r, 100)); } assert.fail("it never happened"); };
+
+test("an account brings meters and past tokens to another phone, and keeps both phones in step", opts, async () => {
+  shopIs({ ...on, accounts: true });
+  await bought("ENA-PHONETEST1", "Two@example.com");
+  const one = await phone({ width: 360, height: 800 }), two = await phone({ width: 360, height: 800 });
+  await addMeter(one, "4512889023", "Home");
+  await help(one);
+  await one.shot("account-1-help");
+  await one.tap1("Sign in or make an account");
+  await one.shot("account-2-email");
+  await codesAgain();
+  await typeCode(one, "two@example.com");
+  await one.shot("account-3-code");
+  await noSideScroll(one);
+  await one.locator("form").getByRole("button", { name: "Sign in" }).click();
+  await one.getByRole("button", { name: /Ikeja Electric units.*Token ready/ }).click();
+  await one.getByText("2636 2054 4059 8275 7802").waitFor();
+  await one.shot("account-4-token");
+  await until(async () => (await savedIn("two@example.com"))?.meters?.length === 1);
+
+  await addMeter(two, "4512889977", "Mum's house");
+  await signIn(two, "two@example.com");
+  await two.locator("#tabs").getByRole("button", { name: "Home" }).click();
+  await two.getByRole("button", { name: /^Home 4512/ }).waitFor();
+  await two.getByRole("button", { name: /^Mum's house 4512/ }).waitFor();
+  await until(async () => (await savedIn("two@example.com"))?.meters?.length === 2);
+
+  await two.getByRole("button", { name: /^Home 4512/ }).click(); // removed on one phone, gone from the other
+  await two.tap1("Remove this meter from the phone");
+  await until(async () => (await savedIn("two@example.com"))?.meters?.length === 1);
+  await one.reload();
+  await one.getByRole("button", { name: /^Mum's house 4512/ }).waitFor();
+  assert.equal(await one.getByRole("button", { name: /^Home 4512/ }).count(), 0);
+  assert.deepEqual([...one.errors, ...two.errors], []);
+});
+
+test("a meter added without internet reaches the account later and isn't lost", opts, async () => {
+  shopIs({ ...on, accounts: true });
+  const page = await phone();
+  await signIn(page, "offline@example.com");
+  await page.getByText("offline@example.com").waitFor();
+  await page.shot("account-5-account");
+  await page.evaluate(() => { window.__native.offline = true; });
+  await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
+  await addMeter(page, "4512889023", "Shop");
+  await page.waitForTimeout(2000);
+  await help(page);
+  await page.tap1("Your account");
+  await page.tap1("Sign out"); await page.tap1(/Tap again/);
+  await page.getByText(/We can't reach Enapoint/).waitFor(); // signing out now would lose the meter
+  await page.reload(); // online again
+  await page.getByRole("button", { name: /^Shop 4512/ }).waitFor();
+  await until(async () => (await savedIn("offline@example.com"))?.meters?.length === 1);
+  assert.deepEqual(page.errors, []);
+});
+
+test("signing out clears the phone, and the next person sees nothing of the last one", opts, async () => {
+  shopIs({ ...on, accounts: true });
+  await bought("ENA-PHONETEST2", "first@example.com");
+  const page = await phone();
+  await addMeter(page, "4512889023", "Private");
+  await signIn(page, "first@example.com");
+  await page.getByRole("button", { name: /Ikeja Electric units/ }).waitFor();
+  await help(page);
+  await page.tap1("Your account"); await page.tap1("Sign out"); await page.tap1(/Tap again/);
+  await page.getByText("Sign in or make an account").waitFor();
+  assert.deepEqual((await savedIn("first@example.com")).meters, [{ label: "Private", number: "4512889023" }]);
+  await signIn(page, "second@example.com");
+  await page.getByText("second@example.com").waitFor();
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify(localStorage)), /4512889023|ENA-PHONETEST2/);
+  assert.deepEqual(await savedIn("second@example.com").then((s) => s.meters ?? []), []);
+  // The same when the first person's sign-in ran out instead: only their email is left on the phone.
+  await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
+  await addMeter(page, "4512889977", "Second's");
+  await until(async () => (await savedIn("second@example.com"))?.meters?.length === 1);
+  await pg.query("UPDATE account_sessions SET expires_at = now()");
+  await page.reload();
+  await help(page);
+  await page.getByText("Sign in or make an account").waitFor();
+  await signIn(page, "third@example.com");
+  await page.getByText("third@example.com").waitFor();
+  await page.waitForTimeout(500);
+  assert.deepEqual((await savedIn("third@example.com")).meters ?? [], []);
+  assert.deepEqual(page.errors, []);
+});
+
+test("an account is deleted from the app with its own code", opts, async () => {
+  shopIs({ ...on, accounts: true });
+  const page = await phone({ width: 360, height: 800 });
+  await signIn(page, "bye@example.com");
+  await codesAgain();
+  await page.tap1("Delete my account");
+  await page.shot("account-6-delete");
+  await page.tap1("Email me a code");
+  await page.getByLabel("6-digit code").fill("12");
+  await page.tap1("Delete my account");
+  await page.getByText("The code has 6 digits.").waitFor();
+  await page.tap1("Send another code"); // too soon: the code already sent still works
+  await page.tap1("Email me a code");
+  await page.getByText(/We've already sent codes/).waitFor();
+  await page.getByLabel("6-digit code").fill(mail());
+  await page.tap1("Delete my account");
+  await page.getByText("Your account is deleted").waitFor();
+  assert.equal(await savedIn("bye@example.com"), undefined);
+  await page.reload();
+  await help(page);
+  await page.getByText("Sign in or make an account").waitFor();
+  assert.deepEqual(page.errors, []);
+});
+
+test("with accounts off the app never mentions signing in", opts, async () => {
+  shopIs(on);
+  const page = await phone();
+  await help(page);
+  assert.doesNotMatch(await page.locator("#view").innerText(), /sign in|make an account/i);
+  await page.locator("#tabs").getByRole("button", { name: "Orders" }).click();
+  assert.doesNotMatch(await page.locator("#view").innerText(), /sign in/i);
+});

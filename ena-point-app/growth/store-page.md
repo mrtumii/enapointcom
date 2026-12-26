@@ -91,3 +91,13 @@ Owner, 2026-12-25: the app sells only utilities, and products are adverts. So 1.
 > There are no accounts, so no login is needed. To see a purchase: Home > Continue > add a meter > Continue > Pay. Orders are real, so please stop at the payment page.
 
 Apple decides; exam PINs are the likeliest question. In the privacy answers, "other data" then also covers smartcard numbers and JAMB profile codes. **New pictures are needed:** home, check before you pay, token ready, data plans, TV renewal, orders.
+
+## Version 1.2: optional accounts (draft, for the owner to approve)
+Everything in 1.1, plus an account for people who want one. If 1.1 is never sent, use 1.1's words with these changes. Turn `ACCOUNTS` on **before** sending it, so the reviewer sees what customers will (`accounts.md`).
+
+- **What's new:** Sign in with an email code to see your meters and past tokens on another phone. It's optional: you can still buy without an account.
+- **Description:** "No account, no password and no wallet to fund" becomes "No account needed, no password and no wallet to fund".
+- **Notes for the reviewer:** replace "There are no accounts, so no login is needed" with:
+> An account is optional, and everything can be bought without one. To see it: Help > Sign in or make an account, enter any email you can read, and type the 6-digit code. To delete it: Help > Your account > Delete my account.
+- **Sign-in required for review:** No.
+- **Privacy answers:** the same data types as before. The meters a customer saves are now also kept on our server when they sign in.

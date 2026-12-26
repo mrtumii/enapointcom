@@ -8,6 +8,9 @@
 
 const env = (name: string, fallback = "") => (process.env[name] || "").trim() || fallback;
 
+/** Whether a real Resend key is set. The live site once held a placeholder word here, and a code that is never sent locks people out. */
+export const emailReady = () => env("RESEND_API_KEY").startsWith("re_");
+
 export const escapeHtml = (v: unknown) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 

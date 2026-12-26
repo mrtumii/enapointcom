@@ -24,7 +24,7 @@ Version 1.0 is a shop and meter checker, the same as on the iPhone (`store-page.
 | Advertising ID | No |
 
 ## Data safety
-- Collects or shares data: **Yes, collects**. Encrypted in transit: **Yes**. Can people ask for deletion: **Yes** (Help, "Ask us to delete my data", or info@enapoint.com). No accounts can be created in the app.
+- Collects or shares data: **Yes, collects**. Encrypted in transit: **Yes**. Can people ask for deletion: **Yes** (Help, "Ask us to delete my data", or info@enapoint.com). From version 1.2 people can make an account (email and a code, no password). Account deletion address: https://www.enapoint.com/delete-account
 - Collected, for **App functionality** only, not processed only for a moment: name, email address, phone number, address, purchase history, other in-app messages (help requests), other info (meter number). Each is optional except when ordering, registering a meter or writing to us.
 - Not collected: payment info (typed on Paystack's or Stripe's page), location, contacts, photos, app activity, diagnostics, device IDs.
 - Shared: No. Paystack, Stripe and our other providers handle data for us, which Google doesn't count as sharing.
@@ -34,4 +34,4 @@ When bills go on sale (`bills.md`), "other info" also covers smartcard numbers a
 These must say the same as `/privacy` and the App Store answers. Change all three together.
 
 ## Note for the reviewer
-> ENA Point sells physical energy products (batteries, portable power stations, solar), so payments use Stripe or Paystack and not Google Play's billing. Nothing digital is sold. There are no accounts. Orders are real, so please stop at the payment page.
+> ENA Point sells physical energy products (batteries, portable power stations, solar), so payments use Stripe or Paystack and not Google Play's billing. Nothing digital is sold. An account is optional and nothing is hidden behind it. Orders are real, so please stop at the payment page.

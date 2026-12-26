@@ -18,11 +18,12 @@ const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", webp:
 const fake = (kind) => ["sk", kind, "unit"].join("_"); // made up, only shaped like a key
 
 let sellsUnits = true;
-/** units: ENA top-ups on. disco: Disco tokens on. bills: airtime, data, TV, internet and exam PINs on. app: whether the app version may sell them. */
-export function shopIs({ units = true, disco = false, bills = false, paystack = true, app = true } = {}) {
+/** accounts: optional accounts on. units: ENA top-ups on. disco: Disco tokens on. bills: airtime, data, TV, internet and exam PINs on. app: whether the app version may sell them. */
+export function shopIs({ units = true, disco = false, bills = false, paystack = true, app = true, accounts = false } = {}) {
   sellsUnits = app;
-  for (const k of ["PAYSTACK_SECRET_KEY", "ENA_STRIPE_SECRET_KEY", "ENA_METER_BACKEND_URL", "ENA_METER_BACKEND_KEY", "DISCO_FEE_NAIRA", "BILLS_FEES", "VTPASS_LIVE", "VTPASS_API_KEY", "VTPASS_SECRET_KEY", "VTPASS_PUBLIC_KEY"]) delete process.env[k];
-  Object.assign(process.env, { CONTEXT: "production", RESEND_API_KEY: "unit" });
+  for (const k of ["PAYSTACK_SECRET_KEY", "ENA_STRIPE_SECRET_KEY", "ENA_METER_BACKEND_URL", "ENA_METER_BACKEND_KEY", "DISCO_FEE_NAIRA", "BILLS_FEES", "VTPASS_LIVE", "VTPASS_API_KEY", "VTPASS_SECRET_KEY", "VTPASS_PUBLIC_KEY", "ACCOUNTS"]) delete process.env[k];
+  Object.assign(process.env, { CONTEXT: "production", RESEND_API_KEY: "re_unit" });
+  if (accounts) process.env.ACCOUNTS = "on";
   if (paystack) process.env.PAYSTACK_SECRET_KEY = fake("live"); else process.env.ENA_STRIPE_SECRET_KEY = fake("live");
   if (units) Object.assign(process.env, { ENA_METER_BACKEND_URL: "https://meters.test", ENA_METER_BACKEND_KEY: "unit" });
   if (disco) process.env.DISCO_FEE_NAIRA = "100";
@@ -58,7 +59,7 @@ export const server = http.createServer(async (req, res) => {
       const m = r.re.exec(url.pathname);
       if (!m || (r.methods && !r.methods.includes(req.method))) continue;
       const chunks = []; for await (const c of req) chunks.push(c);
-      const answer = await r.fn(new Request(url, { method: req.method, headers: { "content-type": "application/json", cookie: req.headers.cookie ?? "" }, body: chunks.length ? Buffer.concat(chunks) : undefined }),
+      const answer = await r.fn(new Request(url, { method: req.method, headers: { "content-type": "application/json", cookie: req.headers.cookie ?? "", ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}) }, body: chunks.length ? Buffer.concat(chunks) : undefined }),
         { params: Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])])), geo: { country: { code: "NG" } } });
       res.writeHead(answer.status, { "content-type": "application/json", ...(answer.headers.get("set-cookie") ? { "set-cookie": answer.headers.get("set-cookie") } : {}) });
       return res.end(await answer.text());
@@ -74,7 +75,7 @@ export const server = http.createServer(async (req, res) => {
 });
 
 if (process.argv[1] === import.meta.filename) {
-  shopIs({ units: true, disco: true, bills: true });
+  shopIs({ units: true, disco: true, bills: true, accounts: true });
   await seed();
   server.listen(4599, () => console.log("http://localhost:4599"));
 }

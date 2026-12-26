@@ -116,6 +116,12 @@ export const amountOf = (v) => Number(String(v ?? "").replace(/\..*$/, "").repla
 export const withCommas = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
 export const placeKey = (p) => [p.disco || "ena", p.disco ? p.type || "prepaid" : "prepaid", p.number].join("|");
 
+/** One list from two, without repeats. The first list wins. */
+export function union(a = [], b = [], keyOf = (x) => x) {
+  const seen = new Set();
+  return [...a, ...b].filter((x) => !seen.has(keyOf(x)) && seen.add(keyOf(x)));
+}
+
 /** Every meter this phone knows that can be paid for now, once each: the last used first, then paid orders, then saved ENA meters. Not the ones they removed. */
 export function places({ places: used = [], orders = [], meters = [], hidden = [] }, on) {
   const seen = new Set(hidden);
