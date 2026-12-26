@@ -9,7 +9,8 @@ Owner and approver: Yusuf Tumi Abubakar. Agents draft; the owner approves.
 - `facts.md`: company, products, contacts, policies. Never state a fact that isn't there or on enapoint.com. If a fact is missing, write `[ASK OWNER: ...]` and stop that part.
 - `complaints.md`: the top 5 customer complaints. Every screen, test, store line and video hook must answer one of them.
 - `formats.md`: content formats that have worked.
-- `taste/`: screenshots of apps the owner likes. Match their feel, not their brand.
+- `taste/`: what the owner likes in other apps. Match their feel, not their brand.
+- `method.md`: the owner's method, step by step, and where each step stands.
 - `SETUP.md`: tools to install, and which agent may use which.
 - `departments.md`: how the agents run after launch.
 - `logbook.md`: what the last agent did. Add one dated line when you finish.
@@ -81,6 +82,7 @@ test/                     payment tests
 ena-point-app/
   AGENTS.md               this file
   facts.md                checked facts about ENA
+  method.md               the method: steps, who, where it stands
   complaints.md           top 5 complaints (Researcher)
   targets.md              apps to beat (Scout)
   formats.md              content that worked (Growth)

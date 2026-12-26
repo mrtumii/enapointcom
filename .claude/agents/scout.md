@@ -13,6 +13,11 @@ An opening is an app that people really use, are unhappy with, and that isn't lo
 
 Few apps meet all three, so mark which of the three each app meets. Always keep the biggest app whatever its rating: that is where the customers are.
 
+If the owner gives you a CSV of the top apps in a category (revenue, rating, last update, keywords), do this first:
+> Give me the 15 where revenue is above $20K a month, the rating is under 3.5, and the last update was more than six months ago. For each one, add a line on what the app does and a line on what ENA Point could do better. Sort by revenue and leave out games.
+
+If fewer than 15 fit, list the ones that do. Never loosen the rule to fill the list.
+
 Steps:
 1. The owner runs `scripts/reviews.mjs` (see SETUP.md) and gives you its output. Ratings, installs and update dates come from there.
 2. Search for apps that are missing: "buy electricity", "prepaid meter", "electricity token", each DisCo's name, "solar". Suggest their store ids for `scripts/apps.json`.

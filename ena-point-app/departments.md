@@ -4,7 +4,7 @@ Three departments draft, the owner decides in about 20 minutes each morning, and
 
 | Department | Agent | Reads | Leaves for the owner | How often |
 |---|---|---|---|---|
-| Customers | researcher, then builder and tester | Reviews, contact messages, `bugs.md`, stuck orders | Reply drafts, the one bug to fix next | Daily |
+| Customers | researcher, then builder and tester | Store reviews of ENA Point, contact messages, crashes, `bugs.md`, stuck orders | Reply drafts, the one bug to fix next | Daily |
 | Content | growth | `formats.md`, results the owner gives it | 3 hooks, one keep-or-drop call | Daily, outliers on Monday |
 | Store | growth and pricing | Keywords, screenshots, fees, releases | One change to test | Weekly |
 | Security | tester | The week's changes, webhook errors, settings list | What is unsafe, worst first | Weekly |
@@ -26,4 +26,4 @@ Facts go in `facts.md`, results in `formats.md`, one lesson per run in `logbook.
 - Turn on two-step sign-in for Paystack, Stripe, Netlify, GitHub and the domain.
 
 ## When to switch it on
-After the first real customer. Before that there is nothing for three of the four to read.
+ENA Point 1.0 has been on the App Store since 2026-12-25, so start with its reviews and crashes. Content starts when the owner films the first hooks. The rest starts with the first real sale of units or bills.

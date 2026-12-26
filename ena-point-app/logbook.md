@@ -5,6 +5,7 @@
 | 2026-12-20 | setup | - | Folder, rules, facts and seed files created | - |
 | 2026-12-20 | setup | - | AGENTS.md added; app folder copied into the site repo | - |
 | 2026-12-22 | scout + researcher | opus | targets.md and complaints.md rebuilt from 885 low-star reviews. Lesson: headline ratings hide it; BuyPower is 4.3 stars and still has the most "paid, no token" reviews | this PR |
+| 2026-12-26 | researcher | opus | The owner's method written down (method.md), complaints.md rebuilt from 916 hand-sorted reviews, and the agents, formats.md and taste/ brought up to date. Lesson: read the reviews; keywords found 119 about support, reading found 168 | this PR |
 | 2026-12-22 | builder + tester | opus | Paystack takes naira for units and shop orders. Lesson: "abandoned" means "still paying", not "failed" | this PR |
 | 2026-12-22 | pricing + growth | opus | Paystack fees checked, store page and first hooks drafted. Lesson: the 1% service charge doesn't cover Paystack's checkout fee | this PR |
 | 2026-12-22 | builder + tester | opus | Paid units go to the ENA meter service, which switches the power. Lesson: Acrel's API documents no top-up command, and its login field is `params`, not `parameters` | PR 22 |
