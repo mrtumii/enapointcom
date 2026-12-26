@@ -24,4 +24,11 @@ export default async (req: Request) => {
   return reply({ authenticated: true, configured: true }, 200, sessionCookie());
 };
 
-export const config: Config = { path: "/api/admin/session", method: ["GET", "POST", "DELETE"] };
+// Throttle sign-in attempts per client. The 800ms delay above slows a single guesser;
+// this caps a flood of parallel guesses that the delay alone wouldn't. The console only
+// calls this on load, on submit and on sign-out, so a staff member never approaches it.
+export const config: Config = {
+  path: "/api/admin/session",
+  method: ["GET", "POST", "DELETE"],
+  rateLimit: { windowSize: 60, windowLimit: 15, aggregateBy: ["ip", "domain"] },
+};
