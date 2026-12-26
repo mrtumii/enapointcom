@@ -98,4 +98,8 @@ export default async (req: Request) => {
   return json({ reference: ref, authorizationUrl, provider: via, ...quote }, 201);
 };
 
-export const config: Config = { path: ["/api/payments/initialize", "/api/v1/payments/initialize"], method: "POST" };
+export const config: Config = {
+  path: ["/api/payments/initialize", "/api/v1/payments/initialize"],
+  method: "POST",
+  rateLimit: { windowSize: 60, windowLimit: 10, aggregateBy: ["ip", "domain"] },
+};

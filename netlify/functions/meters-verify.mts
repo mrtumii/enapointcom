@@ -10,4 +10,9 @@ export default async (req: Request) => {
   return json({ registered: Boolean(row), status: row?.status ?? null });
 };
 
-export const config: Config = { path: ["/api/meters/verify", "/api/v1/meters/verify"], method: "POST" };
+// Public lookup that reveals whether a meter is registered, so throttle enumeration.
+export const config: Config = {
+  path: ["/api/meters/verify", "/api/v1/meters/verify"],
+  method: "POST",
+  rateLimit: { windowSize: 60, windowLimit: 20, aggregateBy: ["ip", "domain"] },
+};

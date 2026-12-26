@@ -44,4 +44,8 @@ export default async (req: Request) => {
   return json({ ok: true, reference: ref }, 201);
 };
 
-export const config: Config = { path: ["/api/partners/apply", "/api/v1/partners/apply"], method: "POST" };
+export const config: Config = {
+  path: ["/api/partners/apply", "/api/v1/partners/apply"],
+  method: "POST",
+  rateLimit: { windowSize: 60, windowLimit: 10, aggregateBy: ["ip", "domain"] },
+};

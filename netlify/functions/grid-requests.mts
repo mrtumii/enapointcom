@@ -47,4 +47,8 @@ export default async (req: Request) => {
   return json({ ok: true, reply }, 201);
 };
 
-export const config: Config = { path: ["/api/grid-requests", "/api/v1/grid-requests"], method: ["GET", "POST"] };
+export const config: Config = {
+  path: ["/api/grid-requests", "/api/v1/grid-requests"],
+  method: ["GET", "POST"],
+  rateLimit: { windowSize: 60, windowLimit: 10, aggregateBy: ["ip", "domain"] },
+};
