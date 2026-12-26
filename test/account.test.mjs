@@ -169,6 +169,9 @@ test("one internet address and the whole site have a ceiling, and staff are told
   for (let i = 0; i < 72; i++) answers.push((await ask(`q${i}@example.com`)).status);
   assert.equal(answers.filter((s) => s === 201).length, 100);
   assert.equal(world.emails.filter((e) => /reached their limit/.test(e.subject)).length, 1);
+  await pg.query("DELETE FROM account_codes WHERE id IN (SELECT id FROM account_codes WHERE purpose = 'signin' LIMIT 3)");
+  for (let i = 0; i < 3; i++) await ask(`r${i}@example.com`);
+  assert.equal(world.emails.filter((e) => /reached their limit/.test(e.subject)).length, 1); // not again the same day
   await pg.query("DELETE FROM account_codes");
 });
 

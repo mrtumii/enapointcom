@@ -39,7 +39,7 @@ export default async (req: Request) => {
     return (await saveTo(account, body.version, saved)) ? json({ saved }) : fail("Another phone saved first.", 409);
   }
   if (action === "others") { await closeOthers(req, account); return json({ ok: true }); }
-  return json({ email: account.email, version: account.version, saved: cleanSaved(account.saved), orders: await ordersFor(account.email) });
+  return json({ id: String(account.id), email: account.email, version: account.version, saved: cleanSaved(account.saved), orders: await ordersFor(account.email) });
 };
 
 export const config: Config = {

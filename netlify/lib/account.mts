@@ -62,7 +62,10 @@ export async function sendCode(email: string, purpose: Purpose, from: string, la
     ON CONFLICT (inbox, purpose, minute) DO NOTHING
     RETURNING id, (SELECT day FROM n) + 1 AS today, (SELECT hour FROM n) + 1 AS now`;
   if (!row) return "wait";
-  if (row.today === PER_SITE.day || row.now === PER_SITE.hour) {
+  // Told once a day: the row that says so can only be made once.
+  if ((row.today >= PER_SITE.day || row.now >= PER_SITE.hour) && (await sql`
+    INSERT INTO account_codes (email, inbox, purpose, minute, code_hash, expires_at) VALUES (${STAFF}, 'staff', 'alert', floor(extract(epoch FROM now()) / 86400)::bigint, '', now())
+    ON CONFLICT (inbox, purpose, minute) DO NOTHING RETURNING id`).length) {
     const m = receipt("No more sign-in codes for now", [["Last hour", String(row.now)], ["Last day", String(row.today)]], ["The site has sent as many codes as it allows, so nobody can sign in until this passes. Buying still works. If this isn't a busy day, somebody may be abusing the form: delete ACCOUNTS in Netlify to stop it."]);
     await sendEmail(STAFF, "ENA Point: sign-in codes have reached their limit", m.html, m.text);
   }

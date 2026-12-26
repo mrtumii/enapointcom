@@ -476,7 +476,7 @@ function order({ ref }) {
     ${(o.pins ?? []).map((p, i) => `<div class="token"><p aria-label="PIN">${esc(p.pin)}</p>${p.serial ? `<small>Serial number ${esc(p.serial)}${p.expires ? `. Use before ${esc(p.expires)}` : ""}</small>` : ""}</div><button class="btn" data-act="copy:${esc(ref)}:${i}">Copy the PIN</button>`).join("")}
     ${o.canPay && o.url ? `<button class="btn" data-act="payagain:${esc(ref)}">Open the payment page</button>` : ""}
     <dl class="sheet">${o.units ? row("Units", `${o.units} kWh`) : ""}${row("For", o.title)}${o.plan ? row("Plan", o.plan) : ""}${o.to ? row("Number", o.to) : ""}${o.meter ? row("Meter", groupMeter(o.meter)) : ""}${row(o.paid ? "Paid" : "Amount", money(o.amount, o.currency))}${row("Order number", o.ref)}</dl>
-    ${o.elsewhere ? '<p class="fine">This order wasn\'t started on this phone. It is here because it was paid for with your email.</p>' : ""}
+    ${o.elsewhere ? '<p class="fine">This order came from your account, because it was paid for with your email.</p>' : ""}
     <div class="list">${link(`helpfor:${esc(ref)}`, "Get help with this order", "", "help")}</div>
     ${o.paid && o.tone === "ok" ? offerAccount("Keep this on any phone", "Sign in with an email code. It's optional") : ""}
     ${again && o.paid ? `<button class="btn ghost" data-act="again:${esc(ref)}">Buy again</button>` : ""}
@@ -633,15 +633,15 @@ async function putOrders(list) {
 }
 /** Takes what is in the account off this phone, and whose phone it was. Anything the account doesn't hold stays. */
 async function dropAccount() {
-  const held = { ...NOTHING, ...state.account.base };
+  const { email, base } = state.account, held = { ...NOTHING, ...base };
   clearTimeout(sending);
-  Object.assign(state, { account: {}, me: {}, buy: { amount: state.buy.amount }, bill: {}, orders: state.orders.filter((o) => !o.account) });
+  Object.assign(state, { account: {}, me: {}, buy: { amount: state.buy.amount }, bill: {}, orders: state.orders.filter((o) => !o.account && (!email || o.email !== email)) }); // also one that isn't paid yet
   await Promise.all([putSaved(mergeSaved(held, savedHere(), NOTHING)), saveOrders(), store.set("account", {}), store.set("me", {})]);
   pin("");
 }
 /** The account was deleted or this phone was signed out. Its email and meters are noted, so signing in as somebody else can take them away. */
 async function lapse() {
-  state.account = { email: state.account.email, base: state.account.base };
+  state.account = { email: state.account.email, id: state.account.id, base: state.account.base };
   await store.set("account", state.account);
 }
 
@@ -661,16 +661,18 @@ async function sync(key) {
   const still = () => state.account.key === key;
   clearTimeout(sending);
   for (let i = 0; i < 4 && still(); i++) {
-    const { version, saved, orders } = await api("/api/account", null, key);
+    const { id, version, saved, orders } = await api("/api/account", null, key);
     if (!still()) return;
-    const at = changes, here = savedHere(), both = mergeSaved({ ...NOTHING, ...state.account.base }, here, saved);
+    const at = changes, here = savedHere();
+    const base = state.account.id === id && state.account.base; // an account deleted and made again starts from nothing
+    const both = mergeSaved(base || NOTHING, here, saved);
     let held = saved;
     if (!alike(both, saved)) {
       try { held = (await api("/api/account/saved", { version, ...both }, key)).saved; }
       catch (e) { if (e.status === 409) continue; throw e; } // another phone saved in between: read again
       if (!still()) return;
     }
-    state.account.base = held;
+    Object.assign(state.account, { id, base: held });
     await Promise.all([putSaved(mergeSaved(here, savedHere(), both)), store.set("account", state.account), putOrders(orders)]); // with what changed while we asked
     if (!still()) return;
     redrawIfFree();
@@ -719,7 +721,10 @@ const ACTIONS = {
   },
   again: (ref) => {
     const a = state.orders.find((o) => o.ref === ref).again;
-    if (a.kind === "power") { state.buy = { amount: a.amount }; choosePlace(placeKey({ ...a, number: a.meterNumber })); tab("power"); }
+    if (a.kind === "power") { state.buy = { amount: a.amount }; const key = placeKey({ ...a, number: a.meterNumber });
+      if (places().some((p) => p.key === key) || !state.orders.find((o) => o.ref === ref).elsewhere) { choosePlace(key); tab("power"); }
+      else { Object.assign(state.buy, { disco: a.disco ?? "", type: a.type, meterNumber: a.meterNumber }); go("buy"); } // not a meter of this phone: they check it first
+    }
     else { state.bill = { kind: a.kind, service: a.service, account: a.account, amount: a.amount, last: a.plan }; go("bill", { kind: a.kind }); }
   },
   only: (g) => { if (state.asking) return; now().only = g; const y = scrollY; draw(); scrollTo(0, y); },
@@ -862,21 +867,21 @@ const FORMS = {
     if (leaving) {
       await api("/api/account/delete", { email, code });
       clearTimeout(sending);
-      state.account = {};
-      for (const o of state.orders) delete o.account;
-      await Promise.all([store.set("account", {}), saveOrders()]);
+      await lapse(); // somebody else signing in on this phone later must not get these meters
       state.stack = [{ name: "help" }];
-      return go("done", { title: "Your account is deleted", text: "Every phone is signed out. Your meters and orders stay on this phone until you clear them." });
+      return go("done", { title: "Your account is deleted", text: "Every phone is signed out. Your meters and orders stay on this phone until you clear them, or someone else signs in." });
     }
     const { key } = await api("/api/account/signin", { email, code });
     if (state.account.email && state.account.email !== email) await dropAccount(); // never mix two people's meters
     const used = [...state.places, ...state.meters].map(placeKey);
-    state.account = { email, key, base: state.account.base };
+    state.account = { email, key, id: state.account.id, base: state.account.base };
     state.me.email = email; // so the next order lands in this account
     state.buy = { amount: state.buy.amount };
     await Promise.all([store.set("account", state.account), store.set("me", state.me)]);
+    const same = samePage();
     await syncAccount(); // without internet they are still signed in, and this happens later
     for (const k of used) if (state.hidden.includes(k)) await hidePlace(k, false); // in use on this phone, whatever another one hid
+    if (!same()) return; // they are already doing something else
     state.tab = state.orders.length ? "orders" : "help";
     state.stack = [{ name: state.tab }, ...(state.orders.length ? [] : [{ name: "account" }])];
     draw(true);
@@ -930,7 +935,7 @@ const FORMS = {
     const r = b.disco ? await api("/api/disco/initialize", { ...body, disco: b.disco, type: b.type }) : await api("/api/payments/initialize", body);
     await usedPlace(b);
     const again = { kind: "power", disco: b.disco, type: b.type, meterNumber: b.meterNumber, amount: b.amount };
-    await startOrder({ again, ref: r.reference, title: b.type === "postpaid" && b.disco ? `${quote.supplier} bill` : `${quote.supplier} units`, meter: b.meterNumber, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
+    await startOrder({ again, email: b.email.toLowerCase(), ref: r.reference, title: b.type === "postpaid" && b.disco ? `${quote.supplier} bill` : `${quote.supplier} units`, meter: b.meterNumber, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
   },
   async bill(f) {
     const same = samePage(), { kind } = now(), b = state.bill;
@@ -960,7 +965,7 @@ const FORMS = {
     const { quote, bill: b } = now();
     const r = await api("/api/bills/initialize", { service: b.service, account: b.account, email: b.email, phone: b.phone, totalKobo: quote.totalKobo, ...b.choice });
     const again = { kind: b.kind, service: b.service, account: b.account, plan: b.choice.plan, amount: b.choice.amountNaira };
-    await startOrder({ again, ref: r.reference, title: quote.title, plan: quote.plan, to: quote.account, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
+    await startOrder({ again, email: b.email.toLowerCase(), ref: r.reference, title: quote.title, plan: quote.plan, to: quote.account, amount: quote.totalKobo, currency: "NGN" }, r.authorizationUrl);
   },
   async write(f) {
     const l = LETTERS[now().kind];

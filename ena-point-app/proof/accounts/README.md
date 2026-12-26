@@ -5,7 +5,7 @@ Run on a computer, with the website's real functions, an in-memory database and 
 | Check | Result |
 |---|---|
 | Server tests (`npm test`), 16 of them new | 88 of 88 pass |
-| App and website screen tests (`ios/`), 10 of them new | 52 of 52 pass |
+| App and website screen tests (`ios/`), 13 of them new | 55 of 55 pass |
 | A code: used twice, old, replaced, for another address or purpose, 12 guesses at once | Refused |
 | Meters and a token appear on a second phone; removing a meter on one removes it on the other | Pass |
 | A meter added without internet | Reaches the account later |
