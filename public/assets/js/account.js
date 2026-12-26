@@ -29,7 +29,7 @@
         step("code").hidden = false;
         form.code.focus();
         button.textContent = "Delete my account";
-        say(note || `We sent a code to ${typed}.`);
+        say(note || `If ${typed} has an account, a code is on its way.`);
       } else {
         await send("delete", { email, code: form.code.value });
         step("email").hidden = step("code").hidden = button.hidden = true;

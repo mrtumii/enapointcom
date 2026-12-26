@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { amountOf, places, withCommas, ago, esc, groupMeter, money, networkOf, orderState, phoneNumber, planLength, recents, sales, validMeter } from "../web/js/logic.js";
+import { ago, amountOf, esc, groupMeter, merge, money, networkOf, orderState, phoneNumber, places, planLength, recents, sales, validMeter, withCommas } from "../web/js/logic.js";
 import { payUrl } from "../web/js/native.js";
 
 test("units are only for sale when the website's server says so", () => {
@@ -80,4 +80,19 @@ test("the home page knows each meter once, the last used first, and only while i
     orders: [power("222222", "ikeja-electric"), power("333333", "eko-electric"), power("444444", "ikeja-electric", false), power("555555", "")], meters: [{ number: "555555", label: "Home" }, { number: "666666", label: "" }] };
   assert.deepEqual(places(known, on).map((p) => [p.number, p.supplier, p.label]), [["222222", "Ikeja Electric", "Shop"], ["555555", "ENA", "Home"], ["666666", "ENA", ""]]);
   assert.deepEqual(places(known, { ena: false, discos: null }), []);
+});
+
+test("two phones' lists: what each one added, renamed or removed survives", () => {
+  const m = (number, label = "") => ({ number, label }), by = (x) => x.number;
+  const base = [m("1", "Home"), m("2"), m("3")];
+  assert.deepEqual(merge(base, [m("4", "Shop"), m("1", "House"), m("2")], [m("1", "Home"), m("3"), m("5", "Mum")], by), [m("4", "Shop"), m("1", "House"), m("5", "Mum")]);
+  assert.deepEqual(merge([], [m("1")], [m("1", "Home")], by), [m("1", "Home")]); // the first time, a name wins over none
+  assert.deepEqual(merge(["a"], ["a", "b"], ["c"]), ["b", "c"]);
+});
+
+test("an order from another phone never picks the meter or shows under Buy again", () => {
+  const on = { ena: true, discos: null, bills: null };
+  const theirs = { ref: "X", paid: true, elsewhere: true, again: { kind: "power", type: "prepaid", meterNumber: "999999" } };
+  assert.deepEqual(places({ orders: [theirs], meters: [{ number: "111111", label: "Home" }] }, on).map((p) => p.number), ["111111"]);
+  assert.deepEqual(recents([theirs], on), []);
 });

@@ -730,11 +730,18 @@ test("an account brings meters and past tokens to another phone, and keeps both 
   await until(async () => (await savedIn("two@example.com"))?.meters?.length === 2);
 
   await two.getByRole("button", { name: /^Home 4512/ }).click(); // removed on one phone, gone from the other
-  await two.tap1("Remove this meter from the phone");
+  await two.tap1("Remove this meter"); await two.tap1(/Tap again to remove it/);
   await until(async () => (await savedIn("two@example.com"))?.meters?.length === 1);
   await one.reload();
   await one.getByRole("button", { name: /^Mum's house 4512/ }).waitFor();
   assert.equal(await one.getByRole("button", { name: /^Home 4512/ }).count(), 0);
+  // Both change something at once: phone one is still showing an old list when it saves.
+  await two.locator("#tabs").getByRole("button", { name: "Home" }).click();
+  await addMeter(two, "451288900001", "Two's shop");
+  await until(async () => (await savedIn("two@example.com")).meters.length === 2);
+  await addMeter(one, "451288900002", "One's shop");
+  await until(async () => (await savedIn("two@example.com")).meters.length === 3);
+  await one.getByRole("button", { name: /^Two's shop 4512/ }).waitFor();
   assert.deepEqual([...one.errors, ...two.errors], []);
 });
 
@@ -773,6 +780,8 @@ test("signing out clears the phone, and the next person sees nothing of the last
   await page.getByText("second@example.com").waitFor();
   assert.doesNotMatch(await page.evaluate(() => JSON.stringify(localStorage)), /4512889023|ENA-PHONETEST2/);
   assert.deepEqual(await savedIn("second@example.com").then((s) => s.meters ?? []), []);
+  await page.getByText("second@example.com").waitFor();
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify(localStorage)), /first@example/); // or their token would go to the first person
   // The same when the first person's sign-in ran out instead: only their email is left on the phone.
   await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
   await addMeter(page, "4512889977", "Second's");
@@ -781,10 +790,12 @@ test("signing out clears the phone, and the next person sees nothing of the last
   await page.reload();
   await help(page);
   await page.getByText("Sign in or make an account").waitFor();
+  await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
+  await addMeter(page, "451288900003", "Added alone");
   await signIn(page, "third@example.com");
   await page.getByText("third@example.com").waitFor();
   await page.waitForTimeout(500);
-  assert.deepEqual((await savedIn("third@example.com")).meters ?? [], []);
+  assert.deepEqual(((await savedIn("third@example.com")).meters ?? []).map((m) => m.label), ["Added alone"]); // no account held it, so it stays
   assert.deepEqual(page.errors, []);
 });
 
@@ -801,7 +812,7 @@ test("an account is deleted from the app with its own code", opts, async () => {
   await page.getByText("The code has 6 digits.").waitFor();
   await page.tap1("Send another code"); // too soon: the code already sent still works
   await page.tap1("Email me a code");
-  await page.getByText(/We've already sent codes/).waitFor();
+  await page.getByText(/We can't send another code just yet/).waitFor();
   await page.getByLabel("6-digit code").fill(mail());
   await page.tap1("Delete my account");
   await page.getByText("Your account is deleted").waitFor();
@@ -810,6 +821,36 @@ test("an account is deleted from the app with its own code", opts, async () => {
   await help(page);
   await page.getByText("Sign in or make an account").waitFor();
   assert.deepEqual(page.errors, []);
+});
+
+test("meters from another phone never change which one is about to be paid for", opts, async () => {
+  shopIs({ ...on, accounts: true });
+  const page = await phone();
+  await addMeter(page, "4512889023", "Home");
+  await signIn(page, "pin@example.com");
+  await until(async () => (await savedIn("pin@example.com"))?.meters?.length === 1);
+  await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
+  const box = page.getByLabel("Amount in naira");
+  await box.click(); // the page isn't drawn again while they type
+  const other = [{ disco: "", type: "prepaid", number: "4512889977", label: "Mum's house" }];
+  await pg.query("UPDATE accounts SET version = version + 1, saved = jsonb_set(saved, '{places}', $1) WHERE email = 'pin@example.com'", [JSON.stringify(other)]);
+  await page.evaluate(() => window.__native.listeners.appStateChange({ isActive: true }));
+  await until(() => page.evaluate(() => localStorage.getItem("places")?.includes("4512889977")));
+  await page.tap1("Continue");
+  if (await page.getByLabel("Meter number").count()) assert.equal(await page.getByLabel("Meter number").inputValue(), "4512 8890 23");
+  else await page.getByText("ENA, 4512 8890 23").waitFor();
+  assert.deepEqual(page.errors, []);
+});
+
+test("with accounts switched off again, someone signed in can still sign out", opts, async () => {
+  shopIs({ ...on, accounts: true });
+  const page = await phone();
+  await signIn(page, "stuck@example.com");
+  await page.getByText("stuck@example.com").waitFor();
+  shopIs(on);
+  await page.tap1("Sign out"); await page.tap1(/Tap again/);
+  await page.getByText("Common questions").waitFor();
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify(localStorage)), /stuck@example/);
 });
 
 test("with accounts off the app never mentions signing in", opts, async () => {

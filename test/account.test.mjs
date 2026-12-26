@@ -7,15 +7,16 @@ const code = (await import("../netlify/functions/account-code.mts")).default;
 const account = (await import("../netlify/functions/account.mts")).default;
 const shop = (await import("../netlify/functions/shop.mts")).default;
 
+let ip = "";
 const call = async (fn, path, body, key) => {
-  const res = await fn(new Request(`https://preview.test/api/account${path}`, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: key ? { authorization: `Bearer ${key}` } : {} }));
+  const res = await fn(new Request(`https://preview.test/api/account${path}`, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) } }), { ip });
   return { status: res.status, ...(await res.json()) };
 };
 const ask = (email, purpose) => call(code, "/code", { email, purpose });
 const newest = () => /^\d{6}/.exec(world.emails.at(-1).subject)[0];
 const wrong = (c) => String((Number(c) + 1) % 1e6).padStart(6, "0");
 /** Lets the next code be asked for now. */
-const later = () => pg.query("UPDATE account_codes SET minute = -id");
+const later = () => pg.query("UPDATE account_codes SET minute = -id, source = ''");
 async function signIn(email) {
   await later();
   assert.equal((await ask(email)).status, 201);
@@ -89,8 +90,9 @@ test("an account sees every paid order that used its address, and nobody else's"
 
 test("saved meters come back clean, and only to their own account", async () => {
   const [ada, bola] = [await signIn("ada2@example.com"), await signIn("bola@example.com")];
-  const saved = { meters: [{ number: "4512889023", label: "Home", id: 4, remind: true }, { number: "<b>" }], places: [{ disco: "ikeja-electric", type: "postpaid", number: "1111111111111", label: "x".repeat(99), extra: 1 }], hidden: ["ena|prepaid|1", 5], more: "no" };
+  const saved = { version: 0, meters: [{ number: "4512889023", label: "Home", id: 4, remind: true }, { number: "<b>" }], places: [{ disco: "ikeja-electric", type: "postpaid", number: "1111111111111", label: "x".repeat(99), extra: 1 }], hidden: ["ena|prepaid|1", 5], more: "no" };
   assert.equal((await call(account, "/saved", saved, ada)).status, 200);
+  assert.equal((await call(account, "/saved", saved, ada)).status, 409); // written over a version it hadn't seen
   assert.deepEqual((await call(account, "", null, ada)).saved, { meters: [{ number: "4512889023", label: "Home" }], places: [{ disco: "ikeja-electric", type: "postpaid", number: "1111111111111", label: "x".repeat(30) }], hidden: ["ena|prepaid|1"] });
   assert.deepEqual((await call(account, "", null, bola)).saved, { meters: [], places: [], hidden: [] });
 });
@@ -146,6 +148,53 @@ test("switched off, accounts can't be made or read, but can still be deleted", a
   process.env.RESEND_API_KEY = "placeholder";
   assert.equal(await offered(), false); // no code could be sent
   process.env.RESEND_API_KEY = "re_unit";
+});
+
+test("plus tags and dots don't get around the limit, and odd addresses are refused", async () => {
+  const sent = () => world.emails.length, before = sent();
+  for (const e of ["fl.ood+1@gmail.com", "flood+2@gmail.com", "f.l.o.o.d@googlemail.com"]) await ask(e);
+  assert.equal(sent(), before + 1);
+  for (const e of ["v1<ada@example.com>", "a,b@example.com", "a b@example.com", "a\u0000@example.com", "a\r\nbcc:x@example.com", "é@example.com"]) assert.equal((await ask(e)).status, 400, e);
+  const form = await code(new Request("https://preview.test/api/account/code", { method: "POST", body: JSON.stringify({ email: "other@example.com" }) }), {}); // what another website can send
+  assert.equal(form.status, 415);
+});
+
+test("one internet address and the whole site have a ceiling, and staff are told", async () => {
+  await pg.query("DELETE FROM account_codes");
+  ip = "203.0.113.9";
+  const answers = [];
+  for (let i = 0; i < 32; i++) answers.push((await ask(`p${i}@example.com`)).status);
+  assert.deepEqual([answers.filter((s) => s === 201).length, answers.at(-1)], [30, 409]);
+  ip = "";
+  for (let i = 0; i < 72; i++) answers.push((await ask(`q${i}@example.com`)).status);
+  assert.equal(answers.filter((s) => s === 201).length, 100);
+  assert.equal(world.emails.filter((e) => /reached their limit/.test(e.subject)).length, 1);
+  await pg.query("DELETE FROM account_codes");
+});
+
+test("asking to delete an address without an account answers the same and emails nobody", async () => {
+  await signIn("real@example.com");
+  const before = world.emails.length;
+  const [a, b] = [await ask("real@example.com", "delete"), await ask("nobody@example.com", "delete")];
+  assert.deepEqual(a, b);
+  assert.deepEqual(world.emails.slice(before).map((e) => e.to[0]), ["real@example.com"]);
+});
+
+test("a lost phone can be signed out from another", async () => {
+  const [lost, here] = [await signIn("lost@example.com"), await signIn("lost@example.com")];
+  assert.equal((await call(account, "/others", {}, here)).status, 200);
+  assert.equal((await call(account, "", null, lost)).status, 401);
+  assert.equal((await call(account, "", null, here)).status, 200);
+});
+
+test("a name cut through an emoji is still stored, and old codes are tidied away", async () => {
+  const key = await signIn("emoji@example.com");
+  const label = "x".repeat(29) + "🏠🏠";
+  assert.equal((await call(account, "/saved", { version: 0, meters: [{ number: "4512889023", label: `\u0000${label}\ud83c` }] }, key)).status, 200);
+  assert.equal((await call(account, "", null, key)).saved.meters[0].label, "x".repeat(29) + "🏠");
+  await pg.query("UPDATE account_codes SET created_at = now() - interval '3 days'");
+  await (await import("../netlify/functions/account-tidy.mts")).default();
+  assert.equal((await pg.query("SELECT 1 FROM account_codes")).rows.length, 0);
 });
 
 test("the answer is the same whether or not an address has an account", async () => {

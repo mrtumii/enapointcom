@@ -8,8 +8,10 @@ Complaint 2 is about logins and codes that fail. So **nobody is ever asked to si
 ## How it works
 - An account is an email address, proved with a 6-digit code. There is no password, and no Google or Facebook sign-in (Apple would then ask for another one beside it).
 - It keeps saved meters, and shows every paid order that used the same email, token included. The receipt email already carries the token to that address.
-- A code works once, for 10 minutes, with 5 guesses. An address gets one a minute, 5 an hour and 10 a day.
-- A phone stays signed in for 90 days after it was last used, 10 phones at most. We store only fingerprints of codes and keys.
+- Anyone can type somebody else's email when they pay. So an order started on another phone only shows in Orders: its meter is never offered on the home page or under "Buy again".
+- Two phones can change the list at once. Each saves over the version it read, and merges when another phone was first.
+- A code works once, for 10 minutes, with 5 guesses. An inbox gets one a minute, 5 an hour and 10 a day, for signing in and for deleting separately. The whole site sends 100 an hour and 500 a day at most, and emails staff at that limit, so a flood can't stop receipts. Raise `PER_SITE` in `account.mts` when real customers come near it, and check it fits the Resend plan.
+- A phone stays signed in for 90 days after it was last used, for a year at most, on 10 phones at most. A lost phone can be signed out from another. We store only fingerprints of codes and keys.
 - Signing out takes the account's meters and orders off the phone. Orders paid with another email stay.
 - Deleting needs its own code. It deletes the account and saved meters and signs out every phone. Payment records stay. It works in the app and on `/delete-account`, also while accounts are off.
 

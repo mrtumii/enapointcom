@@ -19,7 +19,7 @@ test("an account can be deleted on the website, also while accounts are switched
     await page.goto(`http://localhost:${server.address().port}/delete-account`);
     await page.getByLabel("Email").fill("Web@example.com");
     await page.getByRole("button", { name: "Email me a code" }).click();
-    await page.getByText("We sent a code to").waitFor();
+    await page.getByText("a code is on its way").waitFor();
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/account-7-website.png` });
     const code = /^\d{6}/.exec(world.emails.at(-1).subject)[0];
     await page.getByLabel("6-digit code").fill(code === "111111" ? "222222" : "111111");
