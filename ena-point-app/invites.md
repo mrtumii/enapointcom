@@ -10,14 +10,14 @@ Approved by the owner on 2026-12-26: ₦100 off for each person. **Off until the
 It is a discount on ENA's service charge, never money. There is no balance, nothing is paid out, and VTpass is paid the full amount. An order with a discount says so in `metadata.saving`, and its `service_charge_kobo` is what ENA really kept.
 
 ## The rules
-- **What counts for a friend:** electricity, TV or internet of ₦1,000 or more, with a service charge of ₦100 or more. Not airtime, data or exam PINs.
-- **Who is new:** nobody who paid for ENA units, electricity, TV or internet before with the same meter or account number, phone number or inbox. A purchase whose money went back doesn't count. The website doesn't tell which detail matched.
-- **Not yourself:** no discount when the friend's details match the inviter's email, saved meters or paid orders. The card is only known after paying, so one card for both stops the reward, not the friend's discount.
+- **What counts for a friend:** electricity or TV of ₦1,000 or more, with a service charge of ₦100 or more. The company confirms the meter or decoder first. The plan also named internet; it was left out because an internet account isn't confirmed that way.
+- **Who is new:** nobody who paid for ENA units, electricity or TV before with the same meter or account number, phone number or inbox. A purchase whose money went back doesn't count.
+- **Not yourself:** no discount when the friend's details match the inviter's email, saved meters or paid orders. Airtime or data bought for a friend doesn't make them the same person. The card is only known after paying, so one card for both stops the reward, not the friend's discount.
 - **The reward** is decided by an hourly job, which first asks Paystack whether the payment still stands. When Paystack doesn't answer it waits.
-- **Taken back:** a refund or dispute removes a reward that wasn't used yet. One that was used is not charged again. A dispute the customer loses doesn't bring it back.
+- **Taken back:** a finished refund or a dispute removes a reward that wasn't used yet. One that was used is not charged again. A dispute the customer loses doesn't bring it back.
 - **At most 20 in 30 days** for each person. Above that the friend still gets ₦100 off, and the inviter gets nothing for it.
 - **Used once:** a reward is used when an order with it is paid. If that order is refunded, it comes back.
-- **Three payment pages a day** for each discount. An unpaid page stays payable at Paystack, so someone who opens three and pays all three gets ₦100 off each time. That is the most one discount can lose in a day.
+- **Three payment pages a day** for each discount. An unpaid page stays payable at Paystack, so more than one can be paid with the same discount. A reward can have at most about 10 unpaid pages in 30 days. A page that never opened doesn't count.
 - **What was shown is what is paid.** The app sends the discount it showed. If it no longer stands, no payment page opens.
 
 The invite page shows how many discounts are ready and on the way, never who the friends are.

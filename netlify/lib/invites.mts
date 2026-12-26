@@ -20,13 +20,15 @@ const MONTH_MAX = 20;
 /** Payment pages one discount may open in a day. Each can be paid, so without a limit one discount could be used on many. */
 const PAGES = 3;
 
-/** Whose fee pays for this. Airtime and data have none, and exam PINs don't make somebody a new customer. */
-const FRIEND_KINDS: (BillKind | undefined)[] = [undefined, "tv", "internet"];
+/** Unpaid pages one reward may have open in 30 days. */
+const OPEN_MAX = 10;
+/** Electricity and TV: the company confirms the meter or decoder, so each new customer is a real one. An internet account can be any number. */
+const FRIEND_KINDS: (BillKind | undefined)[] = [undefined, "tv"];
 
 export function invitesEnabled(): boolean {
   if ((process.env.INVITES || "").trim() !== "on" || !accountsEnabled() || !supplierReady()) return false;
-  const { tv = 0, internet = 0 } = billFees();
-  return Math.max(discoFee() ?? 0, tv, internet) >= SAVING_NAIRA;
+  const { tv = 0 } = billFees();
+  return Math.max(discoFee() ?? 0, tv) >= SAVING_NAIRA;
 }
 
 export type Saving = { why: "friend" | "reward"; kobo: number; account: string; reward?: string };
@@ -40,13 +42,13 @@ export const cleanCode = (value: unknown) => text(value, 40).toUpperCase().repla
 
 type Person = { number: string; phone: string; inbox: string; card: string };
 /**
- * Whether somebody with one of these details paid for power, TV or internet before. With `before`, only orders
+ * Whether somebody with one of these details paid for power or TV before. With `before`, only orders
  * paid ahead of that one count. Orders whose money went back don't.
  */
 async function boughtBefore(p: Person, before: { id: number } | null = null): Promise<boolean> {
   const rows = await db().sql`
     SELECT 1 FROM orders o WHERE o.status = 'paid' AND o.purpose IN ('disco-token', 'bill', 'meter-topup')
-      AND COALESCE(o.metadata->'disco'->>'kind', 'power') IN ('power', 'tv', 'internet')
+      AND COALESCE(o.metadata->'disco'->>'kind', 'power') IN ('power', 'tv')
       AND COALESCE(o.metadata->'disco'->>'state', '') NOT IN ('refund-due', 'refunding', 'refunded')
       AND (o.meter_number = ${p.number}::text OR o.metadata->'disco'->>'account' = ${p.number}::text
         OR (${p.phone}::text <> '' AND right(regexp_replace(o.phone, '\\D', '', 'g'), 10) = ${p.phone}::text)
@@ -57,7 +59,7 @@ async function boughtBefore(p: Person, before: { id: number } | null = null): Pr
   return rows.length > 0;
 }
 
-/** Whether these are the inviter's own details: their email, a meter saved in the account, or anything on an order of theirs. */
+/** Whether these are the inviter's own details: their email, a meter saved in the account, or anything on an order of theirs. Airtime and data are often bought for a friend, so only the card counts there. */
 async function isInviter(inviter: Pick<Account, "id" | "email" | "saved">, p: Person): Promise<boolean> {
   if (p.inbox && p.inbox === inboxOf(inviter.email)) return true;
   const { meters, places } = cleanSaved(inviter.saved);
@@ -65,8 +67,8 @@ async function isInviter(inviter: Pick<Account, "id" | "email" | "saved">, p: Pe
   const rows = await db().sql`
     SELECT 1 FROM orders o WHERE o.status = 'paid'
       AND (inbox_of(o.email) = ${inboxOf(inviter.email)}::text OR (o.metadata->'saving'->>'why' = 'reward' AND o.metadata->'saving'->>'account' = ${String(inviter.id)}::text))
-      AND (o.meter_number = ${p.number}::text OR o.metadata->'disco'->>'account' = ${p.number}::text
-        OR (${p.phone}::text <> '' AND right(regexp_replace(o.phone, '\\D', '', 'g'), 10) = ${p.phone}::text)
+      AND ((COALESCE(o.metadata->'disco'->>'kind', '') NOT IN ('airtime', 'data') AND (o.meter_number = ${p.number}::text OR o.metadata->'disco'->>'account' = ${p.number}::text
+          OR (${p.phone}::text <> '' AND right(regexp_replace(o.phone, '\\D', '', 'g'), 10) = ${p.phone}::text)))
         OR (${p.card}::text <> '' AND o.metadata->'paystack'->>'card' = ${p.card}::text))
     LIMIT 1`;
   return rows.length > 0;
@@ -91,13 +93,16 @@ async function countPage(keys: string[]): Promise<boolean> {
   return rows.length === JSON.parse(list).length;
 }
 
-const NOT_NEW = "This code is for a first purchase of electricity, TV or internet, by someone who hasn't bought here before. Your price is unchanged.";
+/** A page that never opened doesn't count. */
+const uncountPage = (keys: string[]) => db().sql`UPDATE saving_pages SET pages = pages - 1 WHERE pages > 0 AND key IN (SELECT jsonb_array_elements_text(${pagesOf(keys)}::jsonb))`;
+
+const NOT_NEW = "This code is for a first purchase of electricity or TV, by someone who hasn't bought here before. Your price is unchanged.";
 const WORN = "This discount has opened several payment pages today. Pay on one of those, or use it again tomorrow.";
 type Found = { saving: Saving; keys: string[] } | { problem: string };
 
 async function forFriend(code: string, me: Account | null, buy: Purchase): Promise<Found> {
   if (!FRIEND_KINDS.includes(buy.kind) || buy.feeKobo < SAVING_NAIRA * 100 || buy.kobo < MIN_FRIEND_NAIRA * 100) {
-    return { problem: `This code works on electricity, TV and internet of ₦${MIN_FRIEND_NAIRA.toLocaleString("en-NG")} or more that has a service charge.` };
+    return { problem: `This code works on electricity and TV of ₦${MIN_FRIEND_NAIRA.toLocaleString("en-NG")} or more that has a service charge.` };
   }
   const [inviter] = await db().sql<Account>`SELECT id, email, saved, version FROM accounts WHERE invite_code = ${code}`;
   if (!inviter) return { problem: "We don't know that code. Check it with the person who sent it." };
@@ -112,6 +117,7 @@ const freeRewards = (account: Account) => db().sql<{ id: string | number }>`
   SELECT r.id FROM rewards r WHERE r.account_id = ${account.id} AND r.state = 'ready' AND NOT EXISTS (
     SELECT 1 FROM orders o WHERE o.metadata->'saving'->>'reward' = r.id::text AND o.status = 'paid'
       AND COALESCE(o.metadata->'disco'->>'state', '') NOT IN ('refund-due', 'refunding', 'refunded'))
+    AND (SELECT count(*) FROM orders o WHERE o.metadata->'saving'->>'reward' = r.id::text AND o.status = 'pending' AND o.created_at > now() - interval '30 days') < ${OPEN_MAX}::int
   ORDER BY r.id LIMIT 50`;
 
 async function forInviter(me: Account, buy: Purchase): Promise<Found | null> {
@@ -139,16 +145,18 @@ export async function quoteSaving(req: Request, invite: unknown, buy: Purchase) 
 }
 
 /**
- * For the payment step: the discount the review step showed (`savingKobo` in the request), checked again and counted.
- * A purchase that showed none gets none, so what is paid is always what was shown.
+ * For the payment step: opens the page with the discount the review step showed (`savingKobo` in the request), checked
+ * again and counted. A purchase that showed none gets none, so what is paid is always what was shown.
  */
-export async function takeSaving(req: Request, body: Record<string, unknown> | null, buy: Purchase): Promise<Saving | null | Response> {
-  if (!Number(body?.savingKobo)) return null;
+export async function withSaving(req: Request, body: Record<string, unknown> | null, buy: Purchase, open: (saving: Saving | null) => Promise<Response>): Promise<Response> {
+  if (!Number(body?.savingKobo)) return open(null);
   const { found } = await find(req, body?.invite, buy);
   if (!found || found.saving.kobo !== Number(body?.savingKobo) || !(await countPage(found.keys))) {
     return fail("The discount has changed since you looked. We haven't taken a payment. Go back and check the price again.", 409);
   }
-  return found.saving;
+  const page = await open(found.saving);
+  if (!page.ok) await uncountPage(found.keys);
+  return page;
 }
 
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // none that look alike

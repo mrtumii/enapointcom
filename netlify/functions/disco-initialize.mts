@@ -2,7 +2,7 @@ import type { Config } from "@netlify/functions";
 import { canSupply, discoEnabled, discoFee, findDisco, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, openSupplied } from "../lib/disco.mts";
 import { maskName } from "../lib/holder.mts";
 import { fail, isEmail, readBody, text } from "../lib/http.mts";
-import { takeSaving } from "../lib/invites.mts";
+import { withSaving } from "../lib/invites.mts";
 import { normaliseMeter } from "../lib/payments.mts";
 import { lookupMeter } from "../lib/vtpass.mts";
 
@@ -28,13 +28,11 @@ export default async (req: Request) => {
     return fail("We couldn't confirm this purchase with the electricity company, so we haven't taken a payment. Please check the details and try again.", 409);
   }
 
-  const saving = await takeSaving(req, body, { number: meterNumber, email, phone, kobo: naira * 100, feeKobo: discoFee()! * 100 });
-  if (saving instanceof Response) return saving;
-  return openSupplied(req, {
+  return withSaving(req, body, { number: meterNumber, email, phone, kobo: naira * 100, feeKobo: discoFee()! * 100 }, (saving) => openSupplied(req, {
     saving,
     purpose: "disco-token", email, phone, meterNumber, kobo: naira * 100, feeKobo: discoFee()! * 100,
     supply: { id: disco.id, name: disco.name, type, holder: maskName(holder.name) },
-  });
+  }));
 };
 
 export const config: Config = {

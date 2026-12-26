@@ -28,7 +28,7 @@ export default async (req: Request) => {
   const ref = String((dispute ? data.transaction?.reference : refund ? data.transaction_reference : data.reference) || "").slice(0, 40);
   const [order] = ref ? await db().sql<OrderRow>`SELECT * FROM orders WHERE reference = ${ref} LIMIT 1` : [];
   await logEvent(order ?? null, "paystack", `webhook:${event.event || "unknown"}`, { id: data.id, status: data.status, amount: data.amount });
-  if (order && (dispute || (refund && event.event !== "refund.failed"))) await paymentReversed(order);
+  if (order && (dispute || event.event === "refund.processed")) await paymentReversed(order);
   if (refund && order && isSupplied(order)) {
     return (await refundChanged(order)) ? json({ received: true }) : fail("Couldn't read the refund from Paystack; please retry.", 503);
   }

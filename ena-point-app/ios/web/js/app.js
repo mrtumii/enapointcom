@@ -297,32 +297,32 @@ const off = () => money(inviting().savingKobo);
 /** What the customer pays. The server's total is before any discount. */
 const toPay = (quote) => quote.totalKobo - (quote.savingKobo ?? 0);
 const savingRow = (quote) => (quote.savingKobo ? row(quote.savingWhy === "friend" ? "First purchase discount" : "Invite discount", `−${money(quote.savingKobo)}`) : "");
-/** Purchases that make somebody a customer. Airtime, data and PINs don't. */
-const COUNTS = ["power", "tv", "internet"];
-const newHere = () => !state.orders.some((o) => o.paid && COUNTS.includes(o.again?.kind));
+/** Purchases that make somebody a customer. */
+const COUNTS = ["power", "tv"];
+const newHere = () => !state.orders.some((o) => o.paid && !o.returned && COUNTS.includes(o.again?.kind));
 /** What a price question carries besides the purchase: the friend's code, and who is asking. */
-const inviteOf = () => (inviting() && state.invite && newHere() ? { invite: state.invite } : {});
+const inviteOf = (kind) => (inviting() && state.invite && COUNTS.includes(kind) && newHere() ? { invite: state.invite } : {});
 const asker = () => (inviting() && signedIn() ? state.account.key : undefined);
 /** What was shown on the last page, so the server charges that or nothing. */
-const shown = (quote) => ({ totalKobo: quote.totalKobo, ...(quote.savingKobo ? { savingKobo: quote.savingKobo, ...inviteOf() } : {}) });
+const shown = (quote, kind) => ({ totalKobo: quote.totalKobo, ...(quote.savingKobo ? { savingKobo: quote.savingKobo, ...inviteOf(kind) } : {}) });
 const askInvite = (quote, kind) => {
   if (!inviting() || quote.savingKobo) return "";
-  if (quote.inviteProblem) return `<p class="fine">${esc(quote.inviteProblem)}</p>`;
-  return newHere() && COUNTS.includes(kind) && quote.serviceChargeKobo >= inviting().savingKobo ? '<button type="button" class="plain" data-act="invited">Have an invite code?</button>' : "";
+  const problem = quote.inviteProblem ? `<p class="fine">${esc(quote.inviteProblem)}</p>` : "";
+  return problem + (newHere() && COUNTS.includes(kind) && quote.serviceChargeKobo >= inviting().savingKobo ? '<button type="button" class="plain" data-act="invited">Have an invite code?</button>' : "");
 };
 const inviteLink = () => (inviting() ? `<div class="list">${link("invites", `Give ${off()}, get ${off()}`, "Invite a friend to ENA Point", "gift")}</div>` : "");
 
 /** The friend types the code here, from the last page before paying. */
 function invited() {
-  return `${head("Your invite code", true)}<form data-form="invited" novalidate><p>It takes ${off()} off your first purchase of electricity, TV or internet, from ₦${withCommas(inviting().minNaira)}.</p>
+  return `${head("Your invite code", true)}<form data-form="invited" novalidate><p>It takes ${off()} off your first purchase of electricity or TV, from ₦${withCommas(inviting().minNaira)}.</p>
     ${field("invite", "Invite code", 'autocomplete="off" autocapitalize="characters" maxlength="12"', state.invite)}
     ${errorBox}<button class="btn" type="submit">Use the code</button></form>`;
 }
 function invites({ mine, error }) {
   if (!inviting()) return help();
-  const how = `<p>A friend buys electricity, TV or internet of ₦${withCommas(inviting().minNaira)} or more for the first time, with your code. They get ${off()} off. You get ${off()} off your next purchase that has a service charge.</p>`;
+  const how = `<p>A friend buys electricity or TV of ₦${withCommas(inviting().minNaira)} or more for the first time, with your code. They get ${off()} off. You get ${off()} off your next purchase that has a service charge.</p>`;
   const rules = `<h2>Good to know</h2><div class="list"><details><summary>When do I get mine?</summary><p>Three days after your friend's purchase is delivered. It then comes off your price by itself, while you're signed in.</p></details>
-    <details><summary>What doesn't count?</summary><p>Airtime, data and exam PINs, a friend who has bought here before, and a friend who shares your meter, phone number, email or card. A payment that is sent back or disputed doesn't count either.</p></details>
+    <details><summary>What doesn't count?</summary><p>Airtime, data, internet and exam PINs, a friend who has bought here before, and a friend who shares your meter, phone number, email or card. A payment that is sent back or disputed doesn't count either.</p></details>
     <details><summary>How many friends can I invite?</summary><p>You can earn up to 20 discounts in 30 days. They're discounts, so they can't be paid out as money.</p></details></div>`;
   const top = head(`Give ${off()}, get ${off()}`, true);
   if (!signedIn()) return `${top}${how}<button class="btn" data-act="joinin">Sign in to get your code</button><p class="fine mid">An email code, no password. You can keep buying without an account.</p>${rules}`;
@@ -357,7 +357,7 @@ async function reviewBill(choice) {
   const quote = await askBill(b);
   if (same()) go("billreview", { quote, bill: b });
 }
-const askBill = ({ choice, ...b }) => api("/api/bills/check", { service: b.service, account: b.account, ...choice, ...(inviting() ? { email: b.email, phone: b.phone, ...inviteOf() } : {}) }, asker());
+const askBill = ({ choice, ...b }) => api("/api/bills/check", { service: b.service, account: b.account, ...choice, ...(inviting() ? { email: b.email, phone: b.phone, ...inviteOf(b.kind) } : {}) }, asker());
 
 /* ---------------------------------------------------------------- electricity */
 /** "Ikeja" for "Ikeja Electric": short enough for a button. The full name is read out and shown before paying. */
@@ -385,7 +385,7 @@ function keepPlace(form) {
   const f = Object.fromEntries(new FormData(form).entries());
   Object.assign(state.buy, { disco: f.disco ?? (onSale().discos ? "?" : ""), type: f.type || "prepaid", meterNumber: cleanMeter(f.meterNumber), label: f.label.trim(), email: f.email.trim(), phone: f.phone.trim() });
 }
-const checkUnits = (b) => api("/api/meters/check", { meterNumber: b.meterNumber, amountNaira: b.amount, ...(b.disco ? { disco: b.disco, type: b.type, ...(inviting() ? { email: b.email, phone: b.phone, ...inviteOf() } : {}) } : {}) }, asker());
+const checkUnits = (b) => api("/api/meters/check", { meterNumber: b.meterNumber, amountNaira: b.amount, ...(b.disco ? { disco: b.disco, type: b.type, ...(inviting() ? { email: b.email, phone: b.phone, ...inviteOf("power") } : {}) } : {}) }, asker());
 /** Shows whose meter it is as soon as the number is in. Only a preview: Continue asks again. */
 let looking = 0;
 function lookUp(form) {
@@ -548,7 +548,7 @@ function order({ ref }) {
 
 function setOrder(o, result) {
   const s = orderState(result);
-  Object.assign(o, { tone: s.tone, label: s.label, heading: s.title, text: s.text, poll: s.poll, canPay: Boolean(s.canPay), paid: result.status === "paid" });
+  Object.assign(o, { tone: s.tone, label: s.label, heading: s.title, text: s.text, poll: s.poll, canPay: Boolean(s.canPay), paid: result.status === "paid", returned: ["refund-due", "refunding", "refunded"].includes((result.disco ?? result.bill)?.state) });
   if (result.order) {
     o.amount = result.order.amountKobo; o.currency = result.order.currency;
     if (result.order.unitsKwhMilli) o.units = kwh(result.order.unitsKwhMilli / 1000);
@@ -829,7 +829,7 @@ const ACTIONS = {
   invited: () => go("invited"),
   invites: () => go("invites"),
   invitesagain: () => { now().error = ""; draw(); },
-  sendcode: () => shareText(`I buy electricity and pay bills in the ENA Point app. Use my code ${now().mine.code} and get ${off()} off your first purchase of electricity, TV or internet, from ₦${withCommas(inviting().minNaira)}: https://www.enapoint.com/app`),
+  sendcode: () => shareText(`I buy electricity and pay bills in the ENA Point app. Use my code ${now().mine.code} and get ${off()} off your first purchase of electricity or TV, from ₦${withCommas(inviting().minNaira)}: https://www.enapoint.com/app`),
   leave: () => go("signin", { leaving: true }),
   account: () => go("account"),
   signout: async (_, button) => {
@@ -1017,7 +1017,7 @@ const FORMS = {
   async pay() {
     const { quote, buy: b } = now();
     const body = { meterNumber: b.meterNumber, amountNaira: b.amount, email: b.email, phone: b.phone };
-    const r = b.disco ? await api("/api/disco/initialize", { ...body, disco: b.disco, type: b.type, ...shown(quote) }, asker()) : await api("/api/payments/initialize", body);
+    const r = b.disco ? await api("/api/disco/initialize", { ...body, disco: b.disco, type: b.type, ...shown(quote, "power") }, asker()) : await api("/api/payments/initialize", body);
     await usedPlace(b);
     const again = { kind: "power", disco: b.disco, type: b.type, meterNumber: b.meterNumber, amount: b.amount };
     await startOrder({ again, email: b.email.toLowerCase(), ref: r.reference, title: b.type === "postpaid" && b.disco ? `${quote.supplier} bill` : `${quote.supplier} units`, meter: b.meterNumber, amount: toPay(quote), currency: "NGN" }, r.authorizationUrl);
@@ -1048,7 +1048,7 @@ const FORMS = {
   },
   async paybill() {
     const { quote, bill: b } = now();
-    const r = await api("/api/bills/initialize", { service: b.service, account: b.account, email: b.email, phone: b.phone, ...shown(quote), ...b.choice }, asker());
+    const r = await api("/api/bills/initialize", { service: b.service, account: b.account, email: b.email, phone: b.phone, ...shown(quote, b.kind), ...b.choice }, asker());
     const again = { kind: b.kind, service: b.service, account: b.account, plan: b.choice.plan, amount: b.choice.amountNaira };
     await startOrder({ again, email: b.email.toLowerCase(), ref: r.reference, title: quote.title, plan: quote.plan, to: quote.account, amount: toPay(quote), currency: "NGN" }, r.authorizationUrl);
   },

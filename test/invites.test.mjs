@@ -11,7 +11,7 @@ const { approveRefund } = await import("../netlify/lib/disco.mts");
 
 test.beforeEach(async () => {
   Object.assign(process.env, {
-    CONTEXT: "production", PAYSTACK_SECRET_KEY: LIVE_KEY, RESEND_API_KEY: "re_unit", ACCOUNTS: "on", INVITES: "on", DISCO_FEE_NAIRA: "100", BILLS_FEES: "airtime=0, data=0, tv=100, internet=50, exam=100",
+    CONTEXT: "production", PAYSTACK_SECRET_KEY: LIVE_KEY, RESEND_API_KEY: "re_unit", ACCOUNTS: "on", INVITES: "on", DISCO_FEE_NAIRA: "100", BILLS_FEES: "airtime=0, data=0, tv=100, internet=100, exam=100",
     VTPASS_LIVE: "true", VTPASS_API_KEY: "unit", VTPASS_SECRET_KEY: "unit", VTPASS_PUBLIC_KEY: "unit",
   });
   delete process.env.PAYSTACK_WEBHOOK_SECRET;
@@ -172,6 +172,9 @@ test("one discount can't be spread over many payment pages, also when they are a
   assert.equal((await call(check, mine(), a.key)).savingKobo, undefined, "the review step already says so");
   await pg.query("UPDATE saving_pages SET opened_at = now() - interval '25 hours'");
   assert.equal((await call(init, mine({ savingKobo: 10000 }), a.key)).status, 201);
+  // Pages can't be saved up over many days either.
+  for (let i = 0; i < 8; i++) { await pg.query("DELETE FROM saving_pages"); await call(init, mine({ savingKobo: 10000 }), a.key); }
+  assert.equal((await pg.query("SELECT count(*)::int AS n FROM orders WHERE metadata->'saving'->>'why' = 'reward'")).rows[0].n, 10);
   // A friend: the limit follows the meter, whichever email or phone is typed.
   await pg.query("DELETE FROM orders WHERE metadata->'saving'->>'why' = 'reward'");
   const b = await inviter("bola@example.com");
@@ -179,6 +182,24 @@ test("one discount can't be spread over many payment pages, also when they are a
   for (let i = 0; i < 5; i++) opened.push((await call(init, token({ invite: b.code, savingKobo: 10000, email: `f${i}@example.com`, phone: `0803000010${i}` }))).status);
   assert.deepEqual(opened, [201, 201, 201, 409, 409]);
   assert.match((await call(check, token({ invite: b.code, email: "f9@example.com", phone: "08030000199" }))).inviteProblem, /several payment pages/);
+});
+
+test("a page that couldn't open doesn't use up the discount", async () => {
+  const a = await inviter();
+  world.paystackDown = true;
+  for (let i = 0; i < 4; i++) assert.equal((await call(init, token({ invite: a.code, savingKobo: 10000 }))).status, 502);
+  world.paystackDown = false;
+  assert.equal((await call(init, token({ invite: a.code, savingKobo: 10000 }))).status, 201);
+});
+
+test("airtime bought for a friend doesn't make them the same person", async () => {
+  const a = await inviter();
+  const air = await call(billInit, { service: "mtn", account: "08030000001", amountNaira: 50, email: "ada@example.com", totalKobo: 5000 });
+  await settle(air.reference);
+  assert.equal((await call(check, token({ invite: a.code }))).savingKobo, 10000);
+  await friendBuys(a.code);
+  await hourly();
+  assert.equal((await call(invites, null, a.key)).ready, 1);
 });
 
 test("no reward when both paid with one card, or it wasn't the friend's first purchase", async () => {
@@ -220,6 +241,7 @@ test("a payment that was sent back or disputed earns nothing, before and after t
   ref = await again();
   await hourly();
   assert.equal(await ready(), 1);
+  await event("refund.pending", { transaction_reference: ref });
   await event("refund.failed", { transaction_reference: ref });
   assert.equal(await ready(), 1);
   await event("refund.processed", { transaction_reference: ref });

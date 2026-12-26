@@ -105,7 +105,7 @@ Everything in 1.1, plus an account for people who want one. If 1.1 is never sent
 ## Version 1.3: Refer & Earn (draft, for the owner to approve)
 Everything in 1.2, plus invites. If 1.2 is never sent, add its changes too. Turn `ACCOUNTS` and `INVITES` on **before** sending it (`invites.md`).
 
-- **What's new:** Invite a friend. They get ₦100 off their first purchase of electricity, TV or internet from ₦1,000, and you get ₦100 off your next one after theirs is delivered.
+- **What's new:** Invite a friend. They get ₦100 off their first purchase of electricity or TV from ₦1,000, and you get ₦100 off your next one after theirs is delivered.
 - **Notes for the reviewer**, added to 1.2's:
-> The app has an optional invite code. It takes ₦100 off our service charge on electricity, TV or internet. It is a discount: no money, points or balance is held, and nothing can be cashed out. To see it: Home > Give ₦100, get ₦100.
+> The app has an optional invite code. It takes ₦100 off our service charge on a first purchase of electricity or TV. It is a discount: no money, points or balance is held, and nothing can be cashed out. To see it: Home > Give ₦100, get ₦100.
 - **Privacy answers:** the same data types as before.
