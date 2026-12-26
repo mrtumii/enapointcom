@@ -226,3 +226,40 @@ test("a token that never comes: the page says the refund waits for approval, the
   await page.getByText("Money sent back").waitFor();
   world.vtpass.answer = "delivered";
 });
+
+test("the owner approves a wallet withdrawal on the staff page, and sees a frozen wallet", opts, async () => {
+  shopIs({ disco: true, bills: true, accounts: true, wallet: true });
+  process.env.ENA_ADMIN_PASSWORD = "unit";
+  world.refunds = [];
+  const { rows: [{ id: account }] } = await pg.query("INSERT INTO accounts (email) VALUES ('w<b>@example.com') RETURNING id");
+  const put = async (ref, naira) => {
+    const { rows: [o] } = await pg.query("INSERT INTO orders (reference, email, purpose, amount_kobo, provider, provider_ref, status, paid_at, metadata) VALUES ($1, 'w<b>@example.com', 'wallet-topup', $2, 'paystack', $3, 'paid', now(), $4) RETURNING id", [ref, naira * 100, String(naira), JSON.stringify({ buyer: String(account), live: true })]);
+    await pg.query("INSERT INTO wallet_entries (account_id, live, kobo, kind, order_id, key) VALUES ($1, true, $2, 'topup', $3, $4)", [account, naira * 100, o.id, `topup/${ref}`]);
+    return o.id;
+  };
+  const { askWithdrawal, freeze } = await import("../../../netlify/lib/ledger.mts");
+  await askWithdrawal(account, [{ order: await put("WAL-DESK1", 7000), kobo: 500000 }]);
+  const desk = await open("/dashboard", { width: 1280, height: 800 });
+  await desk.locator('input[type="password"]').fill("unit");
+  await desk.keyboard.press("Enter");
+  await desk.locator('[data-tab="discos"]').click();
+  await desk.getByText("Customers hold ₦2,000").waitFor();
+  desk.once("dialog", (d) => d.dismiss());
+  await desk.press1("Approve");
+  assert.equal(world.refunds.length, 0, "saying no sends nothing");
+  await desk.shot("wallet-staff");
+  desk.once("dialog", (d) => d.accept());
+  await desk.press1("Approve");
+  await desk.getByText("Approved. Paystack has it.").waitFor();
+  assert.deepEqual(world.refunds.map((r) => [r.transaction, r.amount]), [[7000, 500000]]);
+  await pg.query(`UPDATE orders SET metadata = metadata || '{"disputed":true}' WHERE reference = 'WAL-DESK1'`);
+  await freeze(account, true, "A payment into it is disputed: WAL-DESK1");
+  await desk.reload();
+  await desk.locator('[data-tab="discos"]').click();
+  desk.once("dialog", (d) => d.accept());
+  await desk.press1("Take ₦2,000 out");
+  await desk.getByText(/withdrawal of this payment is open/).waitFor(); // its withdrawal is still on its way
+  desk.once("dialog", (d) => d.accept());
+  await desk.press1("Unfreeze");
+  await desk.getByText("The wallet works again.").waitFor();
+});

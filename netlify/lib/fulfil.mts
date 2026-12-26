@@ -6,6 +6,8 @@ import { receipt, sendEmail } from "./email.mts";
 import type { PaystackTx } from "./paystack.mts";
 import { accountOf, isSupplied, settleDisco, supplyOf } from "./disco.mts";
 import { announce, spokenAmount } from "./soundbox.mts";
+import { creditTopup } from "./ledger.mts";
+import { topupPaid } from "./wallet.mts";
 
 /*
  * Turns a paid Stripe Checkout Session or Paystack transaction into a fulfilled order.
@@ -125,6 +127,12 @@ async function complete(order: OrderRow, payment: Payment): Promise<Outcome> {
   const details = { customer: who, ...payment.details };
   let won = false;
 
+  if (order.purpose === "wallet-topup") {
+    if (!(await creditTopup(order, details, paymentRef))) return "already-paid";
+    await logEvent(order, provider, "settled", log);
+    await topupPaid(order).catch((e) => console.error("[wallet] receipt:", e instanceof Error ? e.message : e));
+    return "fulfilled";
+  }
   if (isSupplied(order)) {
     won = await settleDisco(order, details, paymentRef, log);
   } else if (order.purpose === "meter-topup") {

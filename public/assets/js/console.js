@@ -501,6 +501,7 @@
 
   function loadDiscos() {
     busy("[data-disco-setup]");
+    loadWallets();
     api("/api/admin/disco")
       .then(function (d) {
         document.querySelector("[data-disco-setup]").innerHTML =
@@ -514,13 +515,13 @@
               return "<tr><td>" + when(o.paidAt) + '</td><td><b class="mono">' + esc(o.reference) + '</b><br><span class="small">' + esc(o.email) + '</span></td><td class="mono">' + esc(o.meterNumber) + '<br><span class="small">' + esc(o.disco) + '</span></td><td class="num">' + naira(o.amountKobo) +
                 '</td><td><span class="tag ' + (o.state === "delivered" || o.state === "refunded" ? "ok" : "warn") + '">' + esc(label[o.state] || o.state) + "</span></td><td>" +
                 (o.state === "stuck" ? '<button class="btn ghost tiny-btn" type="button" data-recheck="' + esc(o.reference) + '">Check and try again</button>' : "") +
-                (o.state === "refund-due" ? '<button class="btn tiny-btn" type="button" data-approve="' + esc(o.reference) + '" data-amount="' + esc(naira(o.amountKobo)) + '">Approve refund</button>' : "") + "</td></tr>";
+                (o.state === "refund-due" ? '<button class="btn tiny-btn" type="button" data-approve="' + esc(o.reference) + '" data-amount="' + esc(naira(o.amountKobo)) + '"' + (o.toWallet ? " data-wallet" : "") + '>Approve refund</button>' : "") + "</td></tr>";
             }).join("")
           : '<tr><td colspan="6" class="small">No paid orders yet.</td></tr>';
         document.querySelectorAll("[data-approve]").forEach(function (button) {
           button.addEventListener("click", function () {
             var ref = button.getAttribute("data-approve");
-            if (!window.confirm("Send " + button.getAttribute("data-amount") + " back to the customer for " + ref + "? This can't be undone.")) return;
+            if (!window.confirm("Send " + button.getAttribute("data-amount") + " back to the customer for " + ref + (button.hasAttribute("data-wallet") ? ", into their wallet" : "") + "? This can't be undone.")) return;
             button.disabled = true;
             var msg = document.querySelector("[data-disco-msg]");
             setMessage(msg, "Sending the refund to Paystack…", "");
@@ -541,6 +542,46 @@
         });
       })
       .catch(function (err) { oops("[data-disco-setup]", err); });
+  }
+
+  /* ----------------------------------------------------------------- wallet */
+
+  // Money leaves a wallet for a card or bank account only from here.
+  function loadWallets() {
+    var desk = document.querySelector("[data-wallet-desk]"), msg = document.querySelector("[data-wallet-msg]");
+    api("/api/admin/wallet")
+      .then(function (d) {
+        desk.hidden = !(d.on || d.owedKobo || d.withdrawals.length || d.frozen.length);
+        document.querySelector("[data-wallet-owed]").textContent = "Customers hold " + naira(d.owedKobo) + " in " + d.holders + (d.holders === 1 ? " wallet. " : " wallets. ") + "This is their money, so keep at least that much. " + (d.on ? "" : "The wallet is switched off; withdrawals still work.");
+        var label = { waiting: "Needs your approval", sending: "Paystack is sending it", sent: "Sent", help: "Needs a person", returned: "Put back in the wallet" };
+        var act = function (action, id, text, ask, ref) { return '<button class="btn ' + (action === "approve" ? "" : "ghost ") + 'tiny-btn" type="button" data-wallet-act="' + action + '" data-id="' + esc(id) + '" data-ref="' + esc(ref || "") + '" data-ask="' + esc(ask) + '">' + text + "</button> "; };
+        document.querySelector("[data-wallet-list]").innerHTML = d.withdrawals.length
+          ? d.withdrawals.map(function (w) {
+              return "<tr><td>" + when(w.at) + "</td><td>" + esc(w.email) + '</td><td class="mono">' + esc(w.reference) + '</td><td class="num">' + naira(w.kobo) + '</td><td><span class="tag ' + (w.state === "sent" || w.state === "returned" ? "ok" : "warn") + '">' + esc(label[w.state] || w.state) + "</span>" + (w.detail ? '<br><span class="small">' + esc(w.detail) + "</span>" : "") + "</td><td>" +
+                (w.state === "waiting" ? act("approve", w.id, "Approve", "Send " + naira(w.kobo) + " back to " + w.email + "? This can't be undone.") : "") +
+                (w.state === "help" ? act("sent", w.id, "It was sent", "Only if Paystack shows that " + naira(w.kobo) + " was sent. Mark it as sent?") : "") +
+                (w.state === "waiting" || w.state === "help" ? act("return", w.id, "Put it back", "Put " + naira(w.kobo) + " back in the customer's wallet?") : "") + "</td></tr>";
+            }).join("")
+          : '<tr><td colspan="6" class="small">Nobody has asked for money back.</td></tr>';
+        document.querySelector("[data-wallet-frozen]").innerHTML = d.frozen.length ? '<h2 style="margin:34px 0 14px">Frozen wallets</h2>' + d.frozen.map(function (f) {
+          return '<div class="spec-row"><span class="k">' + esc(f.email) + ", " + naira(f.kobo) + '</span><span class="v">' + esc(f.why) + " " + act("unfreeze", f.account, "Unfreeze", "Let this customer spend and withdraw all " + naira(f.kobo) + " again? If a payment went back to their bank, take it out of the wallet first, or they have the money twice.") + "</span></div>" +
+            (f.payments || []).map(function (p) {
+              return '<div class="spec-row"><span class="k mono">' + esc(p.reference) + '</span><span class="v">' + (p.pending ? esc(naira(p.kobo)) + " is still on its way back to the customer. Keep the wallet frozen until Paystack has finished." : act("remove", f.account, "Take " + naira(Math.min(p.kobo, f.kobo)) + " out", "Only if Paystack shows that " + naira(p.kobo) + " of payment " + p.reference + " went back to the customer. Take it out of the wallet? This can't be undone.", p.reference)) +
+                (p.disputed ? act("won", f.account, "Bank decided for us", "Only if Paystack shows that the dispute on " + p.reference + " is over and ENA keeps the money. Leave it in the wallet?", p.reference) : "") + "</span></div>";
+            }).join("") + (f.payments ? "" : '<p class="small">Paystack didn\'t answer, so this can\'t show whether a payment went back. Reload before you unfreeze.</p>');
+        }).join("") : "";
+        document.querySelectorAll("[data-wallet-act]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            if (!window.confirm(button.getAttribute("data-ask"))) return;
+            button.disabled = true;
+            setMessage(msg, "One moment…", "");
+            api("/api/admin/wallet", { method: "POST", body: { id: button.getAttribute("data-id"), reference: button.getAttribute("data-ref"), action: button.getAttribute("data-wallet-act") } })
+              .then(function (r) { setMessage(msg, r.reply, r.ok ? "good" : "bad"); loadWallets(); })
+              .catch(function (err) { button.disabled = false; setMessage(msg, err.message, "bad"); });
+          });
+        });
+      })
+      .catch(function (err) { desk.hidden = false; setMessage(msg, err.message, "bad"); });
   }
 
   /* -------------------------------------------------------------- enquiries */

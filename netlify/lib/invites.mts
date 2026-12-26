@@ -3,6 +3,7 @@ import { accountOf, accountsEnabled, cleanSaved, inboxOf, type Account } from ".
 import { billFees } from "./bills.mts";
 import { discoFee, supplierReady, supplyOf, type BillKind } from "./disco.mts";
 import { db, fail, text } from "./http.mts";
+import { walletOf } from "./ledger.mts";
 import { logEvent, type OrderRow } from "./payments.mts";
 import { isPaystackTestKey, listRefunds, paystackSecret, verifyTransaction } from "./paystack.mts";
 
@@ -219,6 +220,7 @@ async function refusal(account: Account, order: OrderRow): Promise<string> {
   if (order.status !== "paid" || supplyOf(order).state !== "delivered") return "not-delivered";
   if (await isInviter(account, person)) return "same-person";
   if (await boughtBefore(person, order)) return "not-first";
+  if (order.provider === "wallet") return (await walletOf(String(order.metadata?.buyer))).frozen ? "reversed" : ""; // its money was confirmed when it was added
   const [tx, refunds] = await Promise.all([verifyTransaction(order.reference), order.provider_ref ? listRefunds(order.provider_ref) : null]);
   if (!tx || !refunds) return "later";
   return tx.status === "success" && !refunds.some((r) => r.status !== "failed") ? "" : "reversed";
@@ -231,4 +233,13 @@ export async function paymentReversed(order: OrderRow): Promise<void> {
     SELECT a.id, o.id, 'void' FROM orders o JOIN accounts a ON a.id::text = o.metadata->'saving'->>'account' WHERE o.id = ${order.id} AND o.metadata->'saving'->>'why' = 'friend'
     ON CONFLICT (order_id) DO UPDATE SET state = 'void' WHERE rewards.state <> 'void' RETURNING id`;
   if (row) await logEvent(order, "invites", "no-reward:reversed", {});
+}
+
+/** The same for what was bought from a wallet, when a payment into that wallet was taken back. */
+export async function walletReversed(buyer: string): Promise<void> {
+  await db().sql`
+    INSERT INTO rewards (account_id, order_id, state)
+    SELECT a.id, o.id, 'void' FROM orders o JOIN accounts a ON a.id::text = o.metadata->'saving'->>'account'
+    WHERE o.provider = 'wallet' AND o.metadata->>'buyer' = ${buyer}::text AND o.metadata->'saving'->>'why' = 'friend'
+    ON CONFLICT (order_id) DO UPDATE SET state = 'void' WHERE rewards.state IN ('waiting', 'ready')`;
 }

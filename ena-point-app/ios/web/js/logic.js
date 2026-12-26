@@ -39,11 +39,14 @@ const BILL_DONE = { airtime: "Airtime sent", data: "Data sent", tv: "Your TV is 
  * tone: ok = finished, wait = still moving, bad = needs attention. poll = ask again soon.
  */
 export function orderState(result) {
-  const { status, disco, bill, token } = result;
+  const { status, disco, bill, token, wallet } = result;
   if (status === "expired") return { tone: "bad", label: "Not paid", title: "This payment page closed before it was paid", text: "No money was taken. You can start again.", poll: false };
   if (status === "failed") return { tone: "bad", label: "Not completed", title: "The payment didn't go through", text: "If money left your account, don't pay again. Tap Get help and we'll trace it.", poll: false, canPay: true };
   if (status !== "paid") return { tone: "wait", label: "Not confirmed", title: "Waiting for your payment", text: "Bank transfers can take a few minutes. If you've paid, don't pay again: this page updates by itself.", poll: true, canPay: status === "pending" };
+  if (wallet) return { tone: "ok", label: "Added", title: "The money is in your wallet", text: "You can spend it here, or send it back to yourself at any time.", poll: false };
   const bought = bill ?? disco;
+  if (bought?.wallet && bought.state === "refund-due") return { tone: "wait", label: "Refund waiting", title: "Your refund is waiting for approval", text: "We couldn't deliver this, so the full amount goes back to your wallet. Our team has to approve it first. Please don't pay again for this order.", poll: true };
+  if (bought?.wallet && bought.state === "refunded") return { tone: "ok", label: "Back in your wallet", title: "Your money is back in your wallet", text: "We couldn't deliver this, so the full amount is in your wallet again.", poll: false };
   if (bought?.state === "refund-due") return { tone: "wait", label: "Refund waiting", title: "Your refund is waiting for approval", text: "We couldn't deliver this, so the full amount is owed back to you. Our team has to approve it first, and we email you when they have. Please don't pay again for this order.", poll: true };
   if (bought?.state === "refunding") return { tone: "wait", label: "Money coming back", title: "We're sending your money back", text: "We couldn't deliver this, so the full amount is going back to the way you paid. It can take up to 10 working days to show in your account.", poll: true };
   if (bought?.state === "refunded") return { tone: "ok", label: "Money sent back", title: "Your money was sent back", text: "We couldn't deliver this. The full amount went back to the way you paid, and can take up to 10 working days to show in your account.", poll: false };

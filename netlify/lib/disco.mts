@@ -1,6 +1,7 @@
 import { db, fail, json, reference } from "./http.mts";
 import { receipt, sendEmail } from "./email.mts";
 import type { Saving } from "./invites.mts";
+import { refundToWallet, spend } from "./ledger.mts";
 import { logEvent, type OrderRow } from "./payments.mts";
 import { createRefund, initialize, isPaystackTestKey, listRefunds, paystackSecret, type Refund } from "./paystack.mts";
 import { onLiveSite } from "./shop.mts";
@@ -105,10 +106,10 @@ export type Supply = {
 export const accountOf = (o: OrderRow) => o.meter_number || supplyOf(o).account || "";
 export const supplyOf = (o: OrderRow) => o.metadata?.disco as Supply;
 
-/** Moves an order from one supply state to the next. Only one caller can win each move. */
+/** Moves an order from one supply state to the next. Only one caller can win each move. Money on its way to the card is no longer meant for the wallet. */
 async function move(order: OrderRow, from: string, change: Partial<Supply>): Promise<OrderRow | null> {
   const [row] = await db().sql<OrderRow>`
-    UPDATE orders SET metadata = jsonb_set(metadata, '{disco}', (metadata->'disco') || ${JSON.stringify(change)}::jsonb)
+    UPDATE orders SET metadata = jsonb_set(CASE WHEN ${change.state === "refunding"}::boolean THEN metadata - 'refundTo' ELSE metadata END, '{disco}', (metadata->'disco') || ${JSON.stringify(change)}::jsonb)
     WHERE id = ${order.id} AND status = 'paid' AND metadata->'disco'->>'state' = ${from}
       AND COALESCE(metadata->'disco'->>'checkedAt', '') = ${supplyOf(order).checkedAt ?? ""}
     RETURNING *`;
@@ -165,11 +166,12 @@ async function noteRefund(order: OrderRow, refund: string, message = ""): Promis
   await sendEmail(order.email, `Your money is coming back ${order.reference}`, m.html, m.text);
 }
 
-/** The refund that returns the whole payment. "needs-attention" also covers a refund of only part of it. */
+/** How far the refunds that return the whole payment together are. "needs-attention" also covers a refund of only part of it. */
 const refundStatus = (order: OrderRow, refunds: Refund[]) => {
-  const whole = refunds.filter((r) => Number(r.amount) >= order.amount_kobo);
-  if (!whole.length) return "needs-attention";
-  return String((whole.find((r) => r.status !== "failed") ?? whole[0]).status || "pending");
+  const live = refunds.filter((r) => r.status !== "failed");
+  if (!live.length && refunds.some((r) => Number(r.amount) >= order.amount_kobo)) return "failed";
+  if (live.reduce((sum, r) => sum + Number(r.amount), 0) < order.amount_kobo) return "needs-attention";
+  return String((live.find((r) => r.status !== "processed") ?? live[0]).status || "pending");
 };
 
 /** Returns the money of an order nothing was bought for, once a person has approved it. Paystack is always asked what it has already sent back first. */
@@ -183,6 +185,8 @@ async function giveBack(order: OrderRow): Promise<void> {
   const refunds = await listRefunds(order.provider_ref);
   if (!refunds) return;
   if (refunds.length) return noteRefund(mine, refundStatus(order, refunds));
+  const [fresh] = await db().sql`SELECT 1 FROM orders WHERE id = ${order.id} AND metadata->>'disputed' IS NULL`;
+  if (!fresh) return; // the bank may be taking it back already. Staff were told
   const r = await createRefund({ transactionId: order.provider_ref, reference: `${order.reference}-BACK`, amountKobo: order.amount_kobo, note: "Not delivered: the supplier sold nothing" });
   if (r.ok) return noteRefund(mine, String(r.data?.status || "pending"));
   // No answer, or "already exists": the refund may be there, so the next round asks. Anything else is a refusal.
@@ -300,15 +304,38 @@ export async function supply(order: OrderRow): Promise<void> {
     : await buy({ requestId: c.requestId!, serviceID: c.id, meterNumber: order.meter_number, type: c.type!, naira: faceNaira(order), phone: order.phone }));
 }
 
+/** Who is signed in. `tap` is there when they pay from the wallet: the same tap sent twice is one payment. */
+export type Buyer = { account: string; tap?: string; payKobo?: number };
+/** The order an earlier send of the same tap made. */
+export async function tapped(buyer: Buyer | null): Promise<OrderRow | null> {
+  if (!buyer?.tap) return null;
+  const [row] = await db().sql<OrderRow>`SELECT * FROM orders WHERE metadata->>'tap' = ${`${buyer.account}/${buyer.tap}`}::text`;
+  return row ?? null;
+}
+/** Makes sure a tap that hasn't paid never will, so "nothing was taken" stays true for an earlier send that is still running. */
+export async function closeTap(buyer: Buyer): Promise<void> {
+  const tap = `${buyer.account}/${buyer.tap}`;
+  await db().sql`
+    INSERT INTO orders (reference, purpose, amount_kobo, provider, status, metadata)
+    VALUES (${reference("TAP", 10)}, 'wallet-refused', 0, 'wallet', 'failed', ${JSON.stringify({ tap })}::jsonb) ON CONFLICT DO NOTHING`;
+  await db().sql`UPDATE orders SET status = 'failed' WHERE metadata->>'tap' = ${tap}::text AND status = 'pending'`;
+}
+const paidFromWallet = (order: OrderRow) => json({ reference: order.reference, paid: true, at: order.created_at }, 201);
+/** The whole answer when this tap already paid, so a lost connection can't make somebody pay twice. */
+export const alreadyPaid = async (buyer: Buyer | null) => { const o = await tapped(buyer); return o?.status === "paid" ? paidFromWallet(o) : null; };
+
 /** Records an order for something VTpass supplies and opens its Paystack page. Everything must have been checked first. */
-export async function openSupplied(req: Request, o: { purpose: "disco-token" | "bill"; email: string; phone: string; meterNumber: string; kobo: number; feeKobo: number; supply: Supply; productName?: string; saving?: Saving | null }): Promise<Response> {
+export async function openSupplied(req: Request, o: { purpose: "disco-token" | "bill"; email: string; phone: string; meterNumber: string; kobo: number; feeKobo: number; supply: Supply; productName?: string; saving?: Saving | null; buyer?: Buyer | null }): Promise<Response> {
   const sql = db().sql;
   const ref = reference("ENA", 10), feeKobo = o.feeKobo - (o.saving?.kobo ?? 0); // a discount comes off ENA's fee, so the supplier is paid the same
-  const [order] = await sql<OrderRow>`
+  if (o.buyer?.tap && o.buyer.payKobo !== o.kobo + feeKobo) return fail("The price has changed since you looked. Nothing was taken from your wallet. Go back and check it again.", 409);
+  const [inserted] = await sql<OrderRow>`
     INSERT INTO orders (reference, email, phone, meter_number, purpose, amount_kobo, service_charge_kobo, units_kwh_milli, provider, metadata)
-    VALUES (${ref}, ${o.email}, ${o.phone}, ${o.meterNumber}, ${o.purpose}, ${o.kobo + feeKobo}, ${feeKobo}, 0, 'paystack',
-            ${JSON.stringify({ disco: o.supply, live: vtpassLive(), productName: o.productName, saving: o.saving ?? undefined })}::jsonb)
-    RETURNING *`;
+    VALUES (${ref}, ${o.email}, ${o.phone}, ${o.meterNumber}, ${o.purpose}, ${o.kobo + feeKobo}, ${feeKobo}, 0, ${o.buyer?.tap ? "wallet" : "paystack"},
+            ${JSON.stringify({ disco: o.supply, live: vtpassLive(), productName: o.productName, saving: o.saving ?? undefined, buyer: o.buyer?.account, tap: o.buyer?.tap ? `${o.buyer.account}/${o.buyer.tap}` : undefined })}::jsonb)
+    ON CONFLICT DO NOTHING RETURNING *`;
+  if (o.buyer?.tap) return payFromWallet(inserted ?? (await tapped(o.buyer))!, o.kobo + feeKobo, o.meterNumber || o.supply.account || "", o.buyer);
+  const order = inserted!;
   const page = await initialize({
     email: o.email, amountKobo: order.amount_kobo, reference: ref,
     callbackUrl: `${new URL(req.url).origin}/pay/return.html?reference=${encodeURIComponent(ref)}`,
@@ -322,6 +349,17 @@ export async function openSupplied(req: Request, o: { purpose: "disco-token" | "
   await sql`UPDATE orders SET authorization_url = ${page.url} WHERE id = ${order.id}`;
   await logEvent(order, "paystack", "initialized", { amountKobo: order.amount_kobo });
   return json({ reference: ref, authorizationUrl: page.url }, 201);
+}
+
+async function payFromWallet(order: OrderRow, kobo: number, number: string, buyer: Buyer): Promise<Response> {
+  const again = "Nothing was taken from your wallet. Please go back and check the price again.";
+  if (order.amount_kobo !== kobo || !supplyOf(order) || accountOf(order) !== number) return fail(again, 409);
+  const paid = await spend(order, buyer.account);
+  if (paid === "short") return fail("Your wallet can't pay for this right now. Nothing was taken. Add money, or pay another way.", 409);
+  if (paid === "already") return (await alreadyPaid(buyer)) ?? fail(again, 409);
+  await logEvent(paid, "wallet", "settled", { amountKobo: kobo });
+  await supply(paid).catch((e) => console.error("[disco] supply:", e instanceof Error ? e.message : e));
+  return paidFromWallet(order);
 }
 
 /** Marks a Disco or bill order paid and buys it. Returns true when this call settled it. */
@@ -377,16 +415,34 @@ export async function recheck(order: OrderRow): Promise<"delivered" | "trying" |
   return state === "delivered" ? "delivered" : state === "refunding" || state === "refunded" ? "refunding" : "trying";
 }
 
+/** Paid from the wallet, or the customer asked for it there. */
+export const backToWallet = (o: OrderRow) => o.provider === "wallet" || o.metadata?.refundTo === "wallet";
+
 /** Staff's "Approve refund". This is the only way the site sends a customer's money back. */
-export async function approveRefund(order: OrderRow): Promise<"delivered" | "refunding" | "refund-due" | "refused"> {
+export async function approveRefund(order: OrderRow): Promise<"delivered" | "refunding" | "refund-due" | "refused" | "disputed" | "later" | "partly"> {
   const s = supplyOf(order);
   if (s.state === "delivered") return "delivered";
   if (s.state === "refunding" || s.state === "refunded") return "refunding";
-  if (s.state !== "refund-due" || order.status !== "paid" || !order.provider_ref || !paystackSecret() || Boolean(order.metadata?.live) === isPaystackTestKey()) return "refused";
+  if (s.state !== "refund-due" || order.status !== "paid" || (!order.provider_ref && !backToWallet(order)) || !paystackSecret() || Boolean(order.metadata?.live) === isPaystackTestKey()) return "refused";
+  if (order.metadata?.disputed) return "disputed"; // the bank may already be taking the money back
   // It may have waited for days, so ask once more whether it was sold after all.
   const last = supplierReady() ? await requery(s.requestId!) : null;
   if (last?.state === "delivered") await finish(order, last);
-  else {
+  else if (backToWallet(order)) {
+    // The card may have been paid back by hand. Then the wallet must not get it too.
+    const refunds = order.provider === "wallet" ? [] : await listRefunds(order.provider_ref!);
+    if (!refunds) return "later";
+    if (refunds.some((r) => r.status !== "failed")) {
+      if (!(await refundChanged(order))) return "later";
+      const [now] = await db().sql<OrderRow>`SELECT * FROM orders WHERE id = ${order.id}`;
+      return supplyOf(now).state === "refund-due" ? "partly" : "refunding";
+    }
+    if (await refundToWallet(order)) {
+      await logEvent(order, "console", "refund-approved", { amountKobo: order.amount_kobo, to: "wallet" });
+      const m = receipt("Your money is back in your wallet", [["Amount", `₦${(order.amount_kobo / 100).toLocaleString("en-NG")}`], ["For", s.name], ["Reference", order.reference]], ["We couldn't deliver what you paid for, so the full amount is in your wallet. You can spend it now, or send it back to yourself."]);
+      await sendEmail(order.email, `Your money is back in your wallet ${order.reference}`, m.html, m.text);
+    }
+  } else {
     const row = await move(order, "refund-due", { state: "refunding", checkedAt: now() });
     if (row) {
       await logEvent(order, "console", "refund-approved", { amountKobo: order.amount_kobo });
@@ -395,12 +451,19 @@ export async function approveRefund(order: OrderRow): Promise<"delivered" | "ref
   }
   const [after] = await db().sql<OrderRow>`SELECT * FROM orders WHERE id = ${order.id}`;
   const state = supplyOf(after).state;
+  if (after.metadata?.disputed && state !== "delivered") return "disputed";
   return state === "delivered" ? "delivered" : state === "refunding" || state === "refunded" ? "refunding" : state === "refund-due" ? "refund-due" : "refused";
+}
+
+/** The customer's bank has opened a dispute on this payment. Staff are told once, and the site won't send the money back as well. */
+export async function disputed(order: OrderRow): Promise<void> {
+  const [row] = await db().sql<OrderRow>`UPDATE orders SET metadata = metadata || '{"disputed":true}'::jsonb WHERE id = ${order.id} AND metadata->>'disputed' IS NULL RETURNING *`;
+  if (row) await tellStaff(row, "A payment is disputed", ["Answer it in Paystack. The site won't refund this order while the bank may already be taking the money back. If a refund is still owed, send it in Paystack; the order updates by itself."]);
 }
 
 /** What the receipt page shows. */
 export function shapeSupply(o: OrderRow) {
-  const s = supplyOf(o);
-  if (s.kind) return { kind: s.kind, name: s.name, plan: s.plan ?? null, account: s.account ?? "", holder: s.holder, state: s.state ?? null, pins: s.pins ?? [] };
-  return { name: s.name, type: s.type, holder: s.holder, state: s.state ?? null, token: s.token || null, units: s.units || null };
+  const s = supplyOf(o), wallet = backToWallet(o) ? { wallet: true } : {};
+  if (s.kind) return { ...wallet, kind: s.kind, name: s.name, plan: s.plan ?? null, account: s.account ?? "", holder: s.holder, state: s.state ?? null, pins: s.pins ?? [] };
+  return { ...wallet, name: s.name, type: s.type, holder: s.holder, state: s.state ?? null, token: s.token || null, units: s.units || null };
 }

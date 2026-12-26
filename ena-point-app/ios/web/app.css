@@ -132,6 +132,7 @@ textarea { resize: none; } input.number { font-size: 21px; font-weight: 600; fon
 .ok .tag svg { background: var(--ok); } .wait .tag svg { background: var(--warn); } .bad .tag svg { background: var(--bad); }
 .token { display: grid; gap: 14px; background: var(--tint); margin: 4px -20px; padding: 24px 20px 20px; } .token small { color: var(--ink); font-size: 16px; }
 .token p { font-size: clamp(33px, 10.4vw, 46px); font-weight: 700; letter-spacing: -.02em; line-height: 1.32; word-spacing: .12em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+.youhave { background: var(--tint); margin: 0 -20px; padding: 20px; } .youhave b { display: block; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .spin { display: flex; align-items: center; gap: 10px; color: var(--steel); font-size: 16px; }
 .spin i { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--flame); animation: r 1s linear infinite; }

@@ -36,7 +36,7 @@ Owner and approver: Yusuf Tumi Abubakar. Agents draft; the owner approves.
 4. One Paystack reference = one meter credit or one order. Store every reference with a unique constraint; refuse duplicates. Paystack retries webhooks for up to 72 hours in live mode.
 5. Real money is taken for units only when the site can deliver them (`topupProvider`). Never weaken that check. Units come from the meter's own tariff and are shown to the customer before payment.
 6. A top-up shows as delivered only after the meter backend accepts it. Until then the customer sees "Waiting" and the reference.
-7. Units that can't be delivered stay queued for staff and are never sent twice. **Money for something that was never delivered goes back to the customer** (owner, 2026-12-24). **The owner approves each refund** (same day): no code may send money back without it. For everything VTpass supplies, the order waits as `refund-due` once VTpass confirms nothing was sold, and "Approve refund" on the staff page sends the whole payment back once, to the way they paid (`approveRefund` in `netlify/lib/disco.mts`). ENA's own meter units are still refunded by the owner. If a wallet is ever built, customers must be able to withdraw from it (complaint 5).
+7. Units that can't be delivered stay queued for staff and are never sent twice. **Money for something that was never delivered goes back to the customer** (owner, 2026-12-24). **The owner approves each refund** (same day): no code may send money back without it. For everything VTpass supplies, the order waits as `refund-due` once VTpass confirms nothing was sold, and "Approve refund" on the staff page sends the whole payment back once, to the way they paid (`approveRefund` in `netlify/lib/disco.mts`). ENA's own meter units are still refunded by the owner. The wallet is off (`wallet.md`): customers can always take their money out (complaint 5), the owner approves each withdrawal, and only `netlify/lib/ledger.mts` writes its money log.
 8. Products: no refunds, only replacement (owner's policy). Delivery is quoted separately and paid by the customer.
 9. Disco tokens: sold only when `discoEnabled()` says so (a supplier, a fee set by the owner, and test or live on both sides). A purchase whose result is unknown is asked about, never sent again. See `disco.md`. Airtime, data, TV, internet and exam PINs follow the same rule and sell only when `BILLS_FEES` lists them: see `bills.md`.
 10. Prices are in naira or US dollars and include Nigerian VAT.
@@ -89,6 +89,7 @@ ena-point-app/
   disco.md                selling Disco tokens: supplier, rules, switch-on
   accounts.md             the optional account: rules, switch-on
   invites.md              Refer & Earn: rules, switch-on
+  wallet.md               the wallet: rules, switch-on
   bills.md                airtime, data, TV, internet and exam PINs: rules, switch-on
   growth/                 store page, hooks, creator brief (Growth)
   proof/                  what was tested (Tester)

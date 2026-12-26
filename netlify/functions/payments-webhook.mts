@@ -1,8 +1,9 @@
 import type { Config } from "@netlify/functions";
 import { db, fail, json } from "../lib/http.mts";
 import { fulfilPaystack } from "../lib/fulfil.mts";
-import { isSupplied, refundChanged } from "../lib/disco.mts";
+import { disputed, isSupplied, refundChanged } from "../lib/disco.mts";
 import { paymentReversed } from "../lib/invites.mts";
+import { filledWallet, topupReversed } from "../lib/wallet.mts";
 import { logEvent, type OrderRow } from "../lib/payments.mts";
 import { paystackSecret, validSignature, verifyTransaction } from "../lib/paystack.mts";
 import { settleReservation, type ReservationRow } from "../lib/founding50.mts";
@@ -29,6 +30,10 @@ export default async (req: Request) => {
   const [order] = ref ? await db().sql<OrderRow>`SELECT * FROM orders WHERE reference = ${ref} LIMIT 1` : [];
   await logEvent(order ?? null, "paystack", `webhook:${event.event || "unknown"}`, { id: data.id, status: data.status, amount: data.amount });
   if (order && (dispute || event.event === "refund.processed")) await paymentReversed(order);
+  if ((dispute || refund) && order && filledWallet(order)) {
+    return (await topupReversed(order, dispute)) ? json({ received: true }) : fail("Couldn't read the refund from Paystack; please retry.", 503);
+  }
+  if (dispute && order && isSupplied(order)) await disputed(order);
   if (refund && order && isSupplied(order)) {
     return (await refundChanged(order)) ? json({ received: true }) : fail("Couldn't read the refund from Paystack; please retry.", 503);
   }

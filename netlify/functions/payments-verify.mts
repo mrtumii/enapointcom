@@ -54,6 +54,7 @@ export default async (_req: Request, context: Context) => {
   }
 
   return json({
+    ...(found.order.purpose === "wallet-topup" ? { wallet: true } : {}),
     ...(supplied ? { [found.order.purpose === "bill" ? "bill" : "disco"]: shapeSupply(found.order) } : {}),
     status: declined ? "failed" : found.order.status,
     order: shapeOrder(found.order),

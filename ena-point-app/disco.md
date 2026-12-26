@@ -22,7 +22,7 @@ Read from its [help page](https://buypower.freshdesk.com/support/solutions/artic
 - After an hour without an answer, a person is told to look at it, and the site keeps asking every half hour.
 
 ## When it can't be delivered (owner, 2026-12-24)
-"Customer money would be in wallet or reverted back to customer if the token wasn't delivered." ENA has no wallet, so the money goes back to the way it was paid. This covers every VTpass service.
+"Customer money would be in wallet or reverted back to customer if the token wasn't delivered." The wallet (`wallet.md`) is off, so the money goes back to the way it was paid. This covers every VTpass service.
 **The owner approves each refund.** When VTpass confirms nothing was sold, the owner gets an email, and the order waits at the top of the staff console, Tokens and bills, with an "Approve refund" button. Nothing is sent back before that. The customer sees that the refund is waiting for approval, and gets an email when it is sent.
 
 | VTpass says | What the site does |

@@ -11,7 +11,7 @@ export default async (req: Request) => {
   const [[stats], hourly, recentOrders, recentVends, lowStock] = await Promise.all([
     sql<Record<string, number>>`
       SELECT
-        (SELECT COALESCE(SUM(amount_kobo), 0)::bigint FROM orders WHERE status = 'paid'
+        (SELECT COALESCE(SUM(amount_kobo), 0)::bigint FROM orders WHERE status = 'paid' AND purpose <> 'wallet-topup'
           AND COALESCE(metadata->'disco'->>'state', '') NOT IN ('refund-due', 'refunding', 'refunded')) AS gross_kobo,
         (SELECT COALESCE(SUM(units_kwh_milli), 0)::bigint FROM vend_tokens) AS units,
         (SELECT COUNT(*)::int FROM orders WHERE status = 'pending') AS orders_pending,
@@ -25,7 +25,7 @@ export default async (req: Request) => {
       SELECT FLOOR(EXTRACT(EPOCH FROM (now() - created_at)) / 3600)::int AS hour, COUNT(*)::int AS n
       FROM vend_tokens WHERE created_at > now() - interval '24 hours' GROUP BY 1`,
     sql<{ reference: string; meter_number: string; amount_kobo: number; units_kwh_milli: number; status: string; created_at: string }>`
-      SELECT reference, meter_number, amount_kobo, units_kwh_milli, status, created_at FROM orders ORDER BY created_at DESC LIMIT 8`,
+      SELECT reference, meter_number, amount_kobo, units_kwh_milli, status, created_at FROM orders WHERE purpose <> 'wallet-refused' ORDER BY created_at DESC LIMIT 8`,
     sql<{ meter_number: string; units_kwh_milli: number; status: string; created_at: string }>`
       SELECT meter_number, units_kwh_milli, status, created_at FROM vend_tokens ORDER BY created_at DESC LIMIT 8`,
     sql<{ sku: string; quantity: number; reorder_level: number }>`

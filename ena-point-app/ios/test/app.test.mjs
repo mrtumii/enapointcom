@@ -1065,3 +1065,145 @@ test("with invites off the app never mentions them", opts, async () => {
   await toPrice(page);
   assert.equal(await page.getByText("Have an invite code?").count(), 0);
 });
+
+/* ---------------------------------------------------------------- the wallet */
+const withWallet = { ...on, accounts: true, wallet: true };
+const balanceOf = async (email) => Number((await pg.query("SELECT balance_kobo FROM wallets w JOIN accounts a ON a.id = w.account_id WHERE a.email = $1", [email])).rows[0]?.balance_kobo ?? 0) / 100;
+async function addMoney(page, amount) {
+  await help(page);
+  await page.tap1(/^Wallet/);
+  await page.tap1("Add money");
+  await page.locator(`label:has-text("₦${amount}")`).click();
+  await page.tap1("Continue");
+  await page.getByText("Waiting for your payment").waitFor();
+  paid(await lastRef(page));
+  await page.getByText("The money is in your wallet").waitFor({ timeout: 15000 });
+}
+
+test("money is added to the wallet, pays for a token with one tap, and goes back with a code", opts, async () => {
+  shopIs(withWallet); await nothingBought();
+  const page = await phone({ width: 360, height: 800 });
+  await help(page);
+  await page.tap1(/^Wallet/);
+  await page.shot("wallet-1-signed-out");
+  await page.tap1("Sign in to use a wallet");
+  await codesAgain();
+  await typeCode(page, "wallet@example.com");
+  await page.locator("form").getByRole("button", { name: "Sign in" }).click();
+  await page.getByText("You have").waitFor(); // back where they were
+  await page.tap1("Add money");
+  await page.shot("wallet-2-add");
+  await page.getByLabel("Or another amount (₦)").fill("500");
+  await page.tap1("Continue");
+  await page.getByText("Choose from ₦1,000 to ₦20,000").waitFor();
+  await addMoney(page, "10,000");
+  await toPrice(page, "wallet@example.com");
+  await page.getByRole("button", { name: "Pay from wallet (₦10,000)" }).waitFor();
+  await page.shot("wallet-3-pay");
+  await noSideScroll(page);
+  const pages = Object.keys(world.transactions).length;
+  await page.getByRole("button", { name: /Pay from wallet/ }).dblclick();
+  await page.getByText("Your token is ready").waitFor({ timeout: 15000 });
+  assert.equal(Object.keys(world.transactions).length, pages, "no payment page was opened");
+  assert.equal(await balanceOf("wallet@example.com"), 4900);
+  await help(page);
+  await page.tap1(/^Wallet/);
+  await page.getByText("−₦5,100").waitFor();
+  await page.shot("wallet-4-history");
+  await noSideScroll(page);
+  await page.tap1("Send it back to me");
+  await page.shot("wallet-5-take-out");
+  await page.tap1("Email me a code");
+  await page.getByLabel("6-digit code").fill(mail());
+  await page.tap1("Send ₦4,900 back to me");
+  await page.getByText("We have your request").waitFor();
+  await help(page);
+  await page.tap1(/^Wallet/);
+  await page.getByText("₦4,900 is going back to you.").waitFor();
+  await page.shot("wallet-6-on-its-way");
+  assert.equal(await balanceOf("wallet@example.com"), 0);
+  await toPriceAgain(page);
+  assert.equal(await page.getByRole("button", { name: /Pay from wallet/ }).count(), 0, "an empty wallet isn't offered");
+  assert.deepEqual(page.errors, []);
+});
+/** The meter is known now, so the price is one tap away. */
+async function toPriceAgain(page) {
+  await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
+  await page.tap1("Continue");
+  await page.getByRole("heading", { name: /You pay/ }).waitFor();
+}
+
+test("when the answer to a wallet payment is lost, trying again pays once, also after the app was closed", opts, async () => {
+  shopIs(withWallet);
+  const page = await phone({ width: 360, height: 800 });
+  await signIn(page, "lost@example.com");
+  await addMoney(page, "20,000");
+  await toPrice(page, "lost@example.com");
+  let first = true;
+  await page.route("**/api/disco/initialize", async (r) => { if (!first) return r.fallback(); first = false; await r.fetch({ url: r.request().url().replace("https://www.enapoint.com", new URL(page.url()).origin) }); await r.abort(); });
+  await page.getByRole("button", { name: /Pay from wallet/ }).click();
+  await page.getByText(/it can't be paid twice/).waitFor();
+  assert.equal(await balanceOf("lost@example.com"), 14900);
+  await page.reload();
+  await toPriceAgain(page);
+  await page.getByRole("button", { name: /Pay from wallet/ }).click();
+  await page.getByText("Your token is ready").waitFor({ timeout: 15000 });
+  assert.equal(await balanceOf("lost@example.com"), 14900);
+  await toPriceAgain(page); // a new purchase of the same thing is a new payment
+  await page.getByRole("button", { name: /Pay from wallet/ }).click();
+  await page.getByText("Your token is ready").waitFor({ timeout: 15000 });
+  assert.equal(await balanceOf("lost@example.com"), 9800);
+  // A lost answer, and then something else is bought: the app finds out about the first one before it takes money again.
+  first = true;
+  await toPriceAgain(page);
+  await page.getByRole("button", { name: /Pay from wallet/ }).click();
+  await page.getByText(/it can't be paid twice/).waitFor();
+  await page.reload();
+  await page.getByRole("textbox", { name: "Amount in naira" }).fill("2000");
+  await toPriceAgain(page);
+  await page.getByRole("button", { name: /Pay from wallet/ }).click();
+  await page.getByText("Your last payment did go through").waitFor();
+  assert.equal(await balanceOf("lost@example.com"), 4700);
+  await page.getByRole("button", { name: /Pay from wallet/ }).click();
+  await page.getByText("Your token is ready").waitFor({ timeout: 15000 });
+  assert.equal(await balanceOf("lost@example.com"), 2600);
+});
+
+test("a refund that is waiting can go to the wallet instead", opts, async () => {
+  shopIs(withWallet);
+  const page = await phone({ width: 360, height: 800 });
+  await signIn(page, "back@example.com");
+  await toPrice(page, "back@example.com");
+  await page.tap1(/^Pay ₦/);
+  await page.getByText("Waiting for your payment").waitFor();
+  const ref = await lastRef(page);
+  world.vtpass.answer = "refused";
+  paid(ref);
+  await until(async () => (await pg.query("SELECT 1 FROM orders WHERE reference = $1 AND status = 'paid'", [ref])).rows.length);
+  await pg.query("UPDATE orders SET metadata = jsonb_set(metadata, '{disco,state}', '\"refund-due\"') WHERE reference = $1", [ref]);
+  world.vtpass.answer = "delivered";
+  await page.getByText("Put it in my wallet instead").waitFor({ timeout: 20000 });
+  await page.shot("wallet-7-refund");
+  await page.tap1(/Put it in my wallet instead/);
+  await page.getByText(/goes back to your wallet/).waitFor();
+  assert.equal(await balanceOf("back@example.com"), 0, "a person still approves it");
+});
+
+test("with the wallet off nothing is offered, but money in it can still be taken out", opts, async () => {
+  shopIs(withWallet);
+  const page = await phone({ width: 360, height: 800 });
+  await signIn(page, "off@example.com");
+  await addMoney(page, "10,000");
+  shopIs({ ...on, accounts: true });
+  await page.reload();
+  await toPrice(page, "off@example.com");
+  assert.equal(await page.getByRole("button", { name: /Pay from wallet/ }).count(), 0);
+  await page.reload();
+  await help(page);
+  await page.tap1(/^Wallet/);
+  await page.getByRole("button", { name: "Send it back to me" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Add money" }).count(), 0);
+  const other = await phone();
+  await help(other);
+  assert.equal(await other.getByRole("button", { name: /^Wallet/ }).count(), 0);
+});
