@@ -184,6 +184,8 @@ async function giveBack(order: OrderRow): Promise<void> {
   const refunds = await listRefunds(order.provider_ref);
   if (!refunds) return;
   if (refunds.length) return noteRefund(mine, refundStatus(order, refunds));
+  const [fresh] = await db().sql`SELECT 1 FROM orders WHERE id = ${order.id} AND metadata->>'disputed' IS NULL`;
+  if (!fresh) return; // the bank may be taking it back already. Staff were told
   const r = await createRefund({ transactionId: order.provider_ref, reference: `${order.reference}-BACK`, amountKobo: order.amount_kobo, note: "Not delivered: the supplier sold nothing" });
   if (r.ok) return noteRefund(mine, String(r.data?.status || "pending"));
   // No answer, or "already exists": the refund may be there, so the next round asks. Anything else is a refusal.
@@ -416,7 +418,7 @@ export async function recheck(order: OrderRow): Promise<"delivered" | "trying" |
 export const backToWallet = (o: OrderRow) => o.provider === "wallet" || o.metadata?.refundTo === "wallet";
 
 /** Staff's "Approve refund". This is the only way the site sends a customer's money back. */
-export async function approveRefund(order: OrderRow): Promise<"delivered" | "refunding" | "refund-due" | "refused" | "disputed" | "later"> {
+export async function approveRefund(order: OrderRow): Promise<"delivered" | "refunding" | "refund-due" | "refused" | "disputed" | "later" | "partly"> {
   const s = supplyOf(order);
   if (s.state === "delivered") return "delivered";
   if (s.state === "refunding" || s.state === "refunded") return "refunding";
@@ -429,7 +431,11 @@ export async function approveRefund(order: OrderRow): Promise<"delivered" | "ref
     // The card may have been paid back by hand. Then the wallet must not get it too.
     const refunds = order.provider === "wallet" ? [] : await listRefunds(order.provider_ref!);
     if (!refunds) return "later";
-    if (refunds.some((r) => r.status !== "failed")) return (await refundChanged(order)) ? "refunding" : "later";
+    if (refunds.some((r) => r.status !== "failed")) {
+      if (!(await refundChanged(order))) return "later";
+      const [now] = await db().sql<OrderRow>`SELECT * FROM orders WHERE id = ${order.id}`;
+      return supplyOf(now).state === "refund-due" ? "partly" : "refunding";
+    }
     if (await refundToWallet(order)) {
       await logEvent(order, "console", "refund-approved", { amountKobo: order.amount_kobo, to: "wallet" });
       const m = receipt("Your money is back in your wallet", [["Amount", `₦${(order.amount_kobo / 100).toLocaleString("en-NG")}`], ["For", s.name], ["Reference", order.reference]], ["We couldn't deliver what you paid for, so the full amount is in your wallet. You can spend it now, or send it back to yourself."]);
@@ -444,6 +450,7 @@ export async function approveRefund(order: OrderRow): Promise<"delivered" | "ref
   }
   const [after] = await db().sql<OrderRow>`SELECT * FROM orders WHERE id = ${order.id}`;
   const state = supplyOf(after).state;
+  if (after.metadata?.disputed && state !== "delivered") return "disputed";
   return state === "delivered" ? "delivered" : state === "refunding" || state === "refunded" ? "refunding" : state === "refund-due" ? "refund-due" : "refused";
 }
 

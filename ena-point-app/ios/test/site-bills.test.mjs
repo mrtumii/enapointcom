@@ -252,6 +252,7 @@ test("the owner approves a wallet withdrawal on the staff page, and sees a froze
   await desk.press1("Approve");
   await desk.getByText("Approved. Paystack has it.").waitFor();
   assert.deepEqual(world.refunds.map((r) => [r.transaction, r.amount]), [[7000, 500000]]);
+  await pg.query(`UPDATE orders SET metadata = metadata || '{"disputed":true}' WHERE reference = 'WAL-DESK1'`);
   await freeze(account, true, "A payment into it is disputed: WAL-DESK1");
   await desk.reload();
   await desk.locator('[data-tab="discos"]').click();

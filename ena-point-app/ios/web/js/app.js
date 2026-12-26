@@ -416,6 +416,7 @@ async function lastTap(purchase) {
   try { await api(path, { ...body, from: "wallet", tap: id, check: true }, state.account.key); }
   catch (e) {
     if (DEFINITE.includes(e.status)) return answered();
+    if (e.status === 401) return lapse(); // signed out: they can still pay by card
     throw new ApiError("We're still finding out if your last wallet payment went through. Please try again in a moment.", 0);
   }
   await answered();
@@ -424,8 +425,8 @@ async function lastTap(purchase) {
 }
 /** Sends the purchase, from the wallet or to the payment page, and opens its order. */
 async function buyNow(path, body, order, total) {
-  const signed = signedIn();
   await lastTap({ path, body, total });
+  const signed = signedIn();
   if (!state.fromWallet) {
     const r = await api(path, body, state.shop?.wallet || inviting() ? state.account.key : undefined);
     return startOrder({ ...order, signed, ref: r.reference }, r.authorizationUrl);

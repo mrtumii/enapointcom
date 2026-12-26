@@ -1,6 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { nigerianPhone, payFields, quoteBill, titleOf } from "../lib/bills.mts";
-import { buyerOf, onlyOnce } from "../lib/buyer.mts";
+import { buyerOf, onlyOnce, whatBecame } from "../lib/buyer.mts";
 import { type Buyer, canSupply, openSupplied } from "../lib/disco.mts";
 import { withSaving } from "../lib/invites.mts";
 import { fail, isEmail, readBody, text } from "../lib/http.mts";
@@ -9,9 +9,10 @@ import { fail, isEmail, readBody, text } from "../lib/http.mts";
 // here, and a price that moved since the review step sends the customer back to look at it.
 export default async (req: Request) => {
   const body = await readBody(req);
+  if (body?.check === true) return whatBecame(req, body);
   const buyer = await buyerOf(req, body);
   if (buyer instanceof Response) return buyer;
-  return onlyOnce(buyer, body?.check === true, () => purchase(req, body, buyer));
+  return onlyOnce(buyer, () => purchase(req, body, buyer));
 };
 
 async function purchase(req: Request, body: Record<string, unknown> | null, buyer: Buyer | null): Promise<Response> {

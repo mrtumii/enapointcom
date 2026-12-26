@@ -14,6 +14,7 @@ const REPLIES = {
   "refund-due": "Nothing was sold. The refund is waiting for you to approve it.",
   refunding: "Approved. The money is going back to the customer through Paystack.",
   disputed: "The customer's bank has a dispute on this payment, so nothing was sent. Settle it in Paystack. If a refund is still owed, send it there; the order updates by itself.",
+  partly: "Part of this payment was already sent back in Paystack, so the site sent nothing more. Send the rest there; the order updates by itself.",
   later: "Paystack didn't answer, so nothing was sent. Try again in a few minutes.",
   refused: "The supplier is off, or this order was paid in the other mode (test or real), so nothing was done.",
 };

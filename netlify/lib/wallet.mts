@@ -2,7 +2,7 @@ import { accountsEnabled, type Account } from "./account.mts";
 import { supplierReady, supplyOf } from "./disco.mts";
 import { receipt, sendEmail } from "./email.mts";
 import { db, fail, json, reference } from "./http.mts";
-import { askWithdrawal, freeze, liveMoney, returnWithdrawal, sourcesOf, walletOf } from "./ledger.mts";
+import { askWithdrawal, awaitsRefund, freeze, liveMoney, removeReversed, returnWithdrawal, sourcesOf, walletOf } from "./ledger.mts";
 import { walletReversed } from "./invites.mts";
 import { logEvent, type OrderRow } from "./payments.mts";
 import { createRefund, initialize, listRefunds, paystackSecret, type Refund } from "./paystack.mts";
@@ -43,16 +43,17 @@ export async function openTopup(req: Request, account: Account, amount: unknown)
   if (!walletEnabled()) return fail("Adding money isn't switched on right now.", 503);
   const n = Number(amount);
   if (!Number.isInteger(n) || n < MIN_TOPUP_NAIRA || n > MAX_TOPUP_NAIRA) return fail(`Add between ${naira(MIN_TOPUP_NAIRA * 100)} and ${naira(MAX_TOPUP_NAIRA * 100)} at a time.`);
-  const sql = db().sql, { kobo, frozen } = await walletOf(account.id);
-  if (frozen) return fail("Your wallet is being checked. Please write to us from Help.", 409);
+  const sql = db().sql;
+  if ((await walletOf(account.id)).frozen) return fail("Your wallet is being checked. Please write to us from Help.", 409);
   const ref = reference("WAL", 10);
   const [order] = await sql<OrderRow>`
     INSERT INTO orders (reference, email, purpose, amount_kobo, provider, metadata)
     VALUES (${ref}, ${account.email}, 'wallet-topup', ${n * 100}, 'paystack', ${JSON.stringify({ buyer: String(account.id), live: liveMoney(), productName: "Wallet top-up" })}::jsonb) RETURNING *`;
   // Counted after this one is saved, so pages asked for at the same moment see each other.
   // Pages opened in the last hour may still be paid. What was added today counts too, so a stolen card can't be run through the wallet.
-  const [{ open, today }] = await sql<{ open: number; today: number }>`
-    SELECT COALESCE(sum(amount_kobo) FILTER (WHERE status = 'pending' AND created_at > now() - interval '1 hour'), 0)::float AS open,
+  const [{ kobo, open, today }] = await sql<{ kobo: number; open: number; today: number }>`
+    SELECT COALESCE((SELECT balance_kobo FROM wallets WHERE account_id = ${account.id} AND live = ${liveMoney()}), 0)::float AS kobo,
+      COALESCE(sum(amount_kobo) FILTER (WHERE status = 'pending' AND created_at > now() - interval '1 hour'), 0)::float AS open,
       COALESCE(sum(amount_kobo) FILTER (WHERE status = 'paid' AND paid_at > now() - interval '1 day'), 0)::float AS today
     FROM orders WHERE purpose = 'wallet-topup' AND metadata->>'buyer' = ${String(account.id)}::text AND created_at > now() - interval '4 days'`;
   if (Math.max(kobo, today) + open > MAX_HELD_NAIRA * 100) {
@@ -195,22 +196,60 @@ export async function settleWithdrawal(id: string, sent: boolean): Promise<boole
 /** Whether this Paystack payment ended up in a wallet: a top-up, or a refund the customer took there. */
 export const filledWallet = (o: OrderRow) => o.purpose === "wallet-topup" || (o.provider === "paystack" && o.metadata?.refundTo === "wallet" && supplyOf(o)?.state === "refunded");
 
+const withdrawalsOf = (orderId: number) => db().sql<Withdrawal>`
+  SELECT w.*, o.reference, o.provider_ref, o.email FROM wallet_withdrawals w JOIN orders o ON o.id = w.order_id WHERE w.order_id = ${orderId} AND w.state <> 'returned'`; // one that was put back must not be paid out as well
+const takenBack = (o: OrderRow) => Number(o.metadata?.takenBack ?? 0);
+/** What Paystack sent back of a payment outside our withdrawals. */
+const sentOutside = (refunds: Refund[], ours: Withdrawal[]) =>
+  refunds.filter((r) => r.status !== "failed" && !ours.some((w) => r.merchant_note === noteOf(w))).reduce((sum, r) => sum + Number(r.amount), 0);
+
 /** Paystack reports a dispute or a refund on a payment that filled a wallet. One we didn't make means the money may be gone, so the wallet stops until a person has looked. False when Paystack couldn't be asked. */
 export async function topupReversed(order: OrderRow, dispute: boolean): Promise<boolean> {
-  if ((await db().sql`SELECT 1 FROM wallet_entries WHERE order_id = ${order.id} AND kind = 'reversed'`).length) return true; // already taken out
-  if (!dispute) {
+  const account = String(order.metadata?.buyer);
+  if (dispute) {
+    if (order.metadata?.disputed && !(await sourcesOf(account)).some((s) => s.order === order.id)) return true; // already taken out
+    await db().sql`UPDATE orders SET metadata = metadata || '{"disputed":true}'::jsonb WHERE id = ${order.id}`;
+  } else {
     const refunds = order.provider_ref ? await listRefunds(order.provider_ref) : [];
     if (!refunds) return false;
-    const ours = (await db().sql<Withdrawal>`SELECT w.*, o.reference, o.provider_ref, o.email FROM wallet_withdrawals w JOIN orders o ON o.id = w.order_id WHERE w.order_id = ${order.id} AND w.state <> 'returned'`); // one that was put back must not be paid out as well
+    const ours = await withdrawalsOf(order.id);
     for (const w of ours) { const r = mine(refunds, w); if (r) await follow(w, r); }
-    if (refunds.every((r) => r.status === "failed" || ours.some((w) => r.merchant_note === noteOf(w)))) return true;
+    if (sentOutside(refunds, ours) <= takenBack(order)) return true;
   }
   const why = dispute ? "A payment into it is disputed" : "A payment into it was refunded in Paystack";
-  await freeze(String(order.metadata?.buyer), Boolean(order.metadata?.live), `${why}: ${order.reference}`);
-  await walletReversed(String(order.metadata?.buyer));
+  await freeze(account, Boolean(order.metadata?.live), `${why}: ${order.reference}`);
+  await walletReversed(account);
   await logEvent(order, "wallet", "frozen", { why });
   await tell(STAFF, `Wallet frozen ${order.reference}`, [["Why", why], ["Amount", naira(order.amount_kobo)], ["Customer", order.email]], ["No money can leave this wallet until you unfreeze it on the staff page. If the money really went back to the customer's bank, take that payment out of the wallet there first."]);
   return true;
+}
+
+/** How much of each payment staff may take out of a frozen wallet: all that is left of a disputed one, or what Paystack says was refunded. null when Paystack didn't answer. */
+async function removable(account: string | number): Promise<{ order: OrderRow; kobo: number }[] | null> {
+  const found = [];
+  for (const s of await sourcesOf(account)) {
+    const [order] = await db().sql<OrderRow>`SELECT * FROM orders WHERE id = ${s.order}`;
+    let kobo = s.kobo;
+    if (!order.metadata?.disputed) {
+      const refunds = await listRefunds(order.provider_ref!);
+      if (!refunds) return null;
+      kobo = Math.min(kobo, sentOutside(refunds, await withdrawalsOf(order.id)) - takenBack(order));
+    }
+    if (kobo > 0) found.push({ order, kobo });
+  }
+  return found;
+}
+/** Staff's "Take out" on a frozen wallet. Answers with what to tell them. */
+export async function takeOut(account: string, ref: string): Promise<{ ok: boolean; reply: string }> {
+  const all = await removable(account);
+  if (!all) return { ok: false, reply: "Paystack didn't answer, so nothing changed. Try again in a few minutes." };
+  const part = all.find((p) => p.order.reference === ref);
+  if (!part) return { ok: false, reply: "Nothing changed. Nothing of this payment has to leave the wallet." };
+  if (await awaitsRefund(account)) return { ok: false, reply: "Nothing changed. This customer paid for something from the wallet that isn't delivered yet. Finish or refund that order first, so its money can be taken out too." };
+  const taken = await removeReversed(account, part.order.id, part.kobo, takenBack(part.order));
+  if (taken === null) return { ok: false, reply: "Nothing changed. If a withdrawal of this payment is open, finish that or put it back first." };
+  await logEvent(part.order, "wallet", "taken-out", { wentBackKobo: part.kobo, takenKobo: taken });
+  return { ok: true, reply: `${naira(taken)} was taken out of the wallet.${taken < part.kobo ? ` The other ${naira(part.kobo - taken)} was already spent.` : ""} You can unfreeze it once nothing else is listed under it.` };
 }
 
 /** Every hour: looks at withdrawals on their way, and checks that every balance is the sum of its lines. */
@@ -253,9 +292,8 @@ export async function walletDesk() {
   };
 }
 async function paymentsIn(account: string | number) {
-  const parts = await sourcesOf(account);
-  const rows = await db().sql<{ id: number; reference: string }>`SELECT id, reference FROM orders WHERE id IN (SELECT jsonb_array_elements_text(${JSON.stringify(parts.map((p) => p.order))}::jsonb)::int)`;
-  return parts.map((p) => ({ reference: rows.find((r) => r.id === p.order)!.reference, kobo: p.kobo }));
+  const all = await removable(account);
+  return all && all.map((p) => ({ reference: p.order.reference, kobo: p.kobo }));
 }
 export async function unfreeze(account: string): Promise<boolean> {
   return (await db().sql`UPDATE wallets SET frozen = '' WHERE account_id::text = ${account}::text AND live = ${liveMoney()} AND frozen <> '' RETURNING account_id`).length > 0;

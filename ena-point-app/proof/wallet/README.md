@@ -19,4 +19,4 @@
 
 Not tried: a real payment, a real withdrawal, a real phone.
 
-Reviewed for money and security by a fresh reviewer, who ran the first version's tests on a real Postgres 16. They found ten problems around the money log, not in it. All ten were fixed. The ones that could cost money have a test under "found by review" in `test/wallet.test.mjs`.
+Reviewed for money and security by a fresh reviewer, who ran the first version's tests on a real Postgres 16. They found ten problems around the money log, not in it. All ten were fixed. A second reviewer checked those fixes and found seven smaller ones, fixed too. The ones that could cost money have a test under "found by review" in `test/wallet.test.mjs`.

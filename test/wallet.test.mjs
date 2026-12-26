@@ -345,7 +345,7 @@ test("a payment the bank took back can be taken out of a frozen wallet, once, an
   assert.equal((await remove()).ok, false, "only while it is frozen");
   await buy(key);
   await event("charge.dispute.create", { transaction: { reference: gone } });
-  assert.deepEqual((await staff()).frozen[0].payments.map((p) => p.kobo), [500000, 1000000]);
+  assert.deepEqual((await staff()).frozen[0].payments.map((p) => p.kobo), [1000000]);
   const all = await Promise.all([remove(), remove()]);
   assert.equal(all.filter((r) => r.ok).length, 1);
   assert.equal(await held(key), 0, "9,900 was left, so ENA loses only what was spent");
@@ -365,13 +365,13 @@ test("after 'nothing was taken', that tap can never pay, even when an earlier se
   const { fail } = await import("../netlify/lib/http.mts");
   const [{ account_id }] = (await pg.query("SELECT account_id FROM wallets")).rows;
   const buyer = { account: String(account_id), tap: body.tap, payKobo: 510000 };
-  const refused = await onlyOnce(buyer, false, async () => fail("no", 503));
+  const refused = await onlyOnce(buyer, async () => fail("no", 503));
   assert.equal(refused.status, 409);
   const slow = await call(init, "/x", body, key);
   assert.deepEqual([slow.status, await held(key), sold()], [409, 12000, 0]);
   // And the other way round: the first send pays while the second is about to say no.
   const next = token();
-  const late = await onlyOnce({ ...buyer, tap: next.tap }, false, async () => { await call(init, "/x", next, key); return fail("no", 409); });
+  const late = await onlyOnce({ ...buyer, tap: next.tap }, async () => { await call(init, "/x", next, key); return fail("no", 409); });
   assert.equal(late.status, 201);
   assert.deepEqual([await held(key), sold()], [6900, 1]);
 });
@@ -410,4 +410,73 @@ test("an invite reward for a purchase from a wallet goes away when the wallet's 
   await pg.query("INSERT INTO rewards (account_id, order_id, state, ready_at) SELECT a.id, o.id, 'ready', now() FROM accounts a, orders o WHERE a.email = 'bola@example.com' AND o.reference = $1", [bought.reference]);
   await event("charge.dispute.create", { transaction: { reference } });
   assert.equal((await pg.query("SELECT state FROM rewards")).rows[0].state, "void");
+});
+
+test("a payment isn't taken out of a frozen wallet while an undelivered purchase may still pay into it", async () => {
+  const { key, reference: gone } = await filled(10000);
+  world.vtpass.answer = "refused";
+  const { reference } = await buy(key);
+  await refundDue(reference);
+  await event("charge.dispute.create", { transaction: { reference: gone } });
+  const { account } = (await staff()).frozen[0];
+  const remove = () => staff({ id: account, reference: gone, action: "remove" });
+  assert.match((await remove()).reply, /isn't delivered yet/);
+  await approveOrder(reference);
+  assert.equal((await remove()).ok, true);
+  assert.equal(await held(key), 0, "the bank returned all 10,000");
+});
+
+test("only the part that went back outside the wallet is taken out, and the rest can still be withdrawn", async () => {
+  const { key, reference } = await filled(20000);
+  await buy(key, { amountNaira: 14900, payKobo: 1500000 });
+  await withdraw(key, 5000);
+  const [w] = await waiting();
+  world.refundAnswer = "lost";
+  await staff({ id: w.id, action: "approve" });
+  const [late] = world.refunds.splice(0);
+  await pg.query("UPDATE wallet_withdrawals SET changed_at = now() - interval '2 hours'");
+  await staff({ id: w.id, action: "return" });
+  await settle((await open(key, 20000)).reference);
+  world.refunds.push({ ...late, status: "processed" });
+  await event("refund.processed", { transaction_reference: reference });
+  const [f] = (await staff()).frozen;
+  assert.deepEqual(f.payments, [{ reference, kobo: 500000 }]);
+  assert.equal((await staff({ id: f.account, reference, action: "remove" })).ok, true);
+  assert.equal(await held(key), 20000);
+  assert.deepEqual((await staff()).frozen[0].payments, []);
+  await staff({ id: f.account, action: "unfreeze" });
+  await event("refund.processed", { transaction_reference: reference });
+  assert.equal((await staff()).frozen.length, 0);
+  assert.equal((await withdraw(key, 20000)).status, 201);
+});
+
+test("a dispute stops a card refund that was approved but not sent yet", async () => {
+  const key = await signIn(), reference = await cardOrder(key);
+  world.refundAnswer = "low balance";
+  await approveOrder(reference);
+  world.refundAnswer = "pending";
+  await event("charge.dispute.create", { transaction: { reference } });
+  await pg.query("UPDATE orders SET metadata = jsonb_set(metadata, '{disco,checkedAt}', '\"2026-01-01T00:00:00.000Z\"')");
+  const { supplyWaiting } = await import("../netlify/lib/disco.mts");
+  const before = sent().length;
+  await supplyWaiting();
+  assert.deepEqual([sent().length, world.refunds.length], [before, 0]);
+});
+
+test("the app can ask about a lost payment when the wallet and the shop are switched off", async () => {
+  const { key } = await filled(12000);
+  const lost = token(), never = token();
+  await call(init, "/x", lost, key);
+  Object.assign(process.env, { WALLET: "", DISCO_FEE_NAIRA: "" });
+  assert.equal((await call(init, "/x", { ...lost, check: true }, key)).status, 201);
+  assert.equal((await call(init, "/x", { ...never, check: true }, key)).status, 409);
+  assert.equal((await call(init, "/x", { ...never, check: true })).status, 401);
+});
+
+test("staff are told when only part of a payment was sent back by hand", async () => {
+  const key = await signIn(), reference = await cardOrder(key);
+  await call(wallet, "/api/wallet/refund", { reference }, key);
+  world.refunds.push({ transaction: world.transactions[reference].id, amount: 10000, status: "processed" });
+  const r = await approveOrder(reference);
+  assert.deepEqual([r.ok, /Part of this payment/.test(r.reply), await held(key)], [false, true, 0]);
 });

@@ -565,9 +565,9 @@
           : '<tr><td colspan="6" class="small">Nobody has asked for money back.</td></tr>';
         document.querySelector("[data-wallet-frozen]").innerHTML = d.frozen.length ? '<h2 style="margin:34px 0 14px">Frozen wallets</h2>' + d.frozen.map(function (f) {
           return '<div class="spec-row"><span class="k">' + esc(f.email) + ", " + naira(f.kobo) + '</span><span class="v">' + esc(f.why) + " " + act("unfreeze", f.account, "Unfreeze", "Let this customer spend and withdraw all " + naira(f.kobo) + " again? If a payment went back to their bank, take it out of the wallet first, or they have the money twice.") + "</span></div>" +
-            f.payments.map(function (p) {
-              return '<div class="spec-row"><span class="k mono">' + esc(p.reference) + '</span><span class="v">' + act("remove", f.account, "Take " + naira(Math.min(p.kobo, f.kobo)) + " out", "Only if Paystack shows that payment " + p.reference + " went back to the customer. Take it out of the wallet? This can't be undone.", p.reference) + "</span></div>";
-            }).join("");
+            (f.payments || []).map(function (p) {
+              return '<div class="spec-row"><span class="k mono">' + esc(p.reference) + '</span><span class="v">' + act("remove", f.account, "Take " + naira(Math.min(p.kobo, f.kobo)) + " out", "Only if Paystack shows that " + naira(p.kobo) + " of payment " + p.reference + " went back to the customer. Take it out of the wallet? This can't be undone.", p.reference) + "</span></div>";
+            }).join("") + (f.payments ? "" : '<p class="small">Paystack didn\'t answer, so this can\'t show whether a payment went back. Reload before you unfreeze.</p>');
         }).join("") : "";
         document.querySelectorAll("[data-wallet-act]").forEach(function (button) {
           button.addEventListener("click", function () {
