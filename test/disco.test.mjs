@@ -59,12 +59,22 @@ test("the fee grows with the token, and the review, the payment and the order al
     const review = await post(check, { ...purchase, amountNaira });
     assert.deepEqual([review.serviceChargeKobo, review.totalKobo], [fee * 100, total], `review, ₦${amountNaira}`);
     assert.equal(bands.find((b) => amountNaira <= b.upToNaira).feeKobo, fee * 100, `page, ₦${amountNaira}`);
-    const { reference } = await post(init, { ...purchase, amountNaira, feeKobo: 0, totalKobo: 1 });
+    const { reference } = await post(init, { ...purchase, amountNaira, feeKobo: 0, serviceChargeKobo: 0, totalKobo: total });
     assert.equal(world.transactions[reference].amount, total, `Paystack, ₦${amountNaira}`);
     const { rows: [o] } = await pg.query("SELECT amount_kobo, service_charge_kobo FROM orders WHERE reference = $1", [reference]);
     assert.deepEqual([Number(o.amount_kobo), Number(o.service_charge_kobo)], [total, fee * 100], `order, ₦${amountNaira}`);
   }
   assert.equal((await post(check, { ...purchase, amountNaira: 200001 })).status, 400);
+});
+
+test("a price that changed after the review step opens no payment page", async () => {
+  const { totalKobo } = await post(check, purchase);
+  process.env.DISCO_FEE_NAIRA = "200";
+  assert.equal((await post(init, { ...purchase, totalKobo })).status, 409);
+  assert.deepEqual(Object.keys(world.transactions), []);
+  // A page from before this check doesn't send the total. It is charged the server's price.
+  const { reference } = await post(init, purchase);
+  assert.equal(world.transactions[reference].amount, 525000);
 });
 
 test("no token loses ENA money at VTpass's published commissions", async () => {

@@ -22,6 +22,10 @@ export default async (req: Request) => {
   if (!Number.isInteger(naira) || naira < MIN_DISCO_NAIRA || naira > MAX_DISCO_NAIRA) {
     return fail(`Enter an amount between ₦${MIN_DISCO_NAIRA.toLocaleString("en-NG")} and ₦${MAX_DISCO_NAIRA.toLocaleString("en-NG")}.`);
   }
+  // What the review step showed. A page that doesn't send it still gets the server's price, and Paystack shows it.
+  if (body?.totalKobo !== undefined && Number(body.totalKobo) !== (naira + discoFeeFor(naira)) * 100) {
+    return fail("The price has changed since you looked. We haven't taken a payment. Go back and check it again.", 409);
+  }
   const [holder, supplied] = await Promise.all([lookupMeter(disco.id, meterNumber, type), canSupply(naira)]);
   if (!holder || holder === "unavailable" || naira < holder.minNaira || !supplied) {
     return fail("We couldn't confirm this purchase with the electricity company, so we haven't taken a payment. Please check the details and try again.", 409);

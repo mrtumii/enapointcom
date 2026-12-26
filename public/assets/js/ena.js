@@ -474,7 +474,7 @@
       pay.addEventListener("click", function () {
         pay.disabled = true;
         setMessage(msg, t("Creating the transaction…"), "");
-        api(disco ? "/api/disco/initialize" : "/api/payments/initialize", { method: "POST", body: Object.assign({ purpose: "meter-topup" }, order) })
+        api(disco ? "/api/disco/initialize" : "/api/payments/initialize", { method: "POST", body: Object.assign({ purpose: "meter-topup" }, order, disco ? { totalKobo: check.totalKobo } : {}) })
           .then(function (result) {
             remember(order, check, result);
             setMessage(msg, t("Redirecting to checkout…"), "good");

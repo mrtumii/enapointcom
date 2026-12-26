@@ -18,7 +18,7 @@ So every checkout top-up must be paid for by the margin inside the tariff (₦28
 ## Disco tokens: a flat ₦100 loses money on big tokens
 Checked 2026-12-26. Paystack's checkout takes 1.5% of everything the customer pays, plus ₦100 from ₦2,500 up, at most ₦2,000 ([Paystack](https://support.paystack.com/en/articles/2130306)). VTpass pays ENA a commission on each token. Its [published API rates](https://www.vtpass.com/commissions): Aba 1.7%, Benin and Kaduna 1.5%, Enugu 1.4%, Abuja 1.2% (at most ₦1,300), Yola 1.2%, Ibadan and Port Harcourt 1.1%, Ikeja 1% (at most ₦1,500), Eko and Kano 1%, Jos 0.9%. These replace the sample rates used here before. The page also shows 0% for "md" customers in Ikeja and Port Harcourt, probably maximum-demand (large business) meters: ask VTpass. The rates in ENA's own live account are the ones that count.
 
-**The fee, in bands: approved by the owner on 2026-12-26.** Set so that no company loses ENA money at any amount, Jos included. "Left" is what ENA keeps.
+**The fee, in bands: approved by the owner on 2026-12-26.** Set so that no company loses ENA money at any amount, Jos included, before any VAT on Paystack's fee (see below). "Left" is what ENA keeps.
 
 | Token | Fee | Left, Abuja | Left, Ikeja | Left with ₦100 flat, Abuja | Ikeja |
 |---|---|---|---|---|---|
@@ -36,7 +36,7 @@ They replace the flat ₦100 the owner chose on 2026-12-22. `DISCO_FEE_NAIRA` st
 
 - **The risk:** reviewers say BuyPower and iRecharge charge ₦100 and OPay nothing. On a ₦20,000 token, ₦250 is more than any of them.
 - **The way back to ₦100:** a Paystack virtual account (the customer pays by transfer to their own account number) costs 1%, at most ₦300. With a ₦100 fee, that leaves ENA about ₦70 or more on every size and every company. It needs [a registered business that has gone live, starts at 1,000 customers, and some business categories must check each customer's identity](https://paystack.com/docs/payments/dedicated-virtual-accounts/). That check would cost us complaint 2's "no BVN", so ask Paystack first which category ENA is in.
-- Paystack's page doesn't say whether VAT is added to its fees. If it is, a ₦20,000 token leaves about ₦30 less.
+- Paystack's page doesn't say whether VAT is added to its fees. If it is, a ₦20,000 token leaves about ₦30 less, which in Jos would be a loss of about ₦4.
 
 ## What makes money
 The owner put income first on 2026-12-26.
