@@ -18,9 +18,9 @@ So every checkout top-up must be paid for by the margin inside the tariff (₦28
 ## Disco tokens: a flat ₦100 loses money on big tokens
 Checked 2026-12-26. Paystack's checkout takes 1.5% of everything the customer pays, plus ₦100 from ₦2,500 up, at most ₦2,000 ([Paystack](https://support.paystack.com/en/articles/2130306)). VTpass pays ENA a commission on each token. Its [published API rates](https://www.vtpass.com/commissions): Aba 1.7%, Benin and Kaduna 1.5%, Enugu 1.4%, Abuja 1.2% (at most ₦1,300), Yola 1.2%, Ibadan and Port Harcourt 1.1%, Ikeja 1% (at most ₦1,500), Eko and Kano 1%, Jos 0.9%. These replace the sample rates used here before. The page also shows 0% for "md" customers in Ikeja and Port Harcourt, probably maximum-demand (large business) meters: ask VTpass. The rates in ENA's own live account are the ones that count.
 
-**Draft for the owner: a fee in bands.** Set so that no company loses ENA money at any amount, Jos included. "Left" is what ENA keeps.
+**The fee, in bands: approved by the owner on 2026-12-26.** Set so that no company loses ENA money at any amount, Jos included. "Left" is what ENA keeps.
 
-| Token | Fee, draft | Left, Abuja | Left, Ikeja | Left with ₦100 flat, Abuja | Ikeja |
+| Token | Fee | Left, Abuja | Left, Ikeja | Left with ₦100 flat, Abuja | Ikeja |
 |---|---|---|---|---|---|
 | ₦1,000 to ₦2,000 | ₦100 | ₦92 | ₦88 | ₦92 | ₦88 |
 | to ₦5,000 | ₦150 | ₦33 | ₦23 | -₦16 | -₦26 |
@@ -32,7 +32,7 @@ Checked 2026-12-26. Paystack's checkout takes 1.5% of everything the customer pa
 
 Each row is worked out at the top of its band.
 
-The owner chose ₦100 flat on 2026-12-22, and on 2026-12-26 agreed that the fee should grow on bigger tokens. **The amounts above are not approved yet.** `DISCO_FEE_NAIRA` takes one number today, so bands need a code change.
+They replace the flat ₦100 the owner chose on 2026-12-22. `DISCO_FEE_NAIRA` stays `100`: it is the fee on the smallest tokens and still the switch for selling. What bigger tokens add is `FEE_BANDS` in `netlify/lib/disco.mts`. To change a band, change it there and in the tests; to raise or lower them all, change the setting.
 
 - **The risk:** reviewers say BuyPower and iRecharge charge ₦100 and OPay nothing. On a ₦20,000 token, ₦250 is more than any of them.
 - **The way back to ₦100:** a Paystack virtual account (the customer pays by transfer to their own account number) costs 1%, at most ₦300. With a ₦100 fee, that leaves ENA about ₦70 or more on every size and every company. It needs [a registered business that has gone live, starts at 1,000 customers, and some business categories must check each customer's identity](https://paystack.com/docs/payments/dedicated-virtual-accounts/). That check would cost us complaint 2's "no BVN", so ask Paystack first which category ENA is in.

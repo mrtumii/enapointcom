@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions";
 import { guardAdmin } from "../lib/auth.mts";
 import { billFees } from "../lib/bills.mts";
-import { accountOf, approveRefund, discoEnabled, discoFee, recheck, refundWantsStaff, supplyOf } from "../lib/disco.mts";
+import { accountOf, approveRefund, discoEnabled, discoFee, discoFees, recheck, refundWantsStaff, supplyOf } from "../lib/disco.mts";
 import { db, fail, json, readBody, text } from "../lib/http.mts";
 import type { OrderRow } from "../lib/payments.mts";
 import { isPaystackTestKey, paystackSecret } from "../lib/paystack.mts";
@@ -50,7 +50,7 @@ export default async (req: Request) => {
       { name: "Paystack", ok: paystack, detail: paystack ? `Key set (${mode(!isPaystackTestKey())} money)` : "Add PAYSTACK_SECRET_KEY in Netlify" },
       { name: "VTpass keys", ok: connected, detail: connected ? `Keys set (${mode(vtpassLive())} account)` : "Add VTPASS_API_KEY, VTPASS_PUBLIC_KEY and VTPASS_SECRET_KEY in Netlify. The live site also needs VTPASS_LIVE = true" },
       { name: "Test and real money", ok: matching, detail: matching ? "Paystack and VTpass match" : "Paystack and VTpass must both be test, or both be real" },
-      { name: "Your fee", ok: fee !== null, detail: fee !== null ? `₦${fee} per purchase` : "Add DISCO_FEE_NAIRA in Netlify, a plain number" },
+      { name: "Your fee", ok: fee !== null, detail: fee !== null ? discoFees().map((b) => `₦${b.feeKobo / 100} up to ₦${b.upToNaira.toLocaleString("en-NG")}`).join(", ") : "Add DISCO_FEE_NAIRA in Netlify, a plain number" },
       { name: "Airtime, data, TV and other bills", ok: Object.keys(fees).length > 0, detail: Object.entries(fees).map(([k, n]) => `${k} ₦${n}`).join(", ") || "Add BILLS_FEES in Netlify, for example: airtime=0, data=0, tv=100" },
       { name: "VTpass wallet", ok: balance !== null && balance > 0, detail: balance !== null ? `₦${balance.toLocaleString("en-NG", { maximumFractionDigits: 2 })}` : connected ? "VTpass didn't answer. Check the keys" : "Shows once the keys are set" },
     ],

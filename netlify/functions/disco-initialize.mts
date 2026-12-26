@@ -1,5 +1,5 @@
 import type { Config } from "@netlify/functions";
-import { canSupply, discoEnabled, discoFee, findDisco, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, openSupplied } from "../lib/disco.mts";
+import { canSupply, discoEnabled, discoFeeFor, findDisco, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, openSupplied } from "../lib/disco.mts";
 import { maskName } from "../lib/holder.mts";
 import { fail, isEmail, readBody, text } from "../lib/http.mts";
 import { normaliseMeter } from "../lib/payments.mts";
@@ -28,7 +28,7 @@ export default async (req: Request) => {
   }
 
   return openSupplied(req, {
-    purpose: "disco-token", email, phone, meterNumber, kobo: naira * 100, feeKobo: discoFee()! * 100,
+    purpose: "disco-token", email, phone, meterNumber, kobo: naira * 100, feeKobo: discoFeeFor(naira) * 100,
     supply: { id: disco.id, name: disco.name, type, holder: maskName(holder.name) },
   });
 };

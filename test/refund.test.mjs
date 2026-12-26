@@ -60,7 +60,7 @@ test("a token that can't be bought: the whole payment, fee included, goes back o
   assert.equal((await staff()).orders[0].state, "refund-due");
   await Promise.all([approve(ref), approve(ref)]);
   assert.equal(await state(ref), "refunding");
-  assert.deepEqual(asked().map((r) => [r.amount, r.reference, r.transaction]), [[510000, `${ref}-BACK`, "1000"]]);
+  assert.deepEqual(asked().map((r) => [r.amount, r.reference, r.transaction]), [[515000, `${ref}-BACK`, "1000"]]);
   assert.equal(mail("buyer@example.com", /money is coming back/), 1);
   world.vtpass.answer = "delivered";
   const before = bought();
@@ -168,14 +168,14 @@ test("a refund that Paystack can't finish goes to staff and isn't repeated by it
   assert.equal(mail("info@enapoint.com", /Refund needs a person/), 1);
   assert.equal(world.refunds.length, 1);
   // Staff send it again in Paystack.
-  world.refunds.push({ id: 2, transaction: 1000, amount: 510000, status: "processed" });
+  world.refunds.push({ id: 2, transaction: 1000, amount: 515000, status: "processed" });
   await event("refund.processed", { transaction_reference: ref });
   assert.equal(await state(ref), "refunded");
 });
 
 test("money staff send back in Paystack stops the purchase, and an unread refund is asked about again", async () => {
   const ref = await token();
-  world.refunds.push({ id: 9, transaction: 1000, amount: 510000, status: "processed" });
+  world.refunds.push({ id: 9, transaction: 1000, amount: 515000, status: "processed" });
   world.paystackDown = true;
   assert.equal((await event("refund.processed", { transaction_reference: ref })).status, 503);
   world.paystackDown = false;
@@ -206,7 +206,7 @@ test("a token found while the refund waited is delivered, and approving sends no
 test("a refund the owner makes in Paystack also closes one that waits for approval", async () => {
   const ref = await token();
   await giveUp(ref);
-  world.refunds.push({ id: 9, transaction: 1000, amount: 510000, status: "processed" });
+  world.refunds.push({ id: 9, transaction: 1000, amount: 515000, status: "processed" });
   await event("refund.processed", { transaction_reference: ref });
   await approve(ref);
   assert.deepEqual([await state(ref), asked().length], ["refunded", 0]);

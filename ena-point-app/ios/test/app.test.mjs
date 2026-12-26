@@ -196,7 +196,7 @@ test("a Disco token is shown once it is delivered", opts, async () => {
   await page.shot("2b-disco");
   await page.tap1("Continue");
   await page.getByText("AD••• OK•••").waitFor();
-  await page.tap1("Pay ₦5,100");
+  await page.tap1("Pay ₦5,150");
   await page.getByText("Waiting for your payment").waitFor();
   paid((await page.evaluate(() => window.__native.opened))[0].split("/").pop());
   await page.getByText("2636 2054 4059 8275 7802").waitFor({ timeout: 15000 });
@@ -273,7 +273,7 @@ test("home starts with the amount, and the next token needs only that", opts, as
   await page.tap1("Continue");
   await page.getByText("If no token was sold, you get a full refund.").waitFor();
   await page.shot("power-review");
-  await page.tap1("Pay ₦5,100");
+  await page.tap1("Pay ₦5,150");
   await page.getByText("Waiting for your payment").waitFor();
   paid(await lastRef(page));
   await page.getByText("Your token is ready").waitFor({ timeout: 15000 });
@@ -283,7 +283,7 @@ test("home starts with the amount, and the next token needs only that", opts, as
   await page.getByRole("button", { name: /Token ready/ }).waitFor();
   await page.shot("home-2-again");
   await page.tap1("Continue"); // one tap from opening the app to the price
-  await page.getByRole("button", { name: "Pay ₦5,100" }).waitFor();
+  await page.getByRole("button", { name: "Pay ₦5,150" }).waitFor();
   await page.tap1("Back");
   await page.tap1(/meter ending 1111/); // and a second meter starts empty
   await page.tap1("Add another meter");
@@ -329,9 +329,9 @@ test("what is paid is what the page showed, whatever was tapped while the price 
   await page.tap1("Continue");
   await page.tap1("₦20,000");
   letGo();
-  await page.tap1("Pay ₦5,100");
+  await page.tap1("Pay ₦5,150");
   await page.getByText("Waiting for your payment").waitFor();
-  assert.equal(world.transactions[await lastRef(page)].amount, 510000);
+  assert.equal(world.transactions[await lastRef(page)].amount, 515000);
   await page.unroute("**/api/meters/check");
   // Going elsewhere: the price doesn't jump in, and the next meter isn't mixed up with it.
   await page.locator("#tabs").getByRole("button", { name: "Home" }).click();
@@ -407,7 +407,7 @@ test("the app opens on the meter paid for last, and a removed meter stays away",
   await page.tap1(/Mum/);
   await page.tap1(/^AE\s*Shop|^Shop/);
   await page.tap1("Continue");
-  await page.tap1("Pay ₦5,100");
+  await page.tap1("Pay ₦5,150");
   await page.getByText("Waiting for your payment").waitFor();
   paid(await lastRef(page));
   await page.getByText("Your token is ready").waitFor({ timeout: 15000 });
@@ -452,7 +452,7 @@ test("a balance arriving during the price check doesn't hide the answer", opts, 
   await page.evaluate(() => { window.__native.listeners.appStateChange?.({ isActive: true }); window.__native.listeners.resume?.(); });
   await page.evaluate(() => { window.__native.offline = true; });
   await page.unroute("**/api/meters/check"); price();
-  await page.getByRole("button", { name: "Pay ₦5,100" }).waitFor();
+  await page.getByRole("button", { name: "Pay ₦5,150" }).waitFor();
   await page.tap1("Back");
   await page.tap1("Continue");
   await page.locator("form").getByText(/can't reach Enapoint/).waitFor();

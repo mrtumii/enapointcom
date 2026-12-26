@@ -9,7 +9,7 @@ The owner's method, step by step, and where each step lives at ENA. The owner ap
 | 3. Show the agents your taste | Owner | `taste/` | Look A and BuyPower's layout recorded. More apps welcome |
 | 4. Build one screen at a time | Builder | `.claude/agents/builder.md` | Working. The next fixes are at the end of `complaints.md` |
 | 5. Try to break it | Tester | `.claude/agents/tester.md`, `proof/` | Working. Pull request 38 adds `/verify` and `release.md` |
-| 6. Set the price and the offer | Pricing | `pricing.md` | Fees chosen. The first-purchase offer is not |
+| 6. Set the price and the offer | Pricing | `pricing.md` | Fees chosen, electricity in bands. The first-purchase offer is not |
 | 7. Find a format that works | Growth | `formats.md`, `growth/` | Not started: 9 first lines drafted, none filmed |
 | 8. Keep it running after launch | Three departments | `departments.md` | Ready to start with store reviews |
 

@@ -10,7 +10,7 @@ import { buy, pay, requery, requestId, vtpassConfigured, vtpassLive, walletBalan
  * customer has paid. ENA's own meters don't use this: see settle() in payments.mts.
  * Airtime, data, TV, internet and exam PINs (bills.mts) are paid for and supplied by the same
  * steps, so the rule "ask, never send twice" is written once.
- *   DISCO_FEE_NAIRA   what ENA adds to each purchase, set by the owner. Sales stay off until it is set.
+ *   DISCO_FEE_NAIRA   ENA's fee on the smallest tokens, set by the owner. Bigger ones add FEE_BANDS. Sales stay off until it is set.
  *
  * An order's supply state lives in metadata.disco:
  *   queued   paid, nothing bought (new, or the supplier refused and we try again)
@@ -55,7 +55,19 @@ const STAFF_EMAIL = "info@enapoint.com";
 const MAX_REFUSALS = 5;
 const SLOW_CHECK = 30 * 60_000;
 
-/** ENA's fee per purchase in naira, or null until the owner sets one. */
+/*
+ * What a bigger token adds to DISCO_FEE_NAIRA, because Paystack's fee grows with the amount and a flat ₦100 lost
+ * money above about ₦2,500. With ₦100 set, customers pay ₦100, 150, 200, 250, 450, 750 or 1,000: the amounts the
+ * owner approved on 2026-12-26. The sums are in ena-point-app/pricing.md.
+ */
+const FEE_BANDS = [[2000, 0], [5000, 50], [10000, 100], [20000, 150], [50000, 350], [100000, 650], [MAX_DISCO_NAIRA, 900]] as const;
+
+/** ENA's fee on a token of this many naira. Ask only while discoEnabled(). */
+export const discoFeeFor = (naira: number) => discoFee()! + FEE_BANDS.find(([upTo]) => naira <= upTo)![1];
+/** Every band with its fee, for the pages to show before the review step. */
+export const discoFees = () => FEE_BANDS.map(([upToNaira]) => ({ upToNaira, feeKobo: discoFeeFor(upToNaira) * 100 }));
+
+/** ENA's fee on the smallest tokens in naira, or null until the owner sets one. */
 export function discoFee(): number | null {
   const raw = (process.env.DISCO_FEE_NAIRA || "").trim();
   return /^\d{1,4}$/.test(raw) ? Number(raw) : null;

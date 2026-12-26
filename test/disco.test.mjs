@@ -43,9 +43,41 @@ const discos = async () => (await (await shop(new Request("https://preview.test/
 test("the review step shows part of the name, the fee and the total, and never the address", async () => {
   const r = await post(check, purchase);
   assert.equal(r.holder, "AD••• OK•••");
-  assert.equal(r.totalKobo, 510000);
+  assert.equal(r.serviceChargeKobo, 15000);
+  assert.equal(r.totalKobo, 515000);
   assert.doesNotMatch(JSON.stringify(r), /OKAFOR|Secret/);
   assert.equal((await post(check, { ...purchase, meterNumber: "2222222222222" })).status, 404);
+});
+
+// The owner's amounts, 2026-12-26: [token, fee], at both edges of every band.
+const FEES = [[1000, 100], [2000, 100], [2001, 150], [5000, 150], [5001, 200], [10000, 200], [10001, 250], [20000, 250], [20001, 450], [50000, 450], [50001, 750], [100000, 750], [100001, 1000], [200000, 1000]];
+
+test("the fee grows with the token, and the review, the payment and the order all agree", async () => {
+  const bands = (await discos()).fees;
+  for (const [amountNaira, fee] of FEES) {
+    const total = (amountNaira + fee) * 100;
+    const review = await post(check, { ...purchase, amountNaira });
+    assert.deepEqual([review.serviceChargeKobo, review.totalKobo], [fee * 100, total], `review, ₦${amountNaira}`);
+    assert.equal(bands.find((b) => amountNaira <= b.upToNaira).feeKobo, fee * 100, `page, ₦${amountNaira}`);
+    const { reference } = await post(init, { ...purchase, amountNaira, feeKobo: 0, totalKobo: 1 });
+    assert.equal(world.transactions[reference].amount, total, `Paystack, ₦${amountNaira}`);
+    const { rows: [o] } = await pg.query("SELECT amount_kobo, service_charge_kobo FROM orders WHERE reference = $1", [reference]);
+    assert.deepEqual([Number(o.amount_kobo), Number(o.service_charge_kobo)], [total, fee * 100], `order, ₦${amountNaira}`);
+  }
+  assert.equal((await post(check, { ...purchase, amountNaira: 200001 })).status, 400);
+});
+
+test("no token loses ENA money at VTpass's published commissions", async () => {
+  // https://www.vtpass.com/commissions, API column, 2026-12-26: percent, and the most VTpass pays on one token.
+  const COMMISSION = { aba: [1.7], abuja: [1.2, 1300], benin: [1.5], enugu: [1.4], eko: [1], ibadan: [1.1], ikeja: [1, 1500], jos: [0.9], kaduna: [1.5], kano: [1], portharcourt: [1.1], yola: [1.2] };
+  const { discoFeeFor } = await import("../netlify/lib/disco.mts");
+  for (let naira = 1000; naira <= 200000; naira += 50) {
+    const paid = naira + discoFeeFor(naira);
+    const paystack = Math.min(paid * 0.015 + (paid >= 2500 ? 100 : 0), 2000);
+    for (const [name, [percent, most = Infinity]] of Object.entries(COMMISSION)) {
+      assert.ok(discoFeeFor(naira) + Math.min((naira * percent) / 100, most) > paystack, `${name}, ₦${naira}`);
+    }
+  }
 });
 
 test("an ENA meter is reviewed the same way", async () => {

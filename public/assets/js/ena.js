@@ -353,7 +353,9 @@
         var amount = Number(amountInput.value);
         if (!amount || amount < 100) { quoteBox.textContent = ""; return; }
         if (discoField.value) {
-          quoteBox.innerHTML = specs([[t("Service charge"), naira(discos.feeKobo)], [t("You pay"), naira(amount * 100 + discos.feeKobo)]]);
+          var band = discos.fees.filter(function (b) { return amount <= b.upToNaira; })[0];
+          if (!band) { quoteBox.textContent = ""; return; } // above the most we sell: the review step says so
+          quoteBox.innerHTML = specs([[t("Service charge"), naira(band.feeKobo)], [t("You pay"), naira(amount * 100 + band.feeKobo)]]);
           return;
         }
         api("/api/payments/quote", { method: "POST", body: { amountNaira: amount, meterNumber: meterField.value } })

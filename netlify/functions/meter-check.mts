@@ -1,5 +1,5 @@
 import type { Config } from "@netlify/functions";
-import { canSupply, discoEnabled, discoFee, findDisco, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA } from "../lib/disco.mts";
+import { canSupply, discoEnabled, discoFeeFor, findDisco, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA } from "../lib/disco.mts";
 import { maskName } from "../lib/holder.mts";
 import { db, fail, json, readBody } from "../lib/http.mts";
 import { MAX_NAIRA, MIN_NAIRA, normaliseMeter, price, topupBlock, topupProvider } from "../lib/payments.mts";
@@ -25,7 +25,7 @@ export default async (req: Request) => {
     if (!holder) return fail(`${disco.name} has no ${type} meter with that number. Check the number, the company and the meter type.`, 404);
     if (naira < holder.minNaira) return fail(`The smallest amount for this meter is ₦${n(holder.minNaira)}.`);
     if (!(await canSupply(naira))) return fail("We can't supply this amount right now, so we haven't taken a payment. Please try again later.", 503);
-    const fee = discoFee()!;
+    const fee = discoFeeFor(naira);
     return json({ meterNumber, holder: maskName(holder.name), supplier: disco.name, type, totalKobo: (naira + fee) * 100, serviceChargeKobo: fee * 100, unitsKwhMilli: null });
   }
 
