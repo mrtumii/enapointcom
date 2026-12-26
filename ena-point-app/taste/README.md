@@ -16,7 +16,7 @@ It is dark with one green. The owner chose the white Look A the day before, so c
 |---|---|---|
 | Home | Greeting, wallet balance, 4 bill buttons, "Buy Again" with the last 2 meters, refer and earn | The amount and the last meter come first, then bills, then "Buy again". One step shorter |
 | Order history | One row per order: company logo, meter, long reference, a green "Successful", amount, date. Search and filter | Orders with their status. **Worth adding:** search, once people have many |
-| My utilities | Saved meters, phones and TV cards in 3 tabs, with the address and "Prepaid" | Saved meters. **Worth adding:** a name for each, such as "Mum's house" |
+| My utilities | Saved meters, phones and TV cards in 3 tabs, with the address and "Prepaid" | Saved meters, each with a name the customer picks, such as "Mum's house". Nothing to add |
 | Contact | 6 ways: call, live chat, message, FAQ, review, WhatsApp | Call and "Get help" with a case number. **Worth adding:** WhatsApp, once someone answers it |
 
 **Copy:** four tabs at most, one accent colour, one idea per row, the status in words and in colour, buying again in one tap.
