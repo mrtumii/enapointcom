@@ -58,6 +58,11 @@ tap() {
 }
 open_now() { adb shell dumpsys activity activities | grep -E "(top|m)?ResumedActivity" | grep -q "$1"; }
 
+# The phone can finish starting before it is online, and the app would then rightly say it can't reach Enapoint.
+# If it never gets online, the check below still fails.
+step "Waiting for the internet"
+for _ in $(seq 30); do adb shell dumpsys connectivity 2>/dev/null | grep -q "INTERNET.*VALIDATED" && break; sleep 2; done
+
 step "Installing"
 adb install -r "$APK" > /dev/null || stop "The app could not be installed"
 adb shell am start -W -n "$APP/.MainActivity" | grep TotalTime
