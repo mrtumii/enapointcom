@@ -5,6 +5,11 @@ Two jobs: (1) buy power units for an ENA prepaid meter, (2) buy Ena Plus product
 Payments: Paystack for naira, Stripe for US dollars. Source of truth for facts: https://www.enapoint.com and `facts.md`.
 Owner and approver: Yusuf Tumi Abubakar. Agents draft; the owner approves.
 
+**What comes first (owner, 2026-12-26):** "anything that would bring the naira and $ dollar should be our prime objective", and "with an app less is more".
+- When two jobs compete, do the one that brings in money sooner. Count what ENA keeps after fees, not what customers pay (`pricing.md`, "What makes money").
+- Add a screen, button or step only if it helps someone pay, get what they paid for, or come back. Otherwise leave it out.
+- This never loosens section 2 or 3. A customer who paid and got nothing costs more than a sale brings in.
+
 ## 1. Read these before you start
 - `facts.md`: company, products, contacts, policies. Never state a fact that isn't there or on enapoint.com. If a fact is missing, write `[ASK OWNER: ...]` and stop that part.
 - `complaints.md`: the top 5 customer complaints. Every screen, test, store line and video hook must answer one of them.

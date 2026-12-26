@@ -6,7 +6,7 @@ The owner's method, step by step, and where each step lives at ENA. The owner ap
 |---|---|---|---|
 | 1. Find the app worth beating | Scout | `targets.md` | Done: BuyPower, AEDC MyPower and MomasPay recommended. `[ASK OWNER: confirm the 3]` |
 | 2. Read its 1 and 2 star reviews | Researcher | `complaints.md` | Done: 916 reviews, top 5 in customers' words |
-| 3. Show the agents your taste | Owner | `taste/` | One choice recorded. Needs the owner's screenshots |
+| 3. Show the agents your taste | Owner | `taste/` | Look A and BuyPower's layout recorded. More apps welcome |
 | 4. Build one screen at a time | Builder | `.claude/agents/builder.md` | Working. The next fixes are at the end of `complaints.md` |
 | 5. Try to break it | Tester | `.claude/agents/tester.md`, `proof/` | Working. Pull request 38 adds `/verify` and `release.md` |
 | 6. Set the price and the offer | Pricing | `pricing.md` | Fees chosen. The first-purchase offer is not |
@@ -14,7 +14,7 @@ The owner's method, step by step, and where each step lives at ENA. The owner ap
 | 8. Keep it running after launch | Three departments | `departments.md` | Ready to start with store reviews |
 
 ## complaints.md decides
-Reviews go in; five things come out: what gets built, what gets tested, the line above the Pay button, the store screenshots, and the first line of every video. Work that answers no complaint, and that the owner didn't ask for, isn't done.
+Reviews go in; five things come out: what gets built, what gets tested, the line above the Pay button, the store screenshots, and the first line of every video. Work that answers no complaint, and that the owner didn't ask for, isn't done. When two jobs compete, the one that brings in money sooner goes first (`AGENTS.md`).
 
 ## The builder's loop
 Write one screen, build and run it, tap through it and take screenshots, check it against the complaint. If it fails, fix it and go again. The owner sees it only when it passes.

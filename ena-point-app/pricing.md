@@ -26,6 +26,15 @@ ENA pays Paystack's checkout fee on the full amount and earns the supplier's com
 
 So ₦100 about breaks even in Abuja and loses money where commission is low. **The owner chose ₦100 on 2026-12-22.** Check VTpass's real commission rates in the live account before launch, and set `DISCO_FEE_NAIRA` to `100`.
 
+## What makes money
+The owner put income first on 2026-12-26. On the figures above, which still need VTpass's real commission rates:
+- **Tokens under ₦2,500** leave about ₦90 to ₦100 each. **Bigger tokens leave nothing or lose money:** ₦20,000 leaves -₦1.50 in Abuja and -₦181.50 in Ibadan. So electricity brings people in, but large tokens don't pay yet.
+- **What could fix that, for the owner to choose:** a fee that grows with the amount, a cheaper way to pay (a Paystack virtual account costs 1%, at most ₦300, and needs no wallet), or a better commission from the supplier.
+- **Airtime and data** earn a little on small amounts (`bills.md`, once pull request 41 is in).
+- **Batteries, solar and meters** are the large sales, and they sell on the website now, in naira and dollars. `[ASK OWNER: what does ENA keep on each?]`
+
+**Refer and earn:** BuyPower offers ₦500. At about ₦98 kept on a small token, ENA would need 6 small purchases to earn one ₦500 reward back, and on large tokens it never would. Don't copy the amount. If tried, pay the reward only after the new customer's paid purchases have covered it.
+
 ## Products
 Prices are in `netlify/lib/shop.json`. Paystack costs at most ₦2,000 on any of them. Naira orders above ₦9,999,999 are charged in dollars through Stripe.
 
