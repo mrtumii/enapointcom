@@ -19,4 +19,8 @@ export default async (req: Request) => {
   return json(price(Math.round(amountNaira * 100), tariff));
 };
 
-export const config: Config = { path: ["/api/payments/quote", "/api/v1/payments/quote"], method: "POST" };
+export const config: Config = {
+  path: ["/api/payments/quote", "/api/v1/payments/quote"],
+  method: "POST",
+  rateLimit: { windowSize: 60, windowLimit: 30, aggregateBy: ["ip", "domain"] },
+};
