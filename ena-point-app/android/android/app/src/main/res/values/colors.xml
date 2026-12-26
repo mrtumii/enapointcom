@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ena_graphite">#16181B</color>
+    <color name="ena_white">#FFFFFF</color>
     <color name="ena_flame">#F26B1D</color>
     <color name="ic_launcher_background">#FFFFFF</color>
 </resources>

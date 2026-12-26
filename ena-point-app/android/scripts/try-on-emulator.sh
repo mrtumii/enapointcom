@@ -58,10 +58,15 @@ tap() {
 }
 open_now() { adb shell dumpsys activity activities | grep -E "(top|m)?ResumedActivity" | grep -q "$1"; }
 
+# The phone can finish starting before it is online, and the app would then rightly say it can't reach Enapoint.
+# If it never gets online, the check below still fails.
+step "Waiting for the internet"
+for _ in $(seq 30); do adb shell dumpsys connectivity 2>/dev/null | grep -q "INTERNET.*VALIDATED" && break; sleep 2; done
+
 step "Installing"
 adb install -r "$APK" > /dev/null || stop "The app could not be installed"
 adb shell am start -W -n "$APP/.MainActivity" | grep TotalTime
-see "Lithium Battery|reach Enapoint" || stop "The first screen is missing"
+see "Lithium Battery|How much power|reach Enapoint" || stop "The first screen is missing"
 grep -qi "reach Enapoint" "$OUT/screen.xml" && stop "The app could not reach www.enapoint.com"
 shot 1-shop
 tap Help; see "Write to us" || stop "The Help tab did not open"; shot 2-help
@@ -69,12 +74,15 @@ tap "Write to us We reply by email within one working day"; see "Your name" || s
 tap "the last box"; sleep 2; adb shell input text hello; sleep 2; shot 3-typing
 adb shell input keyevent BACK; sleep 1 # closes the keyboard
 adb shell input keyevent BACK; see "Common questions" || stop "Back did not return to Help"
-adb shell input keyevent BACK; see "Lithium Battery" || stop "Back did not return to the shop"
+adb shell input keyevent BACK; see "Lithium Battery|How much power" || stop "Back did not return to the shop"
 open_now "$APP" || stop "Back closed the app too early"
-adb shell input keyevent BACK; sleep 3
+adb shell input keyevent BACK
+LEFT=$((SECONDS + 30)) # a slow emulator can take a while to go back to its home screen
+while open_now "$APP" && [ $SECONDS -lt $LEFT ]; do sleep 2; done
 open_now "$APP" && stop "Back on the first screen did not leave the app"
-adb shell am start -n "$APP/.MainActivity" > /dev/null; see "Lithium Battery" || stop "The app did not come back"
-tap Meters; see "Add a meter" || stop "The Meters tab did not open"; shot 4-meters
+adb shell am start -n "$APP/.MainActivity" > /dev/null; see "Lithium Battery|How much power" || stop "The app did not come back"
+grep -q "How much power" "$OUT/screen.xml" || tap Meters # with electricity on sale, the meters are on the first screen
+see "Add (a|your) meter" || stop "The Meters tab did not open"; shot 4-meters
 # Capacitor measures the screen edges once before the page exists, reports that, and measures again. The pages don't use those values.
 adb logcat -d > "$OUT/log.txt"
 grep -E "Capacitor/Console.*(Error|error)" "$OUT/log.txt" | grep -v "Error injecting safe area CSS" > "$OUT/errors.txt"

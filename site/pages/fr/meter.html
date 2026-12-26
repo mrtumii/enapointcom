@@ -4,6 +4,14 @@
     <p class="kicker">Comptage prépayé</p>
     <h1><!--if disco-->Achetez du crédit et payez vos factures d'électricité en ligne<!--elif units-->L'électricité prépayée, sans file d'attente<!--else-->Consultez le crédit restant de votre compteur<!--endif--></h1>
     <p class="lead"><!--if disco-->Choisissez votre distributeur, saisissez le numéro du compteur, puis vérifiez le nom et le prix avant de payer. Sans créer de compte.<!--elif units-->Achetez du crédit où que vous soyez. Il arrive directement sur votre compteur ENA, et un reçu vous est envoyé par e-mail.<!--else-->Saisissez le numéro de votre compteur ENA pour voir son dernier relevé. Sans créer de compte.<!--endif--></p>
+    <div class="actions"><a class="btn" href="#buy">Acheter un compteur</a><!--if disco--><a class="btn ghost" href="#topup">Acheter de l’électricité</a><!--elif units--><a class="btn ghost" href="#topup">Acheter du crédit</a><!--else--><a class="btn ghost" href="#live">Consulter mon solde</a><!--endif--></div>
+  </div>
+</section>
+
+<section class="section tight" id="buy">
+  <div class="wrap">
+    <div class="head"><h2>Acheter un compteur ENA</h2><p>Un seul compteur ou toute une résidence. Demandez un prix, nous répondons sous un jour ouvré.</p></div>
+    {{metersForSale}}
   </div>
 </section>
 
@@ -61,6 +69,14 @@
       </div>
       <p class="small" style="margin-top:20px">Nouveau compteur ? <a class="text-link" href="/register">Enregistrez-le d'abord</a>. Cela prend deux minutes.</p>
     </div>
+  </div>
+</section>
+
+<section class="section tight" id="tokens">
+  <div class="wrap">
+    <div class="head"><!--if disco--><!--else--><span class="tag warn">Bientôt disponible</span><!--endif--><h2>Codes de recharge et factures d’électricité</h2><p><!--if disco-->Achetez un code de recharge ou payez une facture pour l’un de ces distributeurs.<!--else-->Nous préparons la vente pour ces distributeurs. L’achat n’est pas encore ouvert : n’envoyez pas d’argent pour un code.<!--endif--></p></div>
+    {{discoList}}
+    <!--if disco--><div class="actions"><a class="btn" href="#topup">Acheter de l’électricité</a></div><!--endif-->
   </div>
 </section>
 

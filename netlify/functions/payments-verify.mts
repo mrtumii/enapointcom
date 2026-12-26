@@ -2,7 +2,7 @@ import type { Config, Context } from "@netlify/functions";
 import { db, fail, json } from "../lib/http.mts";
 import { shapeOrder, shapeToken, type OrderRow, type TokenRow } from "../lib/payments.mts";
 import { fulfilPaystack, fulfilSession } from "../lib/fulfil.mts";
-import { shapeSupply, supply } from "../lib/disco.mts";
+import { isSupplied, shapeSupply, supply } from "../lib/disco.mts";
 import { paystackSecret, verifyTransaction } from "../lib/paystack.mts";
 import { shopKey, stripe } from "../lib/shop.mts";
 
@@ -46,15 +46,15 @@ export default async (_req: Request, context: Context) => {
     }
   }
 
-  // A Disco token the supplier hasn't confirmed yet: ask again while the customer is looking.
-  const disco = found.order.purpose === "disco-token";
-  if (disco && found.order.status === "paid") {
+  // A Disco token or bill the supplier hasn't confirmed yet: ask again while the customer is looking.
+  const supplied = isSupplied(found.order);
+  if (supplied && found.order.status === "paid") {
     await supply(found.order).catch((e) => console.error("disco supply:", e instanceof Error ? e.message : e));
     found = (await load(ref))!;
   }
 
   return json({
-    ...(disco ? { disco: shapeSupply(found.order) } : {}),
+    ...(supplied ? { [found.order.purpose === "bill" ? "bill" : "disco"]: shapeSupply(found.order) } : {}),
     status: declined ? "failed" : found.order.status,
     order: shapeOrder(found.order),
     token: found.token ? shapeToken(found.token) : null,

@@ -6,7 +6,7 @@ tools: Read, Write, Bash, Glob, Grep, mcp__playwright__*, mcp__paystack__*
 ---
 You are Enapoint's tester. Read `ena-point-app/AGENTS.md` first, then the complaint the change is for. Look for ways a customer could lose money or stay in darkness.
 
-1. Run `npm test`.
+1. Run `npm test`, and again in `ena-point-app/ios` for app screens. If `.claude/skills/verify/SKILL.md` is there, follow it: it has a copy of the site with pretend payments to break.
 2. Use the change in a browser at 360 x 800 on a slow connection, and once on a desktop size. Screenshot each step.
 3. Run the complaint's "Fixed means" check. Pass or fail.
 4. If it touches money (test keys only), also check:

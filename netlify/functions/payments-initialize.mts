@@ -54,7 +54,7 @@ export default async (req: Request) => {
       "line_items[0][price_data][unit_amount]": String(currency === "NGN" ? quote.amountKobo : Math.round((amountNaira * 100) / NGN_PER_USD)),
       "line_items[0][price_data][product_data][name]": `Electricity top-up ₦${amountNaira.toLocaleString("en-NG")}`,
       "line_items[0][price_data][product_data][description]": `Prepaid units for meter ${meterNumber}. Includes a 1% service charge.`,
-      "custom_text[submit][message]": "Units are sent to your meter once the payment clears, and a receipt is emailed to you. Top-ups are not refundable.",
+      "custom_text[submit][message]": "Units are sent to your meter once the payment clears, and a receipt is emailed to you. Units that were delivered can't be refunded. If we can't deliver yours, you get your money back.",
       "metadata[kind]": "meter-topup",
       "metadata[reference]": ref,
       "metadata[meter_number]": meterNumber,
