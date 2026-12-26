@@ -69,15 +69,15 @@ export async function refundToWallet(order: OrderRow): Promise<boolean> {
 }
 
 export type Part = { order: number; kobo: number };
-/** What can still go back to each payment that filled this wallet, newest first. */
-export async function sourcesOf(accountId: number | string): Promise<Part[]> {
-  const rows = await db().sql<{ order_id: number; kobo: string | number }>`
-    SELECT e.order_id, sum(e.kobo) - COALESCE((o.metadata->>'takenBack')::bigint, 0)
+/** What can still go back to each payment that filled this wallet, newest first, and what already went back outside it. */
+export async function sourcesOf(accountId: number | string): Promise<(Part & { back: number })[]> {
+  const rows = await db().sql<{ order_id: number; kobo: string | number; back: string | number | null }>`
+    SELECT e.order_id, o.metadata->>'takenBack' AS back, sum(e.kobo) - COALESCE((o.metadata->>'takenBack')::bigint, 0)
       - COALESCE((SELECT sum(w.kobo) FROM wallet_withdrawals w WHERE w.order_id = e.order_id AND w.state <> 'returned'), 0) AS kobo
     FROM wallet_entries e JOIN orders o ON o.id = e.order_id
     WHERE e.account_id = ${accountId} AND e.live = ${liveMoney()} AND e.kind IN ('topup', 'refund') AND o.provider = 'paystack'
     GROUP BY e.order_id, o.metadata ORDER BY e.order_id DESC`;
-  return rows.map((r) => ({ order: r.order_id, kobo: Number(r.kobo) })).filter((r) => r.kobo > 0);
+  return rows.map((r) => ({ order: r.order_id, kobo: Number(r.kobo), back: Number(r.back ?? 0) })).filter((r) => r.kobo > 0);
 }
 
 /** Takes money out of the wallet and notes where it has to go. Nothing is sent here. False when the wallet holds too little or is frozen. */
@@ -108,7 +108,7 @@ export async function returnWithdrawal(id: number | string): Promise<boolean> {
 /** Whether something this wallet paid for may still send money back into it. */
 export async function awaitsRefund(accountId: number | string): Promise<boolean> {
   return (await db().sql`
-    SELECT 1 FROM orders WHERE metadata->>'buyer' = ${String(accountId)}::text AND status = 'paid' AND (provider = 'wallet' OR metadata->>'refundTo' = 'wallet')
+    SELECT 1 FROM orders WHERE metadata->>'buyer' = ${String(accountId)}::text AND status = 'paid' AND provider = 'wallet'
       AND COALESCE(metadata->'disco'->>'state', '') NOT IN ('delivered', 'refunded') LIMIT 1`).length > 0;
 }
 

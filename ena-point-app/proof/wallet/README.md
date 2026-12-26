@@ -19,4 +19,4 @@
 
 Not tried: a real payment, a real withdrawal, a real phone.
 
-Reviewed for money and security by a fresh reviewer, who ran the first version's tests on a real Postgres 16. They found ten problems around the money log, not in it. All ten were fixed. A second reviewer checked those fixes and found seven smaller ones, fixed too. The ones that could cost money have a test under "found by review" in `test/wallet.test.mjs`.
+Reviewed three times for money and security by fresh reviewers. They found 25 problems, most of them about what happens when Paystack, a bank or a lost answer disagrees with the wallet. All are fixed, and those that could cost money have a test in `test/wallet.test.mjs`. The last fixes had no further review. The wallet tests also ran three times on a real Postgres 16 with 25 connections, with 15 rounds of taking out, spending, withdrawing and unfreezing at the same moment: every balance matched its log.

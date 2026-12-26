@@ -440,7 +440,7 @@ test("only the part that went back outside the wallet is taken out, and the rest
   world.refunds.push({ ...late, status: "processed" });
   await event("refund.processed", { transaction_reference: reference });
   const [f] = (await staff()).frozen;
-  assert.deepEqual(f.payments, [{ reference, kobo: 500000 }]);
+  assert.deepEqual(f.payments, [{ reference, kobo: 500000, pending: false, disputed: false }]);
   assert.equal((await staff({ id: f.account, reference, action: "remove" })).ok, true);
   assert.equal(await held(key), 20000);
   assert.deepEqual((await staff()).frozen[0].payments, []);
@@ -479,4 +479,74 @@ test("staff are told when only part of a payment was sent back by hand", async (
   world.refunds.push({ transaction: world.transactions[reference].id, amount: 10000, status: "processed" });
   const r = await approveOrder(reference);
   assert.deepEqual([r.ok, /Part of this payment/.test(r.reply), await held(key)], [false, true, 0]);
+});
+
+test("a withdrawal of a disputed payment can't be approved, and the dispute keeps the wallet frozen", async () => {
+  const { key, reference } = await filled(10000);
+  await withdraw(key, 10000);
+  await event("charge.dispute.create", { transaction: { reference } });
+  const [{ account }] = (await staff()).frozen, [w] = await waiting();
+  await staff({ id: account, action: "unfreeze" });
+  assert.match((await staff({ id: w.id, action: "approve" })).reply, /dispute/);
+  assert.equal(sent().length, 0);
+  await event("charge.dispute.remind", { transaction: { reference } });
+  assert.equal((await staff()).frozen.length, 1);
+  await staff({ id: w.id, action: "return" });
+  assert.equal((await staff({ id: account, reference, action: "remove" })).ok, true);
+  assert.equal(await held(key), 0);
+});
+
+test("a double Take out leaves the customer's other money alone", async () => {
+  const { key, reference: gone } = await filled(10000);
+  await settle((await open(key, 20000)).reference);
+  await event("charge.dispute.create", { transaction: { reference: gone } });
+  const [{ account }] = (await staff()).frozen;
+  await Promise.all(Array.from({ length: 6 }, () => staff({ id: account, reference: gone, action: "remove" })));
+  assert.equal(await held(key), 20000);
+});
+
+test("when the bank decides for ENA the money stays, and the payment isn't offered again", async () => {
+  const { key, reference } = await filled(10000);
+  await event("charge.dispute.create", { transaction: { reference } });
+  const [{ account }] = (await staff()).frozen;
+  assert.equal((await staff({ id: account, reference, action: "won" })).ok, true);
+  assert.deepEqual((await staff()).frozen[0].payments, []);
+  await staff({ id: account, action: "unfreeze" });
+  assert.equal(await held(key), 10000);
+});
+
+test("a withdrawal that staff finished by hand isn't taken from the customer again", async () => {
+  const { key, reference } = await filled(10000);
+  await buy(key);
+  await withdraw(key, 4900);
+  const [w] = await waiting();
+  world.refundAnswer = "failed";
+  await staff({ id: w.id, action: "approve" });
+  await staff({ id: w.id, action: "sent" });
+  world.refunds.push({ transaction: world.transactions[reference].id, amount: 490000, status: "processed", merchant_note: "by hand" });
+  await event("refund.processed", { transaction_reference: reference });
+  assert.equal((await staff()).frozen.length, 0);
+});
+
+test("a refund made by hand is taken out only once Paystack has finished it", async () => {
+  const { key, reference } = await filled(10000);
+  const byHand = { transaction: world.transactions[reference].id, amount: 300000, status: "pending", merchant_note: "by hand" };
+  world.refunds.push(byHand);
+  await event("refund.pending", { transaction_reference: reference });
+  const [f] = (await staff()).frozen, remove = () => staff({ id: f.account, reference, action: "remove" });
+  assert.equal(f.payments[0].pending, true);
+  assert.equal((await remove()).ok, false);
+  byHand.status = "processed";
+  assert.equal((await remove()).ok, true);
+  assert.equal(await held(key), 7000);
+});
+
+test("an order whose money went back by hand in two parts is finished", async () => {
+  const key = await signIn(), reference = await cardOrder(key);
+  await call(wallet, "/api/wallet/refund", { reference }, key);
+  const half = () => world.refunds.push({ transaction: world.transactions[reference].id, amount: 255000, status: "processed" });
+  half(); await approveOrder(reference); half();
+  await event("refund.processed", { transaction_reference: reference });
+  assert.equal((await receipt(reference)).disco.state, "refunded");
+  assert.equal(await held(key), 0);
 });

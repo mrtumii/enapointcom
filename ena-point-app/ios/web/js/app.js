@@ -416,7 +416,11 @@ async function lastTap(purchase) {
   try { await api(path, { ...body, from: "wallet", tap: id, check: true }, state.account.key); }
   catch (e) {
     if (DEFINITE.includes(e.status)) return answered();
-    if (e.status === 401) return lapse(); // signed out: they can still pay by card
+    if (e.status === 401) {
+      await lapse();
+      if (state.fromWallet) throw e;
+      return; // signed out: they can still pay by card
+    }
     throw new ApiError("We're still finding out if your last wallet payment went through. Please try again in a moment.", 0);
   }
   await answered();

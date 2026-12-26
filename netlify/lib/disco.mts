@@ -166,11 +166,12 @@ async function noteRefund(order: OrderRow, refund: string, message = ""): Promis
   await sendEmail(order.email, `Your money is coming back ${order.reference}`, m.html, m.text);
 }
 
-/** The refund that returns the whole payment. "needs-attention" also covers a refund of only part of it. */
+/** How far the refunds that return the whole payment together are. "needs-attention" also covers a refund of only part of it. */
 const refundStatus = (order: OrderRow, refunds: Refund[]) => {
-  const whole = refunds.filter((r) => Number(r.amount) >= order.amount_kobo);
-  if (!whole.length) return "needs-attention";
-  return String((whole.find((r) => r.status !== "failed") ?? whole[0]).status || "pending");
+  const live = refunds.filter((r) => r.status !== "failed");
+  if (!live.length && refunds.some((r) => Number(r.amount) >= order.amount_kobo)) return "failed";
+  if (live.reduce((sum, r) => sum + Number(r.amount), 0) < order.amount_kobo) return "needs-attention";
+  return String((live.find((r) => r.status !== "processed") ?? live[0]).status || "pending");
 };
 
 /** Returns the money of an order nothing was bought for, once a person has approved it. Paystack is always asked what it has already sent back first. */

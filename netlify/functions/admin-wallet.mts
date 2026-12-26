@@ -1,12 +1,13 @@
 import type { Config } from "@netlify/functions";
 import { guardAdmin } from "../lib/auth.mts";
 import { fail, json, readBody, text } from "../lib/http.mts";
-import { approveWithdrawal, settleWithdrawal, takeOut, unfreeze, walletDesk } from "../lib/wallet.mts";
+import { approveWithdrawal, disputeWon, settleWithdrawal, takeOut, unfreeze, walletDesk } from "../lib/wallet.mts";
 
 const REPLIES = {
   sending: "Approved. Paystack has it.",
   refused: "Nothing was sent. Paystack refused it, or the wallet is frozen. See the note next to it.",
   unknown: "Paystack didn't answer, so it may have been sent. Look for it in Paystack before doing anything else.",
+  disputed: "The customer's bank has a dispute on this payment, so nothing was sent. Put the withdrawal back, then settle the dispute under Frozen wallets.",
   gone: "Somebody already decided on this one.",
 };
 
@@ -23,6 +24,7 @@ export default async (req: Request) => {
   }
   if (body?.action === "unfreeze") return json((await unfreeze(id)) ? { ok: true, reply: "The wallet works again." } : { ok: false, reply: "Nothing changed." });
   if (body?.action === "remove") return json(await takeOut(id, text(body.reference, 40)));
+  if (body?.action === "won") return json((await disputeWon(id, text(body.reference, 40))) ? { ok: true, reply: "The payment stays in the wallet. You can unfreeze it once nothing else is listed under it." } : { ok: false, reply: "Nothing changed." });
   return fail("Unknown action.");
 };
 
