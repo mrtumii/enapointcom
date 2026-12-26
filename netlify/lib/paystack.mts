@@ -47,7 +47,7 @@ export async function verifyTransaction(reference: string): Promise<PaystackTx |
   return r.ok ? r.data : null;
 }
 
-export type Refund = { id?: number | string; status?: string; transaction?: number | string | { id?: number | string }; amount?: number | string };
+export type Refund = { id?: number | string; status?: string; transaction?: number | string | { id?: number | string }; amount?: number | string; merchant_note?: string | null };
 
 /** Every refund of one transaction, newest answer from Paystack, or null when it can't be read just now. */
 export async function listRefunds(transactionId: string): Promise<Refund[] | null> {
@@ -57,7 +57,7 @@ export async function listRefunds(transactionId: string): Promise<Refund[] | nul
   return r.data.filter((x: Refund) => about(x) === transactionId);
 }
 
-/** Sends the whole payment back. Paystack accepts each reference once, so asking twice can't pay twice. */
+/** Sends a payment, or part of one, back to the way it was paid. */
 export const createRefund = (o: { transactionId: string; reference: string; amountKobo: number; note: string }) =>
   call("refund", { transaction: o.transactionId, reference: o.reference, amount: o.amountKobo, currency: "NGN", merchant_note: o.note });
 

@@ -24,6 +24,6 @@ Code: `netlify/lib/account.mts`, `netlify/functions/account.mts`, `account-code.
 
 To turn it off, delete `ACCOUNTS` and deploy again. Buying carries on, and phones keep what they already have.
 
-## Before a wallet uses this
-- Someone who asks for many codes for another person's address can stop that person signing in for a while. Today that costs them only their list; with money in the account it needs another way in.
-- The sign-in key is in the app's ordinary storage. Paying out money must ask for a new code.
+## With the wallet (`wallet.md`)
+- Someone who asks for many codes for another person's address can stop that person signing in on a new phone for a while. Phones that are signed in keep working, and withdrawals have their own codes, so the money stays reachable from them.
+- The sign-in key is in the app's ordinary storage. It is enough to spend from the wallet. Taking money out needs a new code, and it only goes back to the card or account it came from.

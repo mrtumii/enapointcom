@@ -109,3 +109,12 @@ Everything in 1.2, plus invites. If 1.2 is never sent, add its changes too. Turn
 - **Notes for the reviewer**, added to 1.2's:
 > The app has an optional invite code. It takes ₦100 off our service charge on a first purchase of electricity or TV. It is a discount: no money, points or balance is held, and nothing can be cashed out. To see it: Home > Give ₦100, get ₦100.
 - **Privacy answers:** the same data types as before.
+
+## Version 1.4: the wallet (draft, for the owner to approve)
+Everything in 1.3, plus a wallet. **Don't send it before the lawyer and Paystack have said yes in writing** (`wallet.md`). Apple may ask for proof of a licence, and wants apps that hold people's money to come from a company account (guideline 5.1.1(ix) names financial services).
+
+- **What's new:** Add money to a wallet and pay for power and bills with one tap. It's optional, and you can send your money back to yourself at any time.
+- **Description:** "no wallet to fund" becomes "you never need a wallet".
+- **Notes for the reviewer**, added to 1.3's:
+> The app has an optional wallet for people who are signed in. Money is added through Paystack, pays only for electricity and bills used outside the app, and can be sent back to the customer in full. It can't be sent to other people. To see it: Help > Wallet.
+- **Privacy answers:** add **Other Financial Info** (the wallet balance), linked to the person, for app functionality. The app's privacy file says the same.

@@ -1,5 +1,6 @@
 import type { Config } from "@netlify/functions";
-import { canSupply, discoEnabled, discoFee, findDisco, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, openSupplied } from "../lib/disco.mts";
+import { buyerOf } from "../lib/buyer.mts";
+import { alreadyPaid, canSupply, discoEnabled, discoFee, findDisco, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, openSupplied } from "../lib/disco.mts";
 import { maskName } from "../lib/holder.mts";
 import { fail, isEmail, readBody, text } from "../lib/http.mts";
 import { withSaving } from "../lib/invites.mts";
@@ -12,6 +13,10 @@ export default async (req: Request) => {
   const body = await readBody(req);
   const disco = findDisco(body?.disco);
   if (!discoEnabled() || !disco) return fail("We can't sell tokens for that company yet.", 503);
+  const buyer = await buyerOf(req, body);
+  if (buyer instanceof Response) return buyer;
+  const before = await alreadyPaid(buyer);
+  if (before) return before;
   const email = text(body?.email, 200);
   const phone = text(body?.phone, 40).replace(/[^\d+]/g, "");
   const meterNumber = normaliseMeter(body?.meterNumber);
@@ -29,7 +34,7 @@ export default async (req: Request) => {
   }
 
   return withSaving(req, body, { number: meterNumber, email, phone, kobo: naira * 100, feeKobo: discoFee()! * 100 }, (saving) => openSupplied(req, {
-    saving,
+    saving, buyer,
     purpose: "disco-token", email, phone, meterNumber, kobo: naira * 100, feeKobo: discoFee()! * 100,
     supply: { id: disco.id, name: disco.name, type, holder: maskName(holder.name) },
   }));

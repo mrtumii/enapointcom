@@ -27,7 +27,7 @@ Version 1.0 is a shop and meter checker, the same as on the iPhone (`store-page.
 - Collects or shares data: **Yes, collects**. Encrypted in transit: **Yes**. Can people ask for deletion: **Yes** (Help, "Ask us to delete my data", or info@enapoint.com). From version 1.2 people can make an account (email and a code, no password). Account deletion address: https://www.enapoint.com/delete-account
 - Collected, for **App functionality** only, not processed only for a moment: name, email address, phone number, address, purchase history, other in-app messages (help requests), other info (meter number). Each is optional except when ordering, registering a meter or writing to us.
 - Not collected: payment info (typed on Paystack's or Stripe's page), location, contacts, photos, app activity, diagnostics, device IDs.
-- Shared: No. Once Refer & Earn is on (`invites.md`), email, phone number, purchase history and other info are also used for **Fraud prevention**. Paystack, Stripe and our other providers handle data for us, which Google doesn't count as sharing.
+- Shared: No. Once Refer & Earn is on (`invites.md`), email, phone number, purchase history and other info are also used for **Fraud prevention**. Paystack, Stripe and our other providers handle data for us, which Google doesn't count as sharing. Once the wallet is on (`wallet.md`, version 1.4), add **Other financial info** (the wallet balance) for App functionality, and answer Google's financial features form.
 
 When bills go on sale (`bills.md`), "other info" also covers smartcard numbers and JAMB profile codes, the reviewer's note must list what is sold, and the Financial features answer needs another look.
 

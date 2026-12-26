@@ -3,6 +3,7 @@ import { accountOf, accountsEnabled, cleanSaved, inboxOf, type Account } from ".
 import { billFees } from "./bills.mts";
 import { discoFee, supplierReady, supplyOf, type BillKind } from "./disco.mts";
 import { db, fail, text } from "./http.mts";
+import { walletOf } from "./ledger.mts";
 import { logEvent, type OrderRow } from "./payments.mts";
 import { isPaystackTestKey, listRefunds, paystackSecret, verifyTransaction } from "./paystack.mts";
 
@@ -219,6 +220,7 @@ async function refusal(account: Account, order: OrderRow): Promise<string> {
   if (order.status !== "paid" || supplyOf(order).state !== "delivered") return "not-delivered";
   if (await isInviter(account, person)) return "same-person";
   if (await boughtBefore(person, order)) return "not-first";
+  if (order.provider === "wallet") return (await walletOf(String(order.metadata?.buyer))).frozen ? "reversed" : ""; // its money was confirmed when it was added
   const [tx, refunds] = await Promise.all([verifyTransaction(order.reference), order.provider_ref ? listRefunds(order.provider_ref) : null]);
   if (!tx || !refunds) return "later";
   return tx.status === "success" && !refunds.some((r) => r.status !== "failed") ? "" : "reversed";

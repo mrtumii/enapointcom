@@ -133,6 +133,13 @@
                 <h2 style="margin:34px 0 14px">Orders</h2>
                 <div class="msg" data-disco-msg role="status" hidden></div>
                 <div class="table-wrap"><table><thead><tr><th>Paid</th><th>Order</th><th>Meter</th><th class="num">Amount</th><th>Token</th><th></th></tr></thead><tbody data-disco-orders></tbody></table></div>
+                <div data-wallet-desk hidden>
+                  <h2 style="margin:34px 0 14px">Wallet withdrawals</h2>
+                  <p class="small" data-wallet-owed></p>
+                  <div class="msg" data-wallet-msg role="status" hidden></div>
+                  <div class="table-wrap"><table><thead><tr><th>Asked</th><th>Customer</th><th>Goes back to payment</th><th class="num">Amount</th><th>State</th><th></th></tr></thead><tbody data-wallet-list></tbody></table></div>
+                  <div data-wallet-frozen></div>
+                </div>
               </div>
 
               <div class="panel" data-panel="partners" hidden>
@@ -294,6 +301,6 @@
 
 </div>
 <script src="/assets/js/ena.js?v=20261222h"></script>
-<script src="/assets/js/console.js?v=20261224b"></script>
+<script src="/assets/js/console.js?v=20261226c"></script>
 </body>
 </html>

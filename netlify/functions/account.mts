@@ -1,6 +1,8 @@
 import type { Config } from "@netlify/functions";
 import { accountEmail, accountOf, accountsEnabled, cleanSaved, closeOthers, closeSession, deleteAccount, openSession, ordersFor, saveTo, useCode } from "../lib/account.mts";
 import { fail, json, readBody } from "../lib/http.mts";
+import { walletOf } from "../lib/ledger.mts";
+import { walletHolds } from "../lib/wallet.mts";
 
 const WRONG = "That code isn't right, or it has expired. Check the newest email from us, or ask for a new code.";
 
@@ -20,6 +22,8 @@ export default async (req: Request) => {
   if (action === "delete") {
     const body = await readBody(req), email = accountEmail(body?.email);
     if (!email || !(await useCode(email, "delete", body?.code))) return fail(WRONG, 403);
+    const holds = await walletHolds(email); // told only to someone who has the code
+    if (holds) return fail(holds, 422);
     await deleteAccount(email);
     return json({ ok: true });
   }
@@ -39,7 +43,7 @@ export default async (req: Request) => {
     return (await saveTo(account, body.version, saved)) ? json({ saved }) : fail("Another phone saved first.", 409);
   }
   if (action === "others") { await closeOthers(req, account); return json({ ok: true }); }
-  return json({ id: String(account.id), email: account.email, version: account.version, saved: cleanSaved(account.saved), orders: await ordersFor(account.email) });
+  return json({ id: String(account.id), email: account.email, version: account.version, saved: cleanSaved(account.saved), orders: await ordersFor(account), wallet: await walletOf(account.id) });
 };
 
 export const config: Config = {

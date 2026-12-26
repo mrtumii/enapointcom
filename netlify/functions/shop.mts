@@ -5,6 +5,7 @@ import { json } from "../lib/http.mts";
 import { invitesEnabled, MIN_FRIEND_NAIRA, SAVING_NAIRA } from "../lib/invites.mts";
 import { discosOnSale, MAX_DISCO_NAIRA, MIN_DISCO_NAIRA, discoEnabled, discoFee, discoMissing } from "../lib/disco.mts";
 import { billFees, billsOnSale } from "../lib/bills.mts";
+import { MAX_HELD_NAIRA, MAX_TOPUP_NAIRA, MIN_TOPUP_NAIRA, walletEnabled } from "../lib/wallet.mts";
 import { topupProvider, TOPUP_AMOUNTS } from "../lib/payments.mts";
 import { isPaystackTestKey, paystackSecret } from "../lib/paystack.mts";
 import {
@@ -37,6 +38,8 @@ export default async (_req: Request, context: Context) => {
     accounts: accountsEnabled(),
     // Refer & Earn: what each person gets off, and the smallest first purchase. null while it is off.
     invites: invitesEnabled() ? { savingKobo: SAVING_NAIRA * 100, minNaira: MIN_FRIEND_NAIRA } : null,
+    // Adding money to a wallet, and paying from it. null while it is off.
+    wallet: walletEnabled() ? { minNaira: MIN_TOPUP_NAIRA, maxNaira: MAX_TOPUP_NAIRA, holdNaira: MAX_HELD_NAIRA } : null,
     // On test copies only: what is still to set up, and the fees that are.
     ...(onLiveSite() ? {} : { emailKeySet: emailReady(), discosMissing: discoMissing(), feesSet: { disco: discoFee(), bills: billFees() } }),
     products: products().map((p) => {

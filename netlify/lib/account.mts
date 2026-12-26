@@ -22,7 +22,7 @@ const SESSION_DAYS = 90;
 const MAX_PHONES = 10;
 const STAFF = "info@enapoint.com";
 
-export type Purpose = "signin" | "delete";
+export type Purpose = "signin" | "delete" | "withdraw";
 export const accountsEnabled = () => (process.env.ACCOUNTS || "").trim() === "on" && emailReady();
 
 const fingerprint = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -70,7 +70,7 @@ export async function sendCode(email: string, purpose: Purpose, from: string, la
     await sendEmail(STAFF, "ENA Point: sign-in codes have reached their limit", m.html, m.text);
   }
   const send = async () => {
-    const what = purpose === "delete" ? "delete your ENA Point account" : "sign in to ENA Point";
+    const what = { delete: "delete your ENA Point account", withdraw: "send your wallet money back to yourself", signin: "sign in to ENA Point" }[purpose];
     const m = receipt(`Your code is ${code}`, [], [
       `Use it to ${what}. It works once, for ${CODE_MINUTES} minutes.`,
       "Nobody from ENA will ever ask you for this code. If you didn't ask for it, ignore this email and nothing happens.",
@@ -144,7 +144,7 @@ export async function tidyAccounts() {
 /** Deletes the account and signs out every phone. Orders stay, because the law asks for payment records. */
 export async function deleteAccount(email: string) {
   await db().sql`DELETE FROM accounts WHERE email = ${email}`;
-  await db().sql`DELETE FROM account_codes WHERE email = ${email} AND purpose = 'signin'`;
+  await db().sql`DELETE FROM account_codes WHERE email = ${email} AND purpose IN ('signin', 'withdraw')`;
 }
 
 /** Keeps only the fields the app uses, at sizes it can produce. */
@@ -175,14 +175,15 @@ function shapeForApp({ token_row: token, ...o }: OrderRow & { token_row: TokenRo
     }
     return { ...answer, disco: shapeSupply(o), title: `${s.name} ${s.type === "postpaid" ? "bill" : "units"}`, again: { kind: "power", disco: s.id, type: s.type, meterNumber: o.meter_number, amount: naira } };
   }
+  if (o.purpose === "wallet-topup") return { ...answer, wallet: true, title: "Wallet top-up" };
   if (o.meter_number) return { ...answer, title: "ENA units", again: { kind: "power", type: "prepaid", meterNumber: o.meter_number, amount: o.amount_kobo / 100 } };
   return { ...answer, title: String(o.metadata?.productName || "Shop order") };
 }
 
-/** The paid orders that used this address, newest first. */
-export async function ordersFor(email: string) {
+/** The paid orders that used this address or were paid while signed in, newest first. `mine` is true for the second kind. */
+export async function ordersFor({ email, id }: Account) {
   const rows = await db().sql<OrderRow & { token_row: TokenRow | null }>`
     SELECT o.*, (SELECT row_to_json(t) FROM vend_tokens t WHERE t.order_id = o.id LIMIT 1) AS token_row
-    FROM orders o WHERE lower(o.email) = ${email} AND o.status = 'paid' ORDER BY o.paid_at DESC NULLS LAST, o.id DESC LIMIT 100`;
-  return rows.map(shapeForApp);
+    FROM orders o WHERE (lower(o.email) = ${email} OR o.metadata->>'buyer' = ${String(id)}::text) AND o.status = 'paid' ORDER BY o.paid_at DESC NULLS LAST, o.id DESC LIMIT 100`;
+  return rows.map((o) => ({ ...shapeForApp(o), ...(o.metadata?.buyer === String(id) ? { mine: true } : {}) }));
 }

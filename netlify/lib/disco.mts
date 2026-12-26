@@ -1,6 +1,7 @@
 import { db, fail, json, reference } from "./http.mts";
 import { receipt, sendEmail } from "./email.mts";
 import type { Saving } from "./invites.mts";
+import { refundToWallet, spend } from "./ledger.mts";
 import { logEvent, type OrderRow } from "./payments.mts";
 import { createRefund, initialize, isPaystackTestKey, listRefunds, paystackSecret, type Refund } from "./paystack.mts";
 import { onLiveSite } from "./shop.mts";
@@ -300,15 +301,30 @@ export async function supply(order: OrderRow): Promise<void> {
     : await buy({ requestId: c.requestId!, serviceID: c.id, meterNumber: order.meter_number, type: c.type!, naira: faceNaira(order), phone: order.phone }));
 }
 
+/** Who is signed in. `tap` is there when they pay from the wallet: the same tap sent twice is one payment. */
+export type Buyer = { account: string; tap?: string; payKobo?: number };
+/** The order an earlier send of the same tap made. */
+export async function tapped(buyer: Buyer | null): Promise<OrderRow | null> {
+  if (!buyer?.tap) return null;
+  const [row] = await db().sql<OrderRow>`SELECT * FROM orders WHERE metadata->>'tap' = ${`${buyer.account}/${buyer.tap}`}::text`;
+  return row ?? null;
+}
+const paidFromWallet = (order: OrderRow) => json({ reference: order.reference, paid: true }, 201);
+/** The whole answer when this tap already paid, so a lost connection can't make somebody pay twice. */
+export const alreadyPaid = async (buyer: Buyer | null) => { const o = await tapped(buyer); return o?.status === "paid" ? paidFromWallet(o) : null; };
+
 /** Records an order for something VTpass supplies and opens its Paystack page. Everything must have been checked first. */
-export async function openSupplied(req: Request, o: { purpose: "disco-token" | "bill"; email: string; phone: string; meterNumber: string; kobo: number; feeKobo: number; supply: Supply; productName?: string; saving?: Saving | null }): Promise<Response> {
+export async function openSupplied(req: Request, o: { purpose: "disco-token" | "bill"; email: string; phone: string; meterNumber: string; kobo: number; feeKobo: number; supply: Supply; productName?: string; saving?: Saving | null; buyer?: Buyer | null }): Promise<Response> {
   const sql = db().sql;
   const ref = reference("ENA", 10), feeKobo = o.feeKobo - (o.saving?.kobo ?? 0); // a discount comes off ENA's fee, so the supplier is paid the same
-  const [order] = await sql<OrderRow>`
+  if (o.buyer?.tap && o.buyer.payKobo !== o.kobo + feeKobo) return fail("The price has changed since you looked. Nothing was taken from your wallet. Go back and check it again.", 409);
+  const [inserted] = await sql<OrderRow>`
     INSERT INTO orders (reference, email, phone, meter_number, purpose, amount_kobo, service_charge_kobo, units_kwh_milli, provider, metadata)
-    VALUES (${ref}, ${o.email}, ${o.phone}, ${o.meterNumber}, ${o.purpose}, ${o.kobo + feeKobo}, ${feeKobo}, 0, 'paystack',
-            ${JSON.stringify({ disco: o.supply, live: vtpassLive(), productName: o.productName, saving: o.saving ?? undefined })}::jsonb)
-    RETURNING *`;
+    VALUES (${ref}, ${o.email}, ${o.phone}, ${o.meterNumber}, ${o.purpose}, ${o.kobo + feeKobo}, ${feeKobo}, 0, ${o.buyer?.tap ? "wallet" : "paystack"},
+            ${JSON.stringify({ disco: o.supply, live: vtpassLive(), productName: o.productName, saving: o.saving ?? undefined, buyer: o.buyer?.account, tap: o.buyer?.tap ? `${o.buyer.account}/${o.buyer.tap}` : undefined })}::jsonb)
+    ON CONFLICT DO NOTHING RETURNING *`;
+  if (o.buyer?.tap) return payFromWallet(inserted ?? (await tapped(o.buyer))!, o.kobo + feeKobo, o.meterNumber || o.supply.account || "", o.buyer);
+  const order = inserted!;
   const page = await initialize({
     email: o.email, amountKobo: order.amount_kobo, reference: ref,
     callbackUrl: `${new URL(req.url).origin}/pay/return.html?reference=${encodeURIComponent(ref)}`,
@@ -322,6 +338,20 @@ export async function openSupplied(req: Request, o: { purpose: "disco-token" | "
   await sql`UPDATE orders SET authorization_url = ${page.url} WHERE id = ${order.id}`;
   await logEvent(order, "paystack", "initialized", { amountKobo: order.amount_kobo });
   return json({ reference: ref, authorizationUrl: page.url }, 201);
+}
+
+async function payFromWallet(order: OrderRow, kobo: number, number: string, buyer: Buyer): Promise<Response> {
+  if (order.amount_kobo !== kobo || accountOf(order) !== number) return fail("Please go back and check the price again. Nothing was taken from your wallet.", 409);
+  const paid = await spend(order, buyer.account);
+  if (paid === "short") {
+    await db().sql`UPDATE orders SET status = 'failed', metadata = metadata - 'tap' WHERE id = ${order.id} AND status = 'pending'`;
+    return fail("Your wallet can't pay for this right now. Nothing was taken. Add money, or pay another way.", 409);
+  }
+  if (paid !== "already") {
+    await logEvent(paid, "wallet", "settled", { amountKobo: kobo });
+    await supply(paid).catch((e) => console.error("[disco] supply:", e instanceof Error ? e.message : e));
+  }
+  return paidFromWallet(order);
 }
 
 /** Marks a Disco or bill order paid and buys it. Returns true when this call settled it. */
@@ -377,16 +407,25 @@ export async function recheck(order: OrderRow): Promise<"delivered" | "trying" |
   return state === "delivered" ? "delivered" : state === "refunding" || state === "refunded" ? "refunding" : "trying";
 }
 
+/** Paid from the wallet, or the customer asked for it there. */
+export const backToWallet = (o: OrderRow) => o.provider === "wallet" || o.metadata?.refundTo === "wallet";
+
 /** Staff's "Approve refund". This is the only way the site sends a customer's money back. */
 export async function approveRefund(order: OrderRow): Promise<"delivered" | "refunding" | "refund-due" | "refused"> {
   const s = supplyOf(order);
   if (s.state === "delivered") return "delivered";
   if (s.state === "refunding" || s.state === "refunded") return "refunding";
-  if (s.state !== "refund-due" || order.status !== "paid" || !order.provider_ref || !paystackSecret() || Boolean(order.metadata?.live) === isPaystackTestKey()) return "refused";
+  if (s.state !== "refund-due" || order.status !== "paid" || (!order.provider_ref && !backToWallet(order)) || !paystackSecret() || Boolean(order.metadata?.live) === isPaystackTestKey()) return "refused";
   // It may have waited for days, so ask once more whether it was sold after all.
   const last = supplierReady() ? await requery(s.requestId!) : null;
   if (last?.state === "delivered") await finish(order, last);
-  else {
+  else if (backToWallet(order)) {
+    if (await refundToWallet(order)) {
+      await logEvent(order, "console", "refund-approved", { amountKobo: order.amount_kobo, to: "wallet" });
+      const m = receipt("Your money is back in your wallet", [["Amount", `₦${(order.amount_kobo / 100).toLocaleString("en-NG")}`], ["For", s.name], ["Reference", order.reference]], ["We couldn't deliver what you paid for, so the full amount is in your wallet. You can spend it now, or send it back to yourself."]);
+      await sendEmail(order.email, `Your money is back in your wallet ${order.reference}`, m.html, m.text);
+    }
+  } else {
     const row = await move(order, "refund-due", { state: "refunding", checkedAt: now() });
     if (row) {
       await logEvent(order, "console", "refund-approved", { amountKobo: order.amount_kobo });
@@ -400,7 +439,7 @@ export async function approveRefund(order: OrderRow): Promise<"delivered" | "ref
 
 /** What the receipt page shows. */
 export function shapeSupply(o: OrderRow) {
-  const s = supplyOf(o);
-  if (s.kind) return { kind: s.kind, name: s.name, plan: s.plan ?? null, account: s.account ?? "", holder: s.holder, state: s.state ?? null, pins: s.pins ?? [] };
-  return { name: s.name, type: s.type, holder: s.holder, state: s.state ?? null, token: s.token || null, units: s.units || null };
+  const s = supplyOf(o), wallet = backToWallet(o) ? { wallet: true } : {};
+  if (s.kind) return { ...wallet, kind: s.kind, name: s.name, plan: s.plan ?? null, account: s.account ?? "", holder: s.holder, state: s.state ?? null, pins: s.pins ?? [] };
+  return { ...wallet, name: s.name, type: s.type, holder: s.holder, state: s.state ?? null, token: s.token || null, units: s.units || null };
 }

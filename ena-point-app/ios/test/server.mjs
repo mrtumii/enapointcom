@@ -18,12 +18,13 @@ const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", webp:
 const fake = (kind) => ["sk", kind, "unit"].join("_"); // made up, only shaped like a key
 
 let sellsUnits = true;
-/** invites: Refer & Earn on (needs accounts). accounts: optional accounts on. units: ENA top-ups on. disco: Disco tokens on. bills: airtime, data, TV, internet and exam PINs on. app: whether the app version may sell them. */
-export function shopIs({ units = true, disco = false, bills = false, paystack = true, app = true, accounts = false, invites = false } = {}) {
+/** wallet: the wallet on (needs accounts, and disco or bills). invites: Refer & Earn on (needs accounts). accounts: optional accounts on. units: ENA top-ups on. disco: Disco tokens on. bills: airtime, data, TV, internet and exam PINs on. app: whether the app version may sell them. */
+export function shopIs({ units = true, disco = false, bills = false, paystack = true, app = true, accounts = false, invites = false, wallet = false } = {}) {
   sellsUnits = app;
-  for (const k of ["PAYSTACK_SECRET_KEY", "ENA_STRIPE_SECRET_KEY", "ENA_METER_BACKEND_URL", "ENA_METER_BACKEND_KEY", "DISCO_FEE_NAIRA", "BILLS_FEES", "VTPASS_LIVE", "VTPASS_API_KEY", "VTPASS_SECRET_KEY", "VTPASS_PUBLIC_KEY", "ACCOUNTS", "INVITES"]) delete process.env[k];
+  for (const k of ["PAYSTACK_SECRET_KEY", "ENA_STRIPE_SECRET_KEY", "ENA_METER_BACKEND_URL", "ENA_METER_BACKEND_KEY", "DISCO_FEE_NAIRA", "BILLS_FEES", "VTPASS_LIVE", "VTPASS_API_KEY", "VTPASS_SECRET_KEY", "VTPASS_PUBLIC_KEY", "ACCOUNTS", "INVITES", "WALLET", "WALLET_APPROVED"]) delete process.env[k];
   Object.assign(process.env, { CONTEXT: "production", RESEND_API_KEY: "re_unit" });
   if (accounts) process.env.ACCOUNTS = "on";
+  if (wallet) Object.assign(process.env, { WALLET: "on", WALLET_APPROVED: "preview only" });
   if (invites) process.env.INVITES = "on";
   if (paystack) process.env.PAYSTACK_SECRET_KEY = fake("live"); else process.env.ENA_STRIPE_SECRET_KEY = fake("live");
   if (units) Object.assign(process.env, { ENA_METER_BACKEND_URL: "https://meters.test", ENA_METER_BACKEND_KEY: "unit" });
@@ -76,7 +77,7 @@ export const server = http.createServer(async (req, res) => {
 });
 
 if (process.argv[1] === import.meta.filename) {
-  shopIs({ units: true, disco: true, bills: true, accounts: true, invites: true });
+  shopIs({ units: true, disco: true, bills: true, accounts: true, invites: true, wallet: true });
   await seed();
   server.listen(4599, () => console.log("http://localhost:4599"));
 }

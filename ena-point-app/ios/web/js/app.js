@@ -6,7 +6,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
 
 const state = {
-  shop: null, shopError: "", live: {}, meters: [], places: [], hidden: [], place: "", orders: [], me: {}, account: {}, invite: "",
+  shop: null, shopError: "", live: {}, meters: [], places: [], hidden: [], place: "", orders: [], me: {}, account: {}, invite: "", tap: {}, fromWallet: false,
   tab: "power", stack: [{ name: "power" }], buy: { amount: 5000 }, bill: {}, asking: false, busy: 0, polling: 0,
 };
 const now = () => state.stack[state.stack.length - 1];
@@ -37,6 +37,7 @@ const ICONS = {
   down: '<path d="m6 9.5 6 6 6-6"/>',
   copy: '<path d="M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4"/>',
   share: '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12v8h14v-8"/>',
+  wallet: '<path d="M4 7.5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6.5A2 2 0 0 1 5.5 4.5H17v3M16.5 13.5v.1"/>',
   person: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6"/>',
   gift: '<path d="M4 11h16v9.5H4zM3 7.5h18V11H3zM12 7.5v13M12 7.5C9 7.5 7 6.5 7 5s3.5-2.5 5 2.5c1.5-5 5-4 5-2.5s-2 2.5-5 2.5z"/>',
   shield: '<path d="M12 3 5 5.5v6c0 4.5 3 7.7 7 9.5 4-1.8 7-5 7-9.5v-6zM8.8 12l2.3 2.3 4.2-4.6"/>',
@@ -64,10 +65,10 @@ function fail(form, message) {
 }
 /** Runs a form's work once: the button stays off until it finishes, so a double tap can't order twice. */
 async function busy(form, label, work) {
-  const button = $("[type=submit]", form);
-  if (button.disabled) return;
-  const before = button.textContent;
-  button.disabled = true;
+  const buttons = [...form.querySelectorAll("[type=submit]")];
+  if (buttons[0].disabled) return;
+  const button = (state.fromWallet && buttons[1]) || buttons[0], before = button.innerHTML;
+  for (const b of buttons) b.disabled = true;
   button.textContent = label;
   state.busy++;
   fail(form, "");
@@ -76,8 +77,8 @@ async function busy(form, label, work) {
     fail(form, e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
   }
   state.busy--;
-  button.disabled = false;
-  button.textContent = before;
+  for (const b of buttons) b.disabled = false;
+  button.innerHTML = before;
 }
 
 /** Shows fresh data, but never over a form somebody is filling in or waiting for. */
@@ -213,7 +214,7 @@ function home(s) {
   return `${brand()}${s.units ? amountForm(s) : ""}
     ${s.bills ? `<h2>${s.units ? "Pay for something else" : "What do you need?"}</h2><div class="tiles3">${s.bills.kinds.map((k) => tile(`bill:${k.kind}`, k.kind, KINDS[k.kind].name)).join("")}</div>` : ""}
     ${last ? `<div class="list"><button class="item latest" data-act="order:${esc(last.ref)}"><i class="sign ${last.tone}">${icon(last.tone)}</i><span><b>${esc(last.label)}</b><small>${esc(`${money(last.amount, last.currency)} · ${last.title}`)}</small></span><u>View</u></button></div>` : ""}
-    ${inviteLink()}
+    ${wallet() ? `<div class="list">${walletLink()}</div>` : ""}${inviteLink()}
     ${before.length ? `<h2>Buy again</h2><div class="list">${before.map((o) => `<button class="item" data-act="again:${esc(o.ref)}"><i class="sign">${icon(o.again.kind)}</i><span><b>${esc(o.title)}</b><small>${esc([o.again.account, money(o.amount, o.currency)].filter(Boolean).join(" · "))}</small></span>${icon("next")}</button>`).join("")}</div>` : ""}
     ${advert()}
     <h2>ENA meters</h2>${state.meters.map(meterCard).join("")}
@@ -225,7 +226,7 @@ function amountForm(s) {
     <button type="button" class="who" data-act="${p ? "places" : "newplace"}">${p ? placeRow(p) : `<i class="badge">${icon("plus")}</i><span><b>Add your meter</b><small>${s.discos ? "Prepaid or postpaid" : "An ENA prepaid meter"}</small></span>`}${icon(p ? "down" : "next")}</button>
     <label class="amount${text.length > 6 ? " long" : ""}"><span aria-hidden="true">₦</span><input name="amount" aria-label="Amount in naira" inputmode="numeric" autocomplete="off" maxlength="11" placeholder="0" value="${text}"${s.anyAmount ? "" : " readonly"}></label>
     <div class="presets" role="group" aria-label="Quick amounts">${(state.shop?.topups?.amounts ?? []).map((n) => `<button type="button" data-act="amount:${n}" aria-pressed="${n === state.buy.amount}" aria-label="₦${withCommas(n)}">${withCommas(n)}</button>`).join("")}</div>
-    ${errorBox}<button class="btn" type="submit">Continue</button><p class="fine mid">Pay for units directly. No wallet to fund.</p></form>`;
+    ${errorBox}<button class="btn" type="submit">Continue</button><p class="fine mid">Pay for units directly. ${state.shop?.wallet ? "You never need a wallet." : "No wallet to fund."}</p></form>`;
 }
 /** `kobo` keeps ".00" on the screen while it is typed. Dropping the dot would turn 5000.00 into 500,000. */
 function setAmount(n, kobo = "") {
@@ -337,10 +338,100 @@ async function loadInvites(page) {
   if (now() === page) draw();
 }
 
+/* ---------------------------------------------------------------- the wallet: optional, and the money can always be taken back */
+const wallet = () => (signedIn() && (state.shop?.wallet || state.account.wallet?.used) ? { kobo: 0, ...state.account.wallet } : null);
+const walletLink = () => (wallet() ? link("wallet", "Wallet", money(wallet().kobo), "wallet") : state.shop?.wallet ? link("wallet", "Wallet", "Optional. Add money once, pay with one tap", "wallet") : "");
+const TOPUPS = [2000, 5000, 10000, 20000];
+const LINES = { topup: "Added", spend: "Paid", refund: "Refund", withdraw: "Sent back to you", return: "Returned to your wallet" };
+
+function walletPage({ held, error }) {
+  const w = state.shop?.wallet, top = head("Wallet", true);
+  if (!signedIn()) {
+    return w ? `${top}<p>Add money once, then pay for power and bills with one tap. You never need a wallet: you can always pay by card, transfer or USSD.</p>
+      <button class="btn" data-act="walletin">Sign in to use a wallet</button><p class="fine mid">An email code, no password.</p>` : help();
+  }
+  if (!held) return `${top}${error ? `<p class="error" role="alert">${esc(error)}</p><button class="btn ghost" data-act="walletagain">Try again</button>` : spin("Getting your balance…")}`;
+  return `${top}<section class="youhave"><p>You have</p><b class="big">${money(held.balanceKobo)}</b></section>
+    ${held.frozen ? '<p class="error" role="alert">We\'re checking a payment into this wallet, so nothing can leave it right now. Your money is still here. Write to us from Help.</p>' : ""}
+    ${held.leavingKobo ? `<p class="promise">${icon("wait")}<span><b>${money(held.leavingKobo)} is going back to you.</b> Our team approves it first. It can take up to 10 working days to show in your account.</span></p>` : ""}
+    ${w && !held.frozen ? '<button class="btn" data-act="addmoney">Add money</button>' : ""}
+    ${held.balanceKobo && !held.frozen ? '<button class="btn ghost" data-act="takeout">Send it back to me</button>' : ""}
+    ${w ? "" : '<p class="fine">Adding money and paying from the wallet are switched off right now. You can still send your money back to yourself.</p>'}
+    ${held.entries.length ? `<h2>What happened</h2><div class="list">${held.entries.map((e) => `<div class="item"><span><b>${esc(LINES[e.kind])}${e.name && e.kind !== "topup" ? `: ${esc(e.name)}` : ""}</b><small>${esc(new Date(e.at).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }))} · ${esc(e.reference)}</small></span><strong>${e.kobo > 0 ? "+" : "−"}${money(Math.abs(e.kobo))}</strong></div>`).join("")}</div>` : ""}`;
+}
+async function loadWallet(page) {
+  if (!signedIn() || page.held || page.error) return;
+  const { key } = state.account;
+  try {
+    page.held = await api("/api/wallet", null, key);
+    if (state.account.key === key) await keepBalance({ kobo: page.held.balanceKobo, frozen: page.held.frozen, used: state.account.wallet?.used || page.held.entries.length > 0 });
+  } catch (e) { if (e.status === 401 && state.account.key === key) await lapse(); page.error = e.message; }
+  if (now() === page) draw();
+}
+const keepBalance = (w) => { state.account.wallet = w; return store.set("account", state.account); };
+/** After money moved, so the next price shows what is left. */
+async function freshBalance() {
+  const { key } = state.account;
+  try { const h = await api("/api/wallet", null, key); if (key && state.account.key === key) await keepBalance({ kobo: h.balanceKobo, frozen: h.frozen, used: true }); } catch { /* shown again next time */ }
+}
+
+function addmoney() {
+  const w = state.shop?.wallet;
+  if (!w || !signedIn()) return help();
+  return `${head("Add money", true)}<form data-form="addmoney" novalidate>
+    <fieldset><legend>Amount</legend><div class="chips">${TOPUPS.map((n) => `<label><input type="radio" name="amount" value="${n}"><span>₦${withCommas(n)}</span></label>`).join("")}</div></fieldset>
+    ${field("other", "Or another amount (₦)", 'inputmode="numeric" autocomplete="off" maxlength="9"')}
+    ${errorBox}<button class="btn" type="submit">Continue</button>
+    <p class="fine">From ₦${withCommas(w.minNaira)} to ₦${withCommas(w.maxNaira)} at a time. A wallet holds up to ₦${withCommas(w.holdNaira)}. It's free, and you can send the money back to yourself at any time.</p></form>`;
+}
+function takeout({ kobo }) {
+  return `${head(`Send ${money(kobo)} back to you`, true)}<form data-form="takeout" novalidate>
+    <p>All the money in your wallet goes back to the card or bank account you added it from. ENA takes no fee.</p>
+    <p>Our team approves it first. It can then take up to 10 working days to show in your account.</p>
+    <p>To make sure it's you, we email a code to <b>${esc(state.account.email)}</b>.</p>
+    ${errorBox}<button class="btn" type="submit">Email me a code</button></form>`;
+}
+function takecode({ kobo, note }) {
+  return `${head("Enter the code", true)}<form data-form="takecode" novalidate><p>${note ? `${esc(note)} It went to` : "We sent it to"} <b>${esc(state.account.email)}</b>. It works for 10 minutes. If you don't see it, look in your spam folder.</p>
+    ${field("code", "6-digit code", 'class="number" inputmode="numeric" autocomplete="one-time-code" maxlength="9"')}
+    ${errorBox}<button class="btn" type="submit">Send ${money(kobo)} back to me</button></form>`;
+}
+/**
+ * One purchase from the wallet has one tap number. It stays the same until the server has answered, also after a restart,
+ * so trying again after a lost connection can't pay twice.
+ */
+async function tapFor(purchase) {
+  const what = JSON.stringify(purchase), t = state.tap;
+  if (t.what !== what || Date.now() - t.at > 3600000) state.tap = { what, at: Date.now(), id: crypto.randomUUID?.() ?? [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, "0")).join("") };
+  await store.set("tap", state.tap);
+  return state.tap.id;
+}
+/** Sends the purchase, from the wallet or to the payment page, and opens its order. */
+async function buyNow(path, body, order, total) {
+  const signed = signedIn();
+  if (!state.fromWallet) {
+    const r = await api(path, body, state.shop?.wallet || inviting() ? state.account.key : undefined);
+    return startOrder({ ...order, signed, ref: r.reference }, r.authorizationUrl);
+  }
+  const tap = await tapFor({ path, body, total });
+  let r;
+  try { r = await api(path, { ...body, from: "wallet", tap, payKobo: total }, state.account.key); }
+  catch (e) {
+    if (e.status === 401) await lapse();
+    if (e.status && e.status < 500) throw e;
+    throw new ApiError("We didn't get an answer, so we don't know yet if this was paid. Tap Pay from wallet again: it can't be paid twice.", 0);
+  }
+  state.tap = {};
+  await store.set("tap", state.tap);
+  await openOrder({ ...order, signed, ref: r.reference }, { status: "paid", [order.again.kind === "power" ? "disco" : "bill"]: { wallet: true, state: "queued", name: order.title } });
+  freshBalance();
+}
+
 /** The last page before the payment page: the total first, then what makes it up. */
-const payPage = (form, total, body, promise) => `${backBar}<form data-form="${form}"><h1 class="youpay">You pay <b><span>₦</span>${money(total).slice(1)}</b></h1>${body}
+const payPage = (form, total, body, promise, canWallet = true) => `${backBar}<form data-form="${form}"><h1 class="youpay">You pay <b><span>₦</span>${money(total).slice(1)}</b></h1>${body}
     ${promise ? `<p class="promise">${icon("shield")}<span><b>${promise}</b> Our team approves it and it goes back to the way you paid.</span></p>` : ""}
     <div class="paybar">${errorBox}<button class="btn" type="submit">Pay ${money(total)}</button>
+    ${canWallet && state.shop?.wallet && wallet() && !wallet().frozen && wallet().kobo >= total ? `<button class="btn ghost" type="submit" name="from" value="wallet">${icon("wallet")}Pay from wallet (${money(wallet().kobo)})</button>` : ""}
     <p class="fine mid">${state.shop?.providers?.NGN === "paystack" ? "Card, transfer or USSD on Paystack's page. " : "The payment page opens inside the app. "}We never see your card details.</p></div></form>`;
 
 function billreview({ quote, bill: b }) {
@@ -416,7 +507,7 @@ function review({ quote, buy: b }) {
     <div class="who">${who(quote.supplier, quote.holder || quote.supplier, `${quote.supplier}, ${groupMeter(quote.meterNumber)}`)}</div>
     <dl class="sheet">${row("Receipt to", b.email)}</dl>${b.disco ? askInvite(quote, "power") : ""}
     <p class="fine">Not your name? Go back and check the meter number. ${bill ? "A payment" : "Units"} can't be moved to another meter.</p>`,
-  ena ? "" : bill ? "If your bill isn't paid, you get a full refund." : "If no token was sold, you get a full refund.");
+  ena ? "" : bill ? "If your bill isn't paid, you get a full refund." : "If no token was sold, you get a full refund.", !ena);
 }
 
 function add() {
@@ -539,6 +630,7 @@ function order({ ref }) {
     ${(o.pins ?? []).map((p, i) => `<div class="token"><p aria-label="PIN">${esc(p.pin)}</p>${p.serial ? `<small>Serial number ${esc(p.serial)}${p.expires ? `. Use before ${esc(p.expires)}` : ""}</small>` : ""}</div><button class="btn" data-act="copy:${esc(ref)}:${i}">Copy the PIN</button>`).join("")}
     ${o.canPay && o.url ? `<button class="btn" data-act="payagain:${esc(ref)}">Open the payment page</button>` : ""}
     <dl class="sheet">${o.units ? row("Units", `${o.units} kWh`) : ""}${row("For", o.title)}${o.plan ? row("Plan", o.plan) : ""}${o.to ? row("Number", o.to) : ""}${o.meter ? row("Meter", groupMeter(o.meter)) : ""}${row(o.paid ? "Paid" : "Amount", money(o.amount, o.currency))}${row("Order number", o.ref)}</dl>
+    ${o.dueBack && !o.toWallet && o.signed && signedIn() && state.shop?.wallet ? `<div class="list">${link(`towallet:${esc(ref)}`, "Put it in my wallet instead", "Our team still approves it. No wait for your bank", "wallet")}</div>${errorBox}` : ""}
     ${o.elsewhere ? '<p class="fine">This order came from your account, because it was paid for with your email.</p>' : ""}
     <div class="list">${link(`helpfor:${esc(ref)}`, "Get help with this order", "", "help")}</div>
     ${o.paid && o.tone === "ok" ? offerAccount("Keep this on any phone", "Sign in with an email code. It's optional") : ""}
@@ -549,6 +641,9 @@ function order({ ref }) {
 function setOrder(o, result) {
   const s = orderState(result);
   Object.assign(o, { tone: s.tone, label: s.label, heading: s.title, text: s.text, poll: s.poll, canPay: Boolean(s.canPay), paid: result.status === "paid", returned: ["refund-due", "refunding", "refunded"].includes((result.disco ?? result.bill)?.state) });
+  const bought = result.disco ?? result.bill;
+  Object.assign(o, { dueBack: bought?.state === "refund-due", toWallet: Boolean(bought?.wallet) });
+  if (result.mine) o.signed = true;
   if (result.order) {
     o.amount = result.order.amountKobo; o.currency = result.order.currency;
     if (result.order.unitsKwhMilli) o.units = kwh(result.order.unitsKwhMilli / 1000);
@@ -570,7 +665,7 @@ async function watch(o) {
       if (e.status === 404) { fail404(o); return; }
     }
     if (mine !== state.polling) return;
-    if (!was && o.paid) closePage();
+    if (!was && o.paid) { closePage(); if (o.title === "Wallet top-up") freshBalance(); }
     if (JSON.stringify([o.heading, o.poll]) !== o.shown) { o.shown = JSON.stringify([o.heading, o.poll]); return draw(); }
     if (!o.poll) return;
     await new Promise((r) => setTimeout(r, i < 20 ? 4000 : 10000));
@@ -579,17 +674,21 @@ async function watch(o) {
 }
 function fail404(o) { Object.assign(o, { tone: "bad", label: "Not found", heading: "We couldn't find this order", text: "Email info@enapoint.com with the order number.", poll: false }); draw(); }
 
-/** Keeps the order on the phone before the payment page opens, so it can't be lost. */
-async function startOrder(o, url) {
-  const safe = payUrl(url);
-  if (!safe) throw new ApiError("We couldn't open the payment page. You haven't been charged.", 0);
-  const saved = { ...o, url: safe, at: Date.now() };
-  setOrder(saved, { status: "pending" });
-  state.orders.unshift(saved);
+/** Keeps an order on the phone and shows it. */
+async function openOrder(o, result) {
+  const saved = { ...o, at: Date.now() };
+  setOrder(saved, result);
+  state.orders = [saved, ...state.orders.filter((x) => x.ref !== o.ref)]; // the same tap sent twice is one order
   await saveOrders();
   state.tab = "orders";
   state.stack = [{ name: "orders" }, { name: "order", ref: o.ref }];
   draw(true);
+}
+/** Keeps the order on the phone before the payment page opens, so it can't be lost. */
+async function startOrder(o, url) {
+  const safe = payUrl(url);
+  if (!safe) throw new ApiError("We couldn't open the payment page. You haven't been charged.", 0);
+  await openOrder({ ...o, url: safe }, { status: "pending" });
   await openPage(safe, () => { if (now().ref === o.ref) draw(); });
 }
 
@@ -598,13 +697,14 @@ function help() {
   return `${head("Help")}<div class="list">${link("write:support", "Write to us", "We reply by email within one working day", "help")}
     <a class="item" href="tel:+2348179189600"><i class="sign">${icon("call")}</i><span><b>Call Enapoint</b><small>+234 817 918 9600</small></span>${icon("next")}</a>
     <a class="item" href="mailto:info@enapoint.com"><i class="sign">${icon("mail")}</i><span><b>Email</b><small>info@enapoint.com</small></span>${icon("next")}</a></div>
-    ${signedIn() ? `<h2>Your account</h2><div class="list">${link("account", "Your account", state.account.email, "person")}</div>` : offerAccount("Sign in or make an account", "Optional. See your meters and orders on any phone", "<h2>Your account</h2>")}${inviteLink()}
+    ${signedIn() ? `<h2>Your account</h2><div class="list">${link("account", "Your account", state.account.email, "person")}</div>` : offerAccount("Sign in or make an account", "Optional. See your meters and orders on any phone", "<h2>Your account</h2>")}${walletLink() ? `<div class="list">${walletLink()}</div>` : ""}${inviteLink()}
     <h2>Common questions</h2><div class="list">
     <details><summary>I paid and nothing happened</summary><p>Open Orders and tap the payment. If it says Waiting, your payment is safe and you don't need to pay again. Tap Get help and we'll trace it with the order number.</p></details>
     <details><summary>Which meters work here?</summary><p>${unitsOn() ? "ENA prepaid meters that are connected to our network." : "You can save and check ENA prepaid meters that are connected to our network. Electricity isn't on sale in the app right now."}${onSale().discos ? " You can also buy tokens for the electricity companies listed when you buy." : unitsOn() ? " This app can't sell tokens for other companies' meters." : ""}</p></details>
     ${onSale().bills ? "<details><summary>I sent airtime or data to the wrong number</summary><p>Airtime, data and PINs can't be taken back once they are sent, so check the number on the last page before you pay.</p></details>" : ""}
     <details><summary>Do I need an account?</summary><p>No. ${state.shop?.accounts ? "You can buy everything without one. An account only keeps your meters and past orders, so you can see them on another phone." : "Your meters, details and orders are kept on this phone only."}</p></details>
     ${onSale().bills || onSale().discos ? "<details><summary>What if my token or bill never comes?</summary><p>We ask the supplier first. If nothing was sold, our team approves a refund of the full amount to the way you paid. After that it can take up to 10 working days to show in your account.</p></details>" : ""}
+    ${state.shop?.wallet ? "<details><summary>Can I get my money out of the wallet?</summary><p>Yes, all of it, at any time. Open Wallet and tap Send it back to me. It goes to the card or bank account you added it from, after our team approves it. ENA takes no fee.</p></details>" : ""}
     <details><summary>Can I get a refund on a product I ordered?</summary><p>No refunds, but faulty, damaged or wrong items are replaced.</p></details></div>
     <h2>Your data</h2><div class="list">${link("open:/privacy", "Privacy policy", "", "lock")}${link("open:/shop/terms", "Delivery and returns", "", "truck")}${link("write:delete", "Ask us to delete my data", "For details we hold about you", "bin")}</div>
     <button class="plain" data-act="wipe">Clear everything saved on this phone</button>`;
@@ -724,7 +824,7 @@ async function sync(key) {
   const still = () => state.account.key === key;
   clearTimeout(sending);
   for (let i = 0; i < 4 && still(); i++) {
-    const { id, version, saved, orders } = await api("/api/account", null, key);
+    const { id, version, saved, orders, wallet: money } = await api("/api/account", null, key);
     if (!still()) return;
     const at = changes, here = savedHere();
     const base = state.account.id === id && state.account.base; // an account deleted and made again starts from nothing
@@ -735,7 +835,7 @@ async function sync(key) {
       catch (e) { if (e.status === 409) continue; throw e; } // another phone saved in between: read again
       if (!still()) return;
     }
-    Object.assign(state.account, { id, base: held });
+    Object.assign(state.account, { id, base: held, wallet: money });
     await Promise.all([putSaved(mergeSaved(here, savedHere(), both)), store.set("account", state.account), putOrders(orders)]); // with what changed while we asked
     if (!still()) return;
     redrawIfFree();
@@ -744,8 +844,9 @@ async function sync(key) {
   }
 }
 
-const PAGES = { invited, invites, signin, code, account, power, places: placesPage, buy, review, bill, plans, billreview, add, meter, register, done, shop, product: productPage, orders, order, help, write, helpfor };
+const PAGES = { wallet: walletPage, addmoney, takeout, takecode, invited, invites, signin, code, account, power, places: placesPage, buy, review, bill, plans, billreview, add, meter, register, done, shop, product: productPage, orders, order, help, write, helpfor };
 const AFTER = {
+  wallet: loadWallet,
   invites: loadInvites,
   power: () => readMeters(state.meters.map((m) => m.number)),
   meter: ({ number }) => readMeters([number]),
@@ -826,6 +927,17 @@ const ACTIONS = {
   write: (kind) => go("write", { kind }),
   signin: () => go("signin"),
   joinin: () => go("signin", { next: "invites" }),
+  wallet: () => go("wallet"),
+  walletin: () => go("signin", { next: "wallet" }),
+  walletagain: () => { now().error = ""; draw(); },
+  addmoney: () => go("addmoney"),
+  takeout: () => go("takeout", { kobo: now().held.balanceKobo }),
+  towallet: async (ref, button) => {
+    button.disabled = true;
+    const o = state.orders.find((x) => x.ref === ref), page = now();
+    try { await api("/api/wallet/refund", { reference: ref }, state.account.key); await refreshOrder(o); if (now() === page) draw(); }
+    catch (e) { button.disabled = false; if (now() === page) fail(view, e.message); }
+  },
   invited: () => go("invited"),
   invites: () => go("invites"),
   invitesagain: () => { now().error = ""; draw(); },
@@ -1000,6 +1112,27 @@ const FORMS = {
     if (b.disco && b.phone.replace(/\D/g, "").length < 10) throw new ApiError("Please enter your phone number. The electricity company asks for it.");
     await showPrice(async (checked) => { await rememberMe({ email: checked.email, phone: checked.phone }); await usedPlace(checked); });
   },
+  async addmoney(f) {
+    const amount = amountOf(f.other) || Number(f.amount), { minNaira: min, maxNaira: max } = state.shop.wallet;
+    if (!(amount >= min && amount <= max)) throw new ApiError(`Choose from ₦${withCommas(min)} to ₦${withCommas(max)}.`);
+    const r = await api("/api/wallet/topup", { amountNaira: amount }, state.account.key);
+    await startOrder({ ref: r.reference, signed: true, email: state.account.email, title: "Wallet top-up", amount: amount * 100, currency: "NGN" }, r.authorizationUrl);
+  },
+  async takeout() {
+    const { kobo } = now(), same = samePage();
+    let note = "";
+    try { await api("/api/wallet/code", {}, state.account.key); }
+    catch (e) { if (e.status !== 409) throw e; note = e.message; }
+    if (same()) go("takecode", { kobo, note });
+  },
+  async takecode(f) {
+    const code = f.code.replace(/\D/g, ""), { kobo } = now();
+    if (code.length !== 6) throw new ApiError("The code has 6 digits.");
+    await api("/api/wallet/withdraw", { code, balanceKobo: kobo }, state.account.key);
+    await freshBalance();
+    state.stack = [{ name: state.tab }];
+    go("done", { title: "We have your request", text: `${money(kobo)} has left your wallet. Our team approves it, then it goes back to the way you paid. It can take up to 10 working days to show in your account.` });
+  },
   async invited(f) {
     const before = state.invite, last = state.stack.at(-2), same = samePage();
     state.invite = f.invite.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -1017,10 +1150,12 @@ const FORMS = {
   async pay() {
     const { quote, buy: b } = now();
     const body = { meterNumber: b.meterNumber, amountNaira: b.amount, email: b.email, phone: b.phone };
-    const r = b.disco ? await api("/api/disco/initialize", { ...body, disco: b.disco, type: b.type, ...shown(quote, "power") }, asker()) : await api("/api/payments/initialize", body);
     await usedPlace(b);
     const again = { kind: "power", disco: b.disco, type: b.type, meterNumber: b.meterNumber, amount: b.amount };
-    await startOrder({ again, email: b.email.toLowerCase(), ref: r.reference, title: b.type === "postpaid" && b.disco ? `${quote.supplier} bill` : `${quote.supplier} units`, meter: b.meterNumber, amount: toPay(quote), currency: "NGN" }, r.authorizationUrl);
+    const order = { again, email: b.email.toLowerCase(), title: b.type === "postpaid" && b.disco ? `${quote.supplier} bill` : `${quote.supplier} units`, meter: b.meterNumber, amount: toPay(quote), currency: "NGN" };
+    if (b.disco) return buyNow("/api/disco/initialize", { ...body, disco: b.disco, type: b.type, ...shown(quote, "power") }, order, toPay(quote));
+    const r = await api("/api/payments/initialize", body);
+    await startOrder({ ...order, ref: r.reference }, r.authorizationUrl);
   },
   async bill(f) {
     const same = samePage(), { kind } = now(), b = state.bill;
@@ -1048,9 +1183,9 @@ const FORMS = {
   },
   async paybill() {
     const { quote, bill: b } = now();
-    const r = await api("/api/bills/initialize", { service: b.service, account: b.account, email: b.email, phone: b.phone, ...shown(quote, b.kind), ...b.choice }, asker());
     const again = { kind: b.kind, service: b.service, account: b.account, plan: b.choice.plan, amount: b.choice.amountNaira };
-    await startOrder({ again, email: b.email.toLowerCase(), ref: r.reference, title: quote.title, plan: quote.plan, to: quote.account, amount: toPay(quote), currency: "NGN" }, r.authorizationUrl);
+    await buyNow("/api/bills/initialize", { service: b.service, account: b.account, email: b.email, phone: b.phone, ...shown(quote, b.kind), ...b.choice },
+      { again, email: b.email.toLowerCase(), title: quote.title, plan: quote.plan, to: quote.account, amount: toPay(quote), currency: "NGN" }, toPay(quote));
   },
   async write(f) {
     const l = LETTERS[now().kind];
@@ -1069,12 +1204,13 @@ document.addEventListener("submit", (e) => {
   const form = e.target;
   const values = Object.fromEntries(new FormData(form).entries());
   document.activeElement?.blur();
+  state.fromWallet = e.submitter?.value === "wallet";
   busy(form, "One moment…", () => FORMS[form.dataset.form](values));
 });
 
 /* ---------------------------------------------------------------- start */
-[state.meters, state.orders, state.me, state.places, state.hidden, state.account, state.place, state.invite] = await Promise.all([
-  store.get("meters", []), store.get("orders", []), store.get("me", {}), store.get("places", []), store.get("hidden", []), store.get("account", {}), store.get("place", ""), store.get("invite", ""),
+[state.meters, state.orders, state.me, state.places, state.hidden, state.account, state.place, state.invite, state.tap] = await Promise.all([
+  store.get("meters", []), store.get("orders", []), store.get("me", {}), store.get("places", []), store.get("hidden", []), store.get("account", {}), store.get("place", ""), store.get("invite", ""), store.get("tap", {}),
 ]);
 onBack(() => {
   if (state.stack.length > 1) back();

@@ -51,7 +51,7 @@ globalThis.fetch = async (url, init = {}) => {
       const b = JSON.parse(body), { refundAnswer } = world;
       if (refundAnswer === "low balance") return Response.json({ status: false, message: "Insufficient balance to fulfill this refund. Please top up." }, { status: 400 });
       if (world.refunds.some((r) => r.reference === b.reference)) return Response.json({ status: false, message: "already exists" }, { status: 409 });
-      const refund = { id: world.refunds.length + 1, transaction: Number(b.transaction), reference: b.reference, amount: b.amount, status: refundAnswer === "lost" ? "pending" : refundAnswer };
+      const refund = { id: world.refunds.length + 1, transaction: Number(b.transaction), reference: b.reference, amount: b.amount, merchant_note: b.merchant_note, status: refundAnswer === "lost" ? "pending" : refundAnswer };
       world.refunds.push(refund);
       if (refundAnswer === "lost") throw new Error("timeout");
       return Response.json({ status: true, data: refund });

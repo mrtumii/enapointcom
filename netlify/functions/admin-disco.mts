@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions";
 import { guardAdmin } from "../lib/auth.mts";
 import { billFees } from "../lib/bills.mts";
-import { accountOf, approveRefund, discoEnabled, discoFee, recheck, refundWantsStaff, supplyOf } from "../lib/disco.mts";
+import { accountOf, approveRefund, backToWallet, discoEnabled, discoFee, recheck, refundWantsStaff, supplyOf } from "../lib/disco.mts";
 import { db, fail, json, readBody, text } from "../lib/http.mts";
 import type { OrderRow } from "../lib/payments.mts";
 import { isPaystackTestKey, paystackSecret } from "../lib/paystack.mts";
@@ -30,7 +30,7 @@ export default async (req: Request) => {
     if (!order) return fail("We couldn't find that order.", 404);
     const refund = body?.action === "approve-refund";
     const result = refund ? await approveRefund(order) : await recheck(order);
-    return json({ ok: result === "delivered" || result === (refund ? "refunding" : "trying"), reply: REPLIES[result] });
+    return json({ ok: result === "delivered" || result === (refund ? "refunding" : "trying"), reply: refund && result === "refunding" && backToWallet(order) ? "Approved. The money is back in the customer's wallet." : REPLIES[result] });
   }
 
   const fee = discoFee(), fees = billFees();
@@ -56,7 +56,7 @@ export default async (req: Request) => {
     ],
     orders: orders.map((o) => ({
       reference: o.reference, paidAt: o.paid_at, email: o.email, meterNumber: accountOf(o), amountKobo: o.amount_kobo,
-      disco: supplyOf(o).name, state: refundWantsStaff(supplyOf(o)) ? "refund-help" : supplyOf(o).state,
+      disco: supplyOf(o).name, toWallet: backToWallet(o), state: refundWantsStaff(supplyOf(o)) ? "refund-help" : supplyOf(o).state,
     })),
   });
 };

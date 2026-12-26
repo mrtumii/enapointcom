@@ -1,6 +1,7 @@
 import type { Config } from "@netlify/functions";
 import { nigerianPhone, payFields, quoteBill, titleOf } from "../lib/bills.mts";
-import { canSupply, openSupplied } from "../lib/disco.mts";
+import { buyerOf } from "../lib/buyer.mts";
+import { alreadyPaid, canSupply, openSupplied } from "../lib/disco.mts";
 import { withSaving } from "../lib/invites.mts";
 import { fail, isEmail, readBody, text } from "../lib/http.mts";
 
@@ -8,6 +9,10 @@ import { fail, isEmail, readBody, text } from "../lib/http.mts";
 // here, and a price that moved since the review step sends the customer back to look at it.
 export default async (req: Request) => {
   const body = await readBody(req);
+  const buyer = await buyerOf(req, body);
+  if (buyer instanceof Response) return buyer;
+  const before = await alreadyPaid(buyer);
+  if (before) return before;
   const email = text(body?.email, 200);
   if (!isEmail(email)) return fail("Please enter a valid email address for your receipt.");
   const q = await quoteBill({ ...body, find: false });
@@ -18,7 +23,7 @@ export default async (req: Request) => {
   if (!(await canSupply(q.kobo / 100))) return fail("We can't supply this right now, so we haven't taken a payment. Please try again later.", 503);
 
   return withSaving(req, body, { kind: q.service.kind, number: q.account, email, phone, kobo: q.kobo, feeKobo: q.feeKobo }, (saving) => openSupplied(req, {
-    saving,
+    saving, buyer,
     purpose: "bill", email, phone, meterNumber: "", kobo: q.kobo, feeKobo: q.feeKobo, productName: titleOf(q.service),
     supply: {
       id: q.service.id, name: titleOf(q.service), kind: q.service.kind, account: q.account, holder: q.holder, plan: q.planName || undefined, needsPin: Boolean(q.service.pin),
