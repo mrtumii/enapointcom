@@ -2,3 +2,6 @@ node_modules/
 
 # Local Netlify folder
 .netlify
+
+# Written by Netlify when it builds
+public/version.txt

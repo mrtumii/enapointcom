@@ -1,9 +1,17 @@
-<!--{"path": "/meter", "title": "Check Your ENA Prepaid Meter Balance Online | ENA Plus", "description": "Enter your ENA prepaid meter number to see the units left when it last reported. No account needed. New meter? Register it online.", "whenUnits": {"title": "Buy Units for Your ENA Prepaid Meter Online | ENA Plus", "description": "Top up your ENA prepaid meter by card, bank transfer or USSD. No account needed. See the name, tariff and price before you pay, and check your balance."}, "whenDisco": {"title": "Buy Electricity Tokens & Pay Light Bills in Nigeria | ENA Plus", "description": "Buy prepaid meter tokens or pay a postpaid bill for Abuja, Ikeja, Eko, Ibadan and other Discos. No account needed. See the name and price before you pay."}, "nav": "meter", "scripts": ["meter-live"]}-->
+<!--{"path": "/meter", "title": "ENA Prepaid Meters: Get a Price or Check Your Balance | ENA Plus", "description": "Ask for a price on a single or three phase ENA prepaid meter. Already have one? Enter its number to see the units left when it last reported. No account needed.", "whenUnits": {"title": "Buy Units for Your ENA Prepaid Meter Online | ENA Plus", "description": "Top up your ENA prepaid meter by card, bank transfer or USSD. No account needed. See the name, tariff and price before you pay, and check your balance."}, "whenDisco": {"title": "Buy Electricity Tokens & Pay Light Bills in Nigeria | ENA Plus", "description": "Buy prepaid meter tokens or pay a postpaid bill for Abuja, Ikeja, Eko, Ibadan and other Discos. No account needed. See the name and price before you pay."}, "nav": "meter", "scripts": ["meter-live"]}-->
 <section class="page-hero">
   <div class="wrap">
     <p class="kicker">Prepaid metering</p>
     <h1><!--if disco-->Buy electricity units and pay light bills online<!--elif units-->Prepaid power without the queue<!--else-->See what's left on your prepaid meter<!--endif--></h1>
     <p class="lead"><!--if disco-->Choose your electricity company, enter your meter number, and check the name and the price before you pay. No account needed.<!--elif units-->Buy units from anywhere. Credit goes straight to your ENA meter, and a receipt goes to your email.<!--else-->Enter your ENA meter number to see what it last reported. No account needed.<!--endif--></p>
+    <div class="actions"><a class="btn" href="#buy">Buy a meter</a><!--if disco--><a class="btn ghost" href="#topup">Buy electricity</a><!--elif units--><a class="btn ghost" href="#topup">Buy units</a><!--else--><a class="btn ghost" href="#live">Check my balance</a><!--endif--></div>
+  </div>
+</section>
+
+<section class="section tight" id="buy">
+  <div class="wrap">
+    <div class="head"><h2>Buy an ENA meter</h2><p>Buy one meter or a whole estate’s. Ask for a price and we reply within one working day.</p></div>
+    {{metersForSale}}
   </div>
 </section>
 
@@ -61,6 +69,14 @@
       </div>
       <p class="small" style="margin-top:20px">New meter? <a class="text-link" href="/register">Register it first</a>. It takes two minutes.</p>
     </div>
+  </div>
+</section>
+
+<section class="section tight" id="tokens">
+  <div class="wrap">
+    <div class="head"><!--if disco--><!--else--><span class="tag warn">Coming soon</span><!--endif--><h2>Electricity tokens and bills</h2><p><!--if disco-->Buy a prepaid token or pay a postpaid bill for any of these companies.<!--else-->We are getting ready to sell for these electricity companies. You can’t buy here yet, so please don’t send money for a token.<!--endif--></p></div>
+    {{discoList}}
+    <!--if disco--><div class="actions"><a class="btn" href="#topup">Buy electricity</a></div><!--endif-->
   </div>
 </section>
 

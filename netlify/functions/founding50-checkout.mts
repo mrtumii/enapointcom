@@ -105,4 +105,8 @@ export default async (req: Request) => {
   return json({ mode: "redirect", url: data.url, reference: ref }, 201);
 };
 
-export const config: Config = { path: "/api/founding50/checkout", method: "POST" };
+export const config: Config = {
+  path: "/api/founding50/checkout",
+  method: "POST",
+  rateLimit: { windowSize: 60, windowLimit: 10, aggregateBy: ["ip", "domain"] },
+};

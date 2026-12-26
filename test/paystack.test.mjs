@@ -153,3 +153,14 @@ test("a live key on a test copy of the site takes no real money", async () => {
   assert.deepEqual(await providers(), { NGN: "paystack", USD: "stripe" });
   delete process.env.ENA_STRIPE_SECRET_KEY;
 });
+
+test("something that isn't a secret key, such as a Stripe key's ID, never puts a Pay button on the live site", async () => {
+  const wrong = ["mk_unit", ["pk", "live", "unit"].join("_"), ["whsec", "unit"].join("_")];
+  for (const key of wrong) {
+    Object.assign(process.env, { CONTEXT: "production", PAYSTACK_SECRET_KEY: key, ENA_STRIPE_SECRET_KEY: key });
+    const d = await (await shop(new Request("https://x.test/api/shop"), { geo: {} })).json();
+    assert.deepEqual([d.checkout, d.providers], [false, { NGN: null, USD: null }], key);
+    assert.equal((await buy({ currency: "USD" })).status, 503);
+  }
+  assert.equal(world.calls.length, 0);
+});

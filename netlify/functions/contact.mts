@@ -39,4 +39,8 @@ export default async (req: Request) => {
   return json({ ok: true, reply }, 201);
 };
 
-export const config: Config = { path: ["/api/contact", "/api/v1/contact"], method: ["GET", "POST"] };
+export const config: Config = {
+  path: ["/api/contact", "/api/v1/contact"],
+  method: ["GET", "POST"],
+  rateLimit: { windowSize: 60, windowLimit: 10, aggregateBy: ["ip", "domain"] },
+};

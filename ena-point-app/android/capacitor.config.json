@@ -3,18 +3,18 @@
   "appName": "ENA Point",
   "webDir": "../ios/web",
   "android": {
-    "backgroundColor": "#16181b",
+    "backgroundColor": "#ffffff",
     "minWebViewVersion": 89
   },
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 600,
-      "backgroundColor": "#16181b",
+      "backgroundColor": "#ffffff",
       "showSpinner": false
     },
     "SystemBars": {
       "insetsHandling": "css",
-      "style": "DARK"
+      "style": "LIGHT"
     },
     "LocalNotifications": {
       "smallIcon": "ic_stat_ena",

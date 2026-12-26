@@ -1,0 +1,57 @@
+name: check
+# Runs on every pull request, whatever it touches. "Safe to merge" is the one result to require in GitHub's settings.
+# No secrets are used: the tests have a pretend Paystack, Stripe, VTpass and database.
+on:
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: 'check-${{ github.ref }}', cancel-in-progress: true }
+
+jobs:
+  website:
+    name: Website, payments and meter service
+    uses: ./.github/workflows/tests.yml
+
+  size-it-up:
+    name: How risky is it?
+    runs-on: ubuntu-latest
+    outputs: { title: '${{ steps.risk.outputs.title }}' }
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 2 } # the merge and the main it would land on
+      - id: risk
+        # main's copy, so a change can't grade itself
+        run: |
+          git show HEAD^1:scripts/risk.mjs > "$RUNNER_TEMP/risk.mjs" || cp scripts/risk.mjs "$RUNNER_TEMP/risk.mjs"
+          node "$RUNNER_TEMP/risk.mjs" HEAD^1
+
+  # Exists only so that its name, which GitHub shows in the list of checks, carries the answer.
+  risk:
+    name: 'Risk: ${{ needs.size-it-up.outputs.title }}'
+    needs: size-it-up
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo '${{ needs.size-it-up.outputs.title }}'
+
+  # Not needed for a merge: Netlify can be slow or busy without anything being wrong with the change.
+  preview:
+    name: Test copy of the site
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      SITE: https://deploy-preview-${{ github.event.pull_request.number }}--enapointcom.netlify.app
+      COMMIT: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: '${{ github.event.pull_request.head.sha }}' }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: node scripts/check-live.mjs "$SITE" "$COMMIT"
+
+  safe:
+    name: Safe to merge
+    needs: website
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env: { RESULT: '${{ needs.website.result }}' }
+        run: '[ "$RESULT" = success ] || { echo "::error::A check failed. Open it above to see which one."; exit 1; }'
