@@ -95,7 +95,7 @@ test("electricity: check the name, pay and get the token", opts, async () => {
   await page.getByText("AD••• OK•••").waitFor();
   await page.shot("electricity-review");
   await fits(page);
-  await page.press1("Pay ₦5,100");
+  await page.press1("Pay ₦5,150");
   await page.payNow();
   await page.getByText("2636-2054-4059-8275-7802").waitFor();
   await page.shot("electricity-token");
@@ -191,7 +191,7 @@ test("a token that never comes: the page says the refund waits for approval, the
   await page.press1("Continue");
   await page.getByText("AD••• OK•••").waitFor();
   world.vtpass.answer = "refused";
-  await page.press1("Pay ₦5,100");
+  await page.press1("Pay ₦5,150");
   await page.payNow();
   await page.getByText("Getting your token").waitFor();
   const reference = new URL(page.url()).searchParams.get("reference");
@@ -210,14 +210,14 @@ test("a token that never comes: the page says the refund waits for approval, the
   let question = "";
   desk.once("dialog", (d) => { question = d.message(); return d.dismiss(); });
   await desk.press1("Approve refund");
-  assert.match(question, /₦5,100/);
+  assert.match(question, /₦5,150/);
   assert.equal(world.refunds.length, 0, "saying no sends nothing");
   await desk.shot("staff-approve-refund");
   desk.once("dialog", (d) => d.accept());
   await desk.press1("Approve refund");
   await desk.getByText("Approved. The money is going back").waitFor();
   await desk.getByText("Sending the money back", { exact: true }).waitFor();
-  assert.deepEqual(world.refunds.map((r) => r.amount), [510000]);
+  assert.deepEqual(world.refunds.map((r) => r.amount), [515000]);
   await page.reload();
   await page.getByText("you get the full amount back").waitFor();
   await fits(page);
